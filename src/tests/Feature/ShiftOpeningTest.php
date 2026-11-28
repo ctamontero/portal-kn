@@ -112,7 +112,7 @@ class ShiftOpeningTest extends TestCase
         $this->assertSame(1, LatePunchWarning::count());
 
         // archivo del ponchador desde la misma pantalla (Olga no tiene usuario: no hay aviso)
-        $this->post(route('cash.shift.import'), ['file' => UploadedFile::fake()->createWithContent('attlog.dat', "105\t2026-11-23 08:50:00\n")])
+        $this->post(route('cash.shift.import'), ['file' => UploadedFile::fake()->createWithContent('attlog.dat', "105\t2026-11-23 08:20:00\n")])
             ->assertSessionHasNoErrors();
         $this->assertSame(1, AttendanceMark::where('employee_id', $oficina->id)->count());
         $this->post(route('cash.shift.import'), ['file' => UploadedFile::fake()->createWithContent('marcas.php', "105\t2026-11-23 08:51:00\n")])->assertSessionHasErrors('file');
