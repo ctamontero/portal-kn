@@ -139,7 +139,7 @@ class AttendanceSettingsController extends Controller
 
     public function import(Request $request, AttendanceService $service): RedirectResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:10240', 'mimes:txt,csv,dat,log']]);
+        $request->validate(['file' => ['required', 'file', 'max:10240', 'extensions:txt,csv,dat,log,tsv']]);
         try {
             $i = $service->import($request->user(), $request->file('file'));
         } catch (AccessControlException $e) {

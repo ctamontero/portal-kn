@@ -64,7 +64,7 @@ class ShiftOpeningController extends Controller
 
     public function import(Request $request, AttendanceService $service, ShiftOpenings $shifts): RedirectResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:10240', 'mimes:txt,csv,dat,log']]);
+        $request->validate(['file' => ['required', 'file', 'max:10240', 'extensions:txt,csv,dat,log,tsv']]);
         try {
             $shift = $shifts->open($request->user());
             $i = $service->import($request->user(), $request->file('file'));

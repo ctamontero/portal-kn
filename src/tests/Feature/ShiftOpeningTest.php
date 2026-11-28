@@ -115,6 +115,7 @@ class ShiftOpeningTest extends TestCase
         $this->post(route('cash.shift.import'), ['file' => UploadedFile::fake()->createWithContent('attlog.dat', "105\t2026-11-23 08:50:00\n")])
             ->assertSessionHasNoErrors();
         $this->assertSame(1, AttendanceMark::where('employee_id', $oficina->id)->count());
+        $this->post(route('cash.shift.import'), ['file' => UploadedFile::fake()->createWithContent('marcas.php', "105\t2026-11-23 08:51:00\n")])->assertSessionHasErrors('file');
 
         // pase de lista a las 8:30: Ana (con ponche), Beto, Dani presentes; Caro ausente; su propia fila no
         $this->post(route('cash.shift.roll'), ['rows' => [
