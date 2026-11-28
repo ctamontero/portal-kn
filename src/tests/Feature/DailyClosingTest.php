@@ -282,7 +282,7 @@ class DailyClosingTest extends TestCase
         $this->assertStringContainsString('#48213', $pdf);
         $this->assertStringContainsString('VERIFICAR', $pdf);   // el trabajo puede partirse en varias líneas
         // un cierre de antes de 2.20 (sin detalle guardado) muestra los pendientes de ahora
-        $old = DailyClosing::create(['report_date' => '2026-11-30', 'status' => 'closed', 'version' => 1, 'cash_income' => 0]);
+        $old = DailyClosing::create(['report_date' => '2026-11-30', 'status' => 'closed', 'version' => 1, 'cash_income' => 0, 'created_by' => $c->created_by]);
         $this->assertSame('48213', $old->fresh()->pendingList()[0]['ticket']);
 
         // sin aviso todavía
