@@ -334,3 +334,6 @@
 - Comando del servidor `portalkn`: `sudo portalkn llave` (una vez), `sudo portalkn verificar` (baja la última versión y prueba en una
   copia aparte, sin tocar el portal en uso) y `sudo portalkn aplicar` (publica exactamente lo verificado). `sudo portalkn estado`.
 - Sin cambios de funcionamiento en el portal.
+
+## 2.21.1 (28/11/2026)
+- Prueba del cierre devuelto: el cierre de ejemplo anterior a 2.20 se crea con autor (`created_by`, `updated_by`). Sin cambios en el portal.
