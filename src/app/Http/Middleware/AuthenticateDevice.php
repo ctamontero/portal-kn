@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\DeviceToken;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * API de la app: «Authorization: Bearer kn_…». El usuario debe seguir activo y poder usar la app
+ * (2.13: superusuario o ficha enlazada; antes exigía orders.own).
+ * Revocar el teléfono en el portal o desactivar al usuario corta el acceso al instante.
+ */
+class AuthenticateDevice
+{
+    public function handle(Request $request, Closure $next): Response
+    {
+        $request->headers->set('Accept', 'application/json');
+        $plain = (string) $request->bearerToken();
+        $device = $plain !== '' ? DeviceToken::findActive($plain) : null;
+        $user = $device?->user;
+        if (! $device || ! $user || ! $user->canUseApp()) {
+            return response()->json(['message' => 'Sesión no válida. Inicie sesión de nuevo.'], 401);
+        }
+        if ($device->last_used_at === null || $device->last_used_at->lt(now()->subMinute()) || $device->last_ip !== $request->ip()) {
+            $device->forceFill(['last_used_at' => now(), 'last_ip' => $request->ip()])->saveQuietly();
+        }
+        Auth::setUser($user);
+        $request->attributes->set('device', $device);
+
+        return $next($request);
+    }
+}

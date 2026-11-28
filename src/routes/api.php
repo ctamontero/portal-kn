@@ -1,0 +1,78 @@
+<?php
+
+use App\Http\Controllers\Api\EmployeeApiController;
+use App\Http\Controllers\Api\PingController;
+use Illuminate\Support\Facades\Route;
+
+// API de integración con el SICF-RD (prefijo /api por defecto de Laravel → /portal/api/v1/...)
+// Contrato: INTEGRACION_SICF.md
+Route::prefix('v1')->middleware('signed.integration')->group(function () {
+    Route::get('/ping', PingController::class)->name('api.ping');
+    Route::get('/employees', [EmployeeApiController::class, 'index'])->name('api.employees.index');
+    Route::get('/employees/by-document/{document}', [EmployeeApiController::class, 'byDocument'])->name('api.employees.by-document');
+    Route::put('/employees/{employee}/sicf-link', [EmployeeApiController::class, 'linkSicf'])->whereNumber('employee')->name('api.employees.sicf-link');
+    // 2.6 · permisos y vacaciones aprobados, para la nómina del SICF
+    Route::get('/leave-requests', \App\Http\Controllers\Api\LeaveApiController::class)->name('api.leave-requests');
+    // 2.9 · gastos de flotilla aprobados, para contabilizarlos en el SICF
+    // 2.14 · cierres diarios de caja para el SICF (control y conciliación)
+    Route::get('/daily-closings', [\App\Http\Controllers\Api\DailyClosingApiController::class, 'index'])->name('api.daily-closings');
+    Route::put('/daily-closings/{date}/sicf', [\App\Http\Controllers\Api\DailyClosingApiController::class, 'markSynced'])
+        ->where('date', '\d{4}-\d{2}-\d{2}')->name('api.daily-closings.sicf');
+    Route::get('/fleet-expenses', [\App\Http\Controllers\Api\FleetExpenseApiController::class, 'index'])->name('api.fleet-expenses');
+    Route::put('/fleet-expenses/{type}/{id}/sicf', [\App\Http\Controllers\Api\FleetExpenseApiController::class, 'markSynced'])
+        ->whereIn('type', ['combustible', 'mantenimiento'])->whereNumber('id')->name('api.fleet-expenses.sicf');
+});
+
+// Fase 4 · App Android de técnicos: /portal/api/mobile/v1/... (token «Bearer kn_…»)
+Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\ForceJson::class)->group(function () {
+    Route::post('/login', [\App\Http\Controllers\Mobile\MobileApiController::class, 'login'])->middleware('throttle:20,1')->name('login');
+    Route::middleware(['device', 'throttle:240,1'])->group(function () {
+        $c = \App\Http\Controllers\Mobile\MobileApiController::class;
+        Route::post('/logout', [$c, 'logout'])->name('logout');
+        Route::get('/me', [$c, 'me'])->name('me');
+        Route::put('/push-token', [$c, 'pushToken'])->name('push-token');
+        Route::get('/orders', [$c, 'orders'])->name('orders');
+        Route::get('/orders/{order}', [$c, 'order'])->whereNumber('order')->name('order');
+        Route::post('/orders/{order}/steps', [$c, 'step'])->whereNumber('order')->name('step');
+        Route::post('/orders/{order}/evidence', [$c, 'evidence'])->whereNumber('order')->name('evidence');
+        Route::get('/orders/{order}/evidence/{evidence}', [$c, 'evidenceFile'])->whereNumber('order')->whereNumber('evidence')->name('evidence.file');
+        Route::get('/orders/{order}/service', [$c, 'service'])->whereNumber('order')->name('service');
+        Route::post('/locations', [$c, 'locations'])->name('locations');
+
+        // 2.8 · Gestión de órdenes desde la app (solo superusuarios)
+        Route::get('/technicians', [$c, 'technicians'])->name('technicians');
+        Route::post('/orders/{order}/manage', [$c, 'manage'])->whereNumber('order')->name('orders.manage');
+
+        // 2.10 · Red FTTH
+        Route::get('/orders/{order}/ftth', [$c, 'orderFtth'])->whereNumber('order')->name('orders.ftth');
+        Route::post('/orders/{order}/ftth', [$c, 'connectFtth'])->whereNumber('order')->middleware('throttle:30,1,app-ftth')->name('orders.ftth.connect');
+        Route::get('/ftth/feasibility', [$c, 'feasibility'])->middleware('throttle:60,1,app-feasibility')->name('ftth.feasibility');
+
+        // 2.6 · Mi cuenta
+        $s = \App\Http\Controllers\Mobile\MobileSelfServiceController::class;
+        Route::get('/profile', [$s, 'profile'])->name('profile');
+        Route::post('/password', [$s, 'password'])->middleware('throttle:10,1,app-password')->name('password');
+        Route::get('/payslips', [$s, 'payslips'])->name('payslips');
+        Route::get('/payslips/{payslip}', [$s, 'payslip'])->whereNumber('payslip')->name('payslip');
+        Route::get('/leave', [$s, 'leave'])->name('leave');
+        Route::post('/leave', [$s, 'storeLeave'])->middleware('throttle:20,1,app-leave')->name('leave.store');
+        Route::post('/leave/{leave}/cancel', [$s, 'cancelLeave'])->whereNumber('leave')->name('leave.cancel');
+        Route::get('/incidents', [$s, 'incidents'])->name('incidents');
+        Route::post('/incidents', [$s, 'storeIncident'])->middleware('throttle:20,1,app-incident')->name('incidents.store');
+        Route::get('/incidents/{incident}', [$s, 'incident'])->whereNumber('incident')->name('incident');
+        Route::post('/incidents/{incident}/comments', [$s, 'commentIncident'])->whereNumber('incident')->middleware('throttle:30,1,app-incident-comment')->name('incidents.comment');
+        // 2.9 · Mi vehículo
+        Route::get('/vehicle', [$s, 'vehicle'])->name('vehicle');
+        Route::post('/vehicle/fuel', [$s, 'vehicleFuel'])->middleware('throttle:20,1,app-fuel')->name('vehicle.fuel');
+        Route::post('/vehicle/fuel/read', [$s, 'vehicleFuelRead'])->middleware('throttle:10,1,app-fuel-read')->name('vehicle.fuel.read');
+        Route::post('/vehicle/inspection', [$s, 'vehicleInspection'])->middleware('throttle:20,1,app-inspection')->name('vehicle.inspection');
+        // 2.11 · Biblioteca
+        Route::get('/library', [$s, 'library'])->name('library');
+        Route::post('/library/{document}/ack', [$s, 'libraryAck'])->whereNumber('document')->middleware('throttle:30,1,app-library-ack')->name('library.ack');
+        // 2.7 · Asistencia
+        Route::get('/attendance', [$s, 'attendance'])->name('attendance');
+        Route::post('/attendance', [$s, 'mark'])->middleware('throttle:10,1,app-attendance')->name('attendance.mark');
+        Route::get('/incidents/{incident}/files/{file}', [$s, 'incidentFile'])->whereNumber('incident')->whereNumber('file')->name('incidents.file');
+        Route::get('/library/{document}/file', [$s, 'libraryFile'])->whereNumber('document')->name('library.file');
+    });
+});

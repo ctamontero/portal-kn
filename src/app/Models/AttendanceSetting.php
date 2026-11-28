@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Symfony\Component\HttpFoundation\IpUtils;
+
+/** Configuración de asistencia (una sola fila): oficina, radio, redes de la oficina y tolerancia. */
+class AttendanceSetting extends Model
+{
+    protected $fillable = ['office_name', 'latitude', 'longitude', 'radius_m', 'max_accuracy_m', 'office_networks', 'tolerance_minutes', 'updated_by'];
+
+    protected function casts(): array
+    {
+        return ['latitude' => 'float', 'longitude' => 'float', 'radius_m' => 'integer', 'max_accuracy_m' => 'integer', 'tolerance_minutes' => 'integer'];
+    }
+
+    public static function current(): self
+    {
+        return self::query()->orderBy('id')->first() ?? self::create([]);
+    }
+
+    public function hasLocation(): bool
+    {
+        return $this->latitude !== null && $this->longitude !== null;
+    }
+
+    /** @return array<int, string> */
+    public function networks(): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/[\s,;]+/', (string) $this->office_networks) ?: [])));
+    }
+
+    public function isOfficeIp(?string $ip): bool
+    {
+        $nets = $this->networks();
+
+        return $ip && $nets && IpUtils::checkIp($ip, $nets);
+    }
+
+    /** Distancia en metros (Haversine) desde la oficina. */
+    public function distanceTo(float $lat, float $lng): int
+    {
+        $r = 6371000;
+        $dLat = deg2rad($lat - $this->latitude);
+        $dLng = deg2rad($lng - $this->longitude);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($this->latitude)) * cos(deg2rad($lat)) * sin($dLng / 2) ** 2;
+
+        return (int) round(2 * $r * asin(min(1, sqrt($a))));
+    }
+}

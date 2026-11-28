@@ -1,0 +1,406 @@
+<?php
+
+namespace App\Domain\Attendance;
+
+use App\Domain\Audit\AuditLogger;
+use App\Domain\Identity\AccessControlException;
+use App\Models\AttendanceImport;
+use App\Models\AttendanceMark;
+use App\Models\AttendanceSetting;
+use App\Models\Employee;
+use App\Models\Holiday;
+use App\Models\LeaveRequest;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Asistencia (2.7). Todos marcan solo en la oficina:
+ *  - App: GPS real (no simulado), con precisión suficiente y dentro del radio de la oficina.
+ *  - Portal web: desde una red de la oficina, o con GPS dentro del radio.
+ *  - Reloj biométrico: archivo importado (ZKTeco attlog o CSV), por el código de reloj de cada ficha.
+ *  - Manual: la oficina, con motivo (queda auditado).
+ * La hora es siempre la del servidor. Nada se descuenta: se registra y se reporta.
+ */
+class AttendanceService
+{
+    public function __construct(private readonly AuditLogger $audit)
+    {
+    }
+
+    /** Siguiente marcaje que le toca hoy al empleado: entrada o salida. */
+    public function nextType(Employee $employee, ?Carbon $at = null): string
+    {
+        $at ??= now();
+        $last = AttendanceMark::valid()->where('employee_id', $employee->id)
+            ->whereBetween('marked_at', [$at->copy()->startOfDay(), $at])->orderByDesc('marked_at')->orderByDesc('id')->first();
+
+        return $last && $last->type === 'in' ? 'out' : 'in';
+    }
+
+    /**
+     * Marcaje propio desde la app o el portal.
+     *
+     * @param  array{lat: float, lng: float, acc: ?int, mock?: bool}|null  $gps
+     */
+    public function mark(User $user, string $source, ?array $gps, ?string $ip, ?UploadedFile $photo = null): AttendanceMark
+    {
+        $employee = $user->employee;
+        if (! $employee || ! $employee->isActive()) {
+            throw new AccessControlException('Su usuario no está enlazado con una ficha activa.');
+        }
+        $settings = AttendanceSetting::current();
+        $place = $this->checkPlace($settings, $source, $gps, $ip);
+
+        return DB::transaction(function () use ($user, $employee, $source, $gps, $ip, $photo, $place) {
+            Employee::whereKey($employee->id)->lockForUpdate()->first();
+            $now = now();
+            $recent = AttendanceMark::valid()->where('employee_id', $employee->id)->where('marked_at', '>', $now->copy()->subMinute())->exists();
+            if ($recent) {
+                throw new AccessControlException('Ya marcó hace menos de un minuto.');
+            }
+            $path = $photo ? $photo->store('attendance/'.$now->format('Y-m'), 'local') : null;
+            $mark = AttendanceMark::create([
+                'employee_id' => $employee->id, 'user_id' => $user->id, 'type' => $this->nextType($employee, $now),
+                'marked_at' => $now, 'source' => $source, 'ip' => $ip, 'photo_path' => $path ?: null,
+                'latitude' => $gps['lat'] ?? null, 'longitude' => $gps['lng'] ?? null, 'accuracy_m' => $gps['acc'] ?? null,
+                'distance_m' => $place['distance'], 'note' => $place['note'],
+            ]);
+            $mark->setRelation('employee', $employee);
+
+            return $mark;
+        });
+    }
+
+    /** @return array{distance: ?int, note: ?string} */
+    private function checkPlace(AttendanceSetting $s, string $source, ?array $gps, ?string $ip): array
+    {
+        if ($source === 'web' && $s->isOfficeIp($ip)) {
+            return ['distance' => $gps && $s->hasLocation() ? $s->distanceTo($gps['lat'], $gps['lng']) : null, 'note' => 'Red de la oficina'];
+        }
+        if (! $s->hasLocation()) {
+            throw new AccessControlException('La ubicación de la oficina aún no está configurada. Avise a la oficina.');
+        }
+        if (! $gps) {
+            throw new AccessControlException($source === 'web'
+                ? 'Para marcar desde aquí permita la ubicación en el navegador, o marque desde una computadora de la oficina.'
+                : 'No se pudo obtener la ubicación GPS. Active la ubicación e intente de nuevo.');
+        }
+        if (! empty($gps['mock'])) {
+            throw new AccessControlException('El teléfono está usando una ubicación simulada. Desactívela para marcar.');
+        }
+        if (($gps['acc'] ?? 9999) > $s->max_accuracy_m) {
+            throw new AccessControlException('La señal GPS es débil (±'.($gps['acc'] ?? '?').' m). Salga a un lugar abierto e intente de nuevo.');
+        }
+        $distance = $s->distanceTo($gps['lat'], $gps['lng']);
+        if ($distance > $s->radius_m) {
+            throw new AccessControlException("Está a {$distance} m de la oficina. Solo se puede marcar en la oficina (radio de {$s->radius_m} m).");
+        }
+
+        return ['distance' => $distance, 'note' => null];
+    }
+
+    /**
+     * Marcaje manual de la oficina (olvido, falla del reloj…), con motivo. 2.15: quien tiene attendance.approve
+     * (gerencia, encargado/a, superusuario) lo deja válido; la secretaría (attendance.register) lo deja pendiente
+     * de aprobación y no cuenta hasta que se apruebe.
+     */
+    public function manual(User $by, Employee $employee, Carbon $at, string $type, string $reason): AttendanceMark
+    {
+        if (! $by->hasPermission('attendance.manage') && ! $by->hasPermission('attendance.register')) {
+            throw new AccessControlException('No tiene permiso para registrar marcajes.');
+        }
+        if ($by->employee_id === $employee->id) {
+            throw new AccessControlException('Su propio marcaje manual lo debe registrar otra persona.');
+        }
+        if ($at->gt(now())) {
+            throw new AccessControlException('No se registran marcajes en el futuro.');
+        }
+        if ($at->lt(now()->subDays(45))) {
+            throw new AccessControlException('No se registran marcajes de hace más de 45 días.');
+        }
+        if (mb_strlen(trim($reason)) < 5) {
+            throw new AccessControlException('Escriba el motivo del marcaje manual.');
+        }
+        $pending = ! $by->hasPermission('attendance.approve');
+        $mark = AttendanceMark::create(['employee_id' => $employee->id, 'user_id' => $by->id, 'type' => $type, 'marked_at' => $at,
+            'source' => 'manual', 'note' => mb_substr(trim($reason), 0, 500), 'approval' => $pending ? 'pending' : null]);
+        $this->audit->record($pending ? 'attendance.mark_registered' : 'attendance.manual_mark', $by, $mark, null,
+            ['employee_id' => $employee->id, 'type' => $type, 'marked_at' => $at->toDateTimeString(), 'approval' => $pending ? 'pending' : 'direct'], $reason);
+
+        return $mark;
+    }
+
+    /**
+     * 2.15 · Registro de un día para varios empleados (entrada y salida). Devuelve cuántos marcajes se crearon.
+     *
+     * @param  array<int, array{in?: ?string, out?: ?string}>  $rows  empleado => horas HH:MM
+     * @return array{created: int, errors: list<string>}
+     */
+    public function registerDay(User $by, Carbon $date, array $rows, string $reason): array
+    {
+        $created = 0;
+        $errors = [];
+        $employees = Employee::whereIn('id', array_keys($rows))->get()->keyBy('id');
+        DB::transaction(function () use ($by, $date, $rows, $reason, $employees, &$created, &$errors) {
+            foreach ($rows as $id => $times) {
+                $employee = $employees[$id] ?? null;
+                if (! $employee) {
+                    continue;
+                }
+                foreach (['in', 'out'] as $type) {
+                    $time = trim((string) ($times[$type] ?? ''));
+                    if ($time === '') {
+                        continue;
+                    }
+                    if (! preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time)) {
+                        $errors[] = $employee->fullName().': hora inválida «'.$time.'».';
+
+                        continue;
+                    }
+                    try {
+                        $this->manual($by, $employee, Carbon::parse($date->toDateString().' '.$time), $type, $reason);
+                        $created++;
+                    } catch (AccessControlException $e) {
+                        $errors[] = $employee->fullName().': '.$e->getMessage();
+                    }
+                }
+            }
+        });
+
+        return ['created' => $created, 'errors' => $errors];
+    }
+
+    /** 2.15 · Aprobar o rechazar lo registrado por la secretaría (no quien lo registró). */
+    public function review(User $by, AttendanceMark $mark, bool $approve, ?string $note = null): void
+    {
+        if (! $by->hasPermission('attendance.approve')) {
+            throw new AccessControlException('No tiene permiso para aprobar la asistencia.');
+        }
+        if ($mark->approval !== 'pending' || $mark->voided_at) {
+            throw new AccessControlException('Ese marcaje ya no está pendiente.');
+        }
+        if ($mark->user_id === $by->id) {
+            throw new AccessControlException('Lo que usted registró lo aprueba otra persona.');
+        }
+        if ($by->employee_id && $by->employee_id === $mark->employee_id) {
+            throw new AccessControlException('No puede aprobar su propia asistencia.');
+        }
+        if (! $approve && mb_strlen(trim((string) $note)) < 3) {
+            throw new AccessControlException('Escriba el motivo del rechazo.');
+        }
+        $mark->update(['approval' => $approve ? 'approved' : 'rejected', 'reviewed_by' => $by->id, 'reviewed_at' => now(),
+            'review_note' => $note ? mb_substr(trim($note), 0, 500) : null]);
+        $this->audit->record($approve ? 'attendance.mark_approved' : 'attendance.mark_rejected', $by, $mark, ['approval' => 'pending'],
+            ['approval' => $mark->approval], $note);
+    }
+
+    public function void(User $by, AttendanceMark $mark, string $reason): void
+    {
+        if (! $by->hasPermission('attendance.manage')) {
+            throw new AccessControlException('No tiene permiso para anular marcajes.');
+        }
+        if ($mark->voided_at) {
+            throw new AccessControlException('Ese marcaje ya está anulado.');
+        }
+        if (mb_strlen(trim($reason)) < 5) {
+            throw new AccessControlException('Escriba el motivo de la anulación.');
+        }
+        $mark->update(['voided_at' => now(), 'voided_by' => $by->id, 'void_reason' => mb_substr(trim($reason), 0, 500)]);
+        $this->audit->record('attendance.mark_voided', $by, $mark, null, ['marked_at' => $mark->marked_at->toDateTimeString()], $reason);
+    }
+
+    /* ------------------------------------------------------------ reloj biométrico */
+
+    /**
+     * Importa un archivo del reloj. Acepta el attlog de ZKTeco (código, fecha y hora separados por espacios/tabulador)
+     * y CSV/TXT con «código; fecha hora» (fecha AAAA-MM-DD o DD/MM/AAAA, hora HH:MM[:SS] [AM/PM]).
+     */
+    public function import(User $by, UploadedFile $file): AttendanceImport
+    {
+        if (! $by->hasPermission('attendance.manage')) {
+            throw new AccessControlException('No tiene permiso para importar marcajes.');
+        }
+        $content = (string) file_get_contents($file->getRealPath());
+        $sha = hash('sha256', $content);
+        if (AttendanceImport::where('sha256', $sha)->exists()) {
+            throw new AccessControlException('Ese mismo archivo ya fue importado.');
+        }
+        $codes = Employee::whereNotNull('attendance_code')->pluck('id', 'attendance_code')->mapWithKeys(fn ($id, $c) => [mb_strtolower(trim($c)) => $id]);
+        $stats = ['lines' => 0, 'imported' => 0, 'duplicates' => 0, 'invalid' => 0];
+        $unknown = [];
+
+        return DB::transaction(function () use ($by, $file, $content, $sha, $codes, &$stats, &$unknown) {
+            $import = AttendanceImport::create(['user_id' => $by->id, 'file_name' => mb_substr($file->getClientOriginalName(), 0, 190), 'sha256' => $sha]);
+            foreach (preg_split('/\r\n|\r|\n/', $content) as $line) {
+                if (trim($line) === '') {
+                    continue;
+                }
+                $stats['lines']++;
+                $parsed = self::parseClockLine($line);
+                if (! $parsed) {
+                    $stats['invalid']++;
+
+                    continue;
+                }
+                [$code, $at] = $parsed;
+                $employeeId = $codes[mb_strtolower($code)] ?? null;
+                if (! $employeeId) {
+                    $unknown[$code] = ($unknown[$code] ?? 0) + 1;
+
+                    continue;
+                }
+                if ($at->gt(now()->addMinutes(5)) || AttendanceMark::where('employee_id', $employeeId)->where('marked_at', $at)->exists()) {
+                    $stats['duplicates']++;
+
+                    continue;
+                }
+                AttendanceMark::create(['employee_id' => $employeeId, 'user_id' => $by->id, 'type' => 'punch', 'marked_at' => $at,
+                    'source' => 'reloj', 'import_id' => $import->id]);
+                $stats['imported']++;
+            }
+            $import->forceFill($stats + ['unknown_codes' => $unknown ?: null])->save();
+            $this->audit->record('attendance.imported', $by, $import, null, $stats + ['unknown' => array_sum($unknown)]);
+
+            return $import;
+        });
+    }
+
+    /** @return array{0: string, 1: Carbon}|null */
+    public static function parseClockLine(string $line): ?array
+    {
+        $line = trim(str_replace('"', '', $line));
+        if (! preg_match('/^([A-Za-z0-9_-]{1,20})[\s,;]+(.*)$/u', $line, $m)) {
+            return null;
+        }
+        $rest = $m[2];
+        if (preg_match('/(\d{4})-(\d{2})-(\d{2})[ T,;\t]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?/', $rest, $d)) {
+            [$y, $mo, $da] = [(int) $d[1], (int) $d[2], (int) $d[3]];
+        } elseif (preg_match('#(\d{1,2})/(\d{1,2})/(\d{4})[ T,;\t]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|am|pm)?#', $rest, $d)) {
+            [$da, $mo, $y] = [(int) $d[1], (int) $d[2], (int) $d[3]];
+        } else {
+            return null;
+        }
+        $h = (int) $d[4];
+        $ampm = strtoupper($d[7] ?? '');
+        if ($ampm === 'PM' && $h < 12) {
+            $h += 12;
+        } elseif ($ampm === 'AM' && $h === 12) {
+            $h = 0;
+        }
+        if (! checkdate($mo, $da, $y) || $h > 23 || (int) $d[5] > 59) {
+            return null;
+        }
+
+        return [$m[1], Carbon::create($y, $mo, $da, $h, (int) $d[5], (int) ($d[6] ?? 0), config('app.timezone'))];
+    }
+
+    /* ------------------------------------------------------------ cálculo diario y mensual */
+
+    /**
+     * Resultado de cada día del rango para un empleado.
+     *
+     * @return Collection<int, array> status: presente | tarde | ausente | permiso | feriado | libre | incompleto | pendiente
+     */
+    public function days(Employee $employee, Carbon $from, Carbon $to): Collection
+    {
+        $from = $from->copy()->startOfDay();
+        $to = $to->copy()->endOfDay();
+        $schedule = $employee->schedule();
+        $tolerance = AttendanceSetting::current()->tolerance_minutes;
+        $marks = AttendanceMark::valid()->where('employee_id', $employee->id)->whereBetween('marked_at', [$from, $to])->orderBy('marked_at')->get()
+            ->groupBy(fn ($m) => $m->marked_at->toDateString());
+        $holidays = Holiday::whereBetween('date', [$from->toDateString(), $to->toDateString()])->pluck('name', 'date')
+            ->mapWithKeys(fn ($n, $d) => [Carbon::parse($d)->toDateString() => $n]);
+        $leaves = LeaveRequest::where('employee_id', $employee->id)->where('status', 'approved')
+            ->whereDate('start_date', '<=', $to)->whereDate('end_date', '>=', $from)->get();
+        $hire = $employee->hire_date?->copy()->startOfDay();
+        $end = $employee->termination_date?->copy()->endOfDay();
+        $today = now()->startOfDay();
+
+        $out = collect();
+        for ($day = $from->copy(); $day->lte($to); $day->addDay()) {
+            if (($hire && $day->lt($hire)) || ($end && $day->gt($end)) || $day->gt($today)) {
+                continue;
+            }
+            $key = $day->toDateString();
+            $dayMarks = $marks[$key] ?? collect();
+            $shift = $schedule?->shiftOn($day->copy());
+            $leave = $leaves->first(fn ($l) => $l->start_date->lte($day) && $l->end_date->gte($day));
+            $first = $dayMarks->first();
+            $last = $dayMarks->count() > 1 ? $dayMarks->last() : null;
+            $row = [
+                'date' => $key, 'weekday' => $day->dayOfWeekIso, 'shift' => $shift ? $shift['start']->format('H:i').'–'.$shift['end']->format('H:i') : null,
+                'in' => $first?->marked_at, 'out' => $last?->marked_at, 'marks' => $dayMarks->count(),
+                'late_minutes' => 0, 'early_minutes' => 0, 'worked_minutes' => 0, 'overtime_minutes' => 0, 'note' => null,
+            ];
+            if ($first && $last) {
+                $row['worked_minutes'] = (int) $first->marked_at->diffInMinutes($last->marked_at);
+            }
+            if (isset($holidays[$key])) {
+                $row += ['status' => $first ? 'presente' : 'feriado'];
+                $row['note'] = $holidays[$key];
+            } elseif ($leave) {
+                $row += ['status' => 'permiso'];
+                $row['note'] = $leave->typeLabel();
+            } elseif (! $shift) {
+                $row += ['status' => $first ? 'presente' : 'libre'];
+            } elseif (! $first) {
+                $row += ['status' => $day->isSameDay($today) && now()->lt($shift['end']) ? 'pendiente' : 'ausente'];
+            } else {
+                $late = $first->marked_at->gt($shift['start']->copy()->addMinutes($tolerance))
+                    ? (int) $shift['start']->diffInMinutes($first->marked_at) : 0;
+                $row['late_minutes'] = $late;
+                if ($last) {
+                    $row['early_minutes'] = $last->marked_at->lt($shift['end']) ? (int) $last->marked_at->diffInMinutes($shift['end']) : 0;
+                    $row['overtime_minutes'] = $last->marked_at->gt($shift['end']) ? (int) $shift['end']->diffInMinutes($last->marked_at) : 0;
+                }
+                $incomplete = ! $last && ! ($day->isSameDay($today) && now()->lt($shift['end']->copy()->addHours(2)));
+                $row += ['status' => $incomplete ? 'incompleto' : ($late ? 'tarde' : 'presente')];
+            }
+            $out->push($row);
+        }
+
+        return $out;
+    }
+
+    /** Resumen del período con porcentajes (asistencia y puntualidad). */
+    public function summary(Employee $employee, Carbon $from, Carbon $to): array
+    {
+        $days = $this->days($employee, $from, $to);
+        $count = fn (string ...$s) => $days->whereIn('status', $s)->count();
+        $scheduled = $days->filter(fn ($d) => $d['shift'] && ! in_array($d['status'], ['feriado', 'permiso', 'pendiente'], true))->count();
+        $attended = $days->filter(fn ($d) => $d['shift'] && in_array($d['status'], ['presente', 'tarde', 'incompleto'], true))->count();
+        $onTime = $days->filter(fn ($d) => $d['shift'] && $d['status'] === 'presente')->count();
+
+        return [
+            'scheduled' => $scheduled, 'present' => $count('presente'), 'late' => $count('tarde'), 'absent' => $count('ausente'),
+            'incomplete' => $count('incompleto'), 'leave' => $count('permiso'), 'holiday' => $count('feriado'),
+            'late_minutes' => $days->sum('late_minutes'), 'overtime_minutes' => $days->sum('overtime_minutes'),
+            'worked_minutes' => $days->sum('worked_minutes'),
+            'attendance_pct' => $scheduled ? round($attended * 100 / $scheduled, 1) : null,
+            'punctuality_pct' => $attended ? round($onTime * 100 / $attended, 1) : null,
+            'days' => $days,
+        ];
+    }
+
+    public static function statusLabel(string $s): string
+    {
+        return [
+            'presente' => 'Presente', 'tarde' => 'Tarde', 'ausente' => 'Ausente', 'permiso' => 'Permiso', 'feriado' => 'Feriado',
+            'libre' => 'Libre', 'incompleto' => 'Sin salida', 'pendiente' => 'Pendiente',
+        ][$s] ?? $s;
+    }
+
+    public static function statusBadge(string $s): string
+    {
+        return ['presente' => 'ok', 'tarde' => 'warn', 'ausente' => 'bad', 'incompleto' => 'warn', 'libre' => 'off', 'feriado' => 'off', 'pendiente' => 'off'][$s] ?? '';
+    }
+
+    public static function minutes(int $m): string
+    {
+        return $m ? intdiv($m, 60).'h '.str_pad((string) ($m % 60), 2, '0', STR_PAD_LEFT).'m' : '—';
+    }
+}

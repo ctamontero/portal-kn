@@ -1,0 +1,337 @@
+<?php
+
+use App\Http\Controllers\Admin\AuditController;
+use App\Http\Controllers\Admin\RoleController;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Orders\DomispSettingsController;
+use App\Http\Controllers\Orders\WorkOrderController;
+use App\Http\Controllers\People\EmployeeController;
+use App\Http\Controllers\People\MyProfileController;
+use App\Http\Controllers\Tracking\LocationController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'show'])->name('login');
+    Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
+});
+
+// 2.11 · Fase 10: sitio público (sin iniciar sesión)
+Route::prefix('sitio')->name('site.')->group(function () {
+    $p = \App\Http\Controllers\Site\PublicSiteController::class;
+    Route::get('/', [$p, 'home'])->name('home');
+    Route::post('/cobertura', [$p, 'coverage'])->middleware('throttle:30,1,site-coverage')->name('coverage');
+    Route::post('/solicitud', [$p, 'submit'])->middleware(['throttle:5,1,site-request', 'throttle:20,1440,site-request-day'])->name('submit');
+});
+
+Route::middleware(['auth', 'active'])->group(function () {
+    Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+    Route::get('/cuenta/contrasena', [PasswordController::class, 'edit'])->name('password.change');
+    Route::put('/cuenta/contrasena', [PasswordController::class, 'update'])->name('password.update');
+
+    Route::get('/', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
+    Route::get('/cuenta/mi-ficha', MyProfileController::class)->name('my-profile');
+    // 2.6 · Mi cuenta: volantes, permisos/vacaciones e incidentes propios (todo usuario activo)
+    Route::prefix('cuenta')->name('account.')->group(function () {
+        $a = \App\Http\Controllers\SelfService\AccountController::class;
+        Route::get('/volantes', [$a, 'payslips'])->name('payslips');
+        Route::get('/volantes/{payslip}', [$a, 'payslip'])->whereNumber('payslip')->name('payslip');
+        Route::get('/volantes/anterior/{entry}', [$a, 'legacyPayslip'])->whereNumber('entry')->name('payslip.legacy');
+        Route::get('/permisos', [$a, 'leave'])->name('leave');
+        Route::post('/permisos', [$a, 'storeLeave'])->middleware('throttle:20,1,web-leave')->name('leave.store');
+        Route::put('/permisos/{leave}/cancelar', [$a, 'cancelLeave'])->whereNumber('leave')->name('leave.cancel');
+        // 2.16 · cartas de vacaciones en PDF (solo las propias)
+        Route::get('/permisos/{leave}/carta/{kind}', [\App\Http\Controllers\SelfService\LeaveLetterController::class, 'own'])
+            ->whereNumber('leave')->whereIn('kind', ['solicitud', 'respuesta'])->name('leave.letter');
+    });
+    // 2.9 · Flotilla
+    Route::get('/cuenta/vehiculo', [\App\Http\Controllers\Fleet\MyVehicleController::class, 'show'])->name('account.vehicle');
+    Route::post('/cuenta/vehiculo/combustible', [\App\Http\Controllers\Fleet\MyVehicleController::class, 'fuel'])->middleware('throttle:20,1,web-fuel')->name('account.vehicle.fuel');
+    Route::post('/flotilla/combustible/leer', [\App\Http\Controllers\Fleet\FleetExpenseController::class, 'read'])->middleware('throttle:10,1,web-fuel-read')->name('fleet.fuel.read');
+    Route::post('/cuenta/vehiculo/inspeccion', [\App\Http\Controllers\Fleet\MyVehicleController::class, 'inspect'])->middleware('throttle:20,1,web-inspection')->name('account.vehicle.inspect');
+    Route::get('/flotilla/archivo/{kind}/{id}/{n?}', [\App\Http\Controllers\Fleet\FleetController::class, 'file'])
+        ->whereIn('kind', ['combustible', 'mantenimiento', 'documento', 'inspeccion'])->whereNumber('id')->whereNumber('n')->name('fleet.file');
+    Route::prefix('flotilla')->name('fleet.')->group(function () {
+        $f = \App\Http\Controllers\Fleet\FleetController::class;
+        $x = \App\Http\Controllers\Fleet\FleetExpenseController::class;
+        Route::middleware('permission:fleet.view')->group(function () use ($f, $x) {
+            Route::get('/', [$f, 'index'])->name('index');
+            Route::get('/vehiculos/{vehicle}', [$f, 'show'])->whereNumber('vehicle')->name('show');
+            Route::get('/gastos', [$x, 'index'])->name('expenses');
+        });
+        Route::middleware('permission:fleet.manage')->group(function () use ($f) {
+            Route::get('/vehiculos/nuevo', [$f, 'create'])->name('create');
+            Route::post('/vehiculos', [$f, 'store'])->name('store');
+            Route::get('/vehiculos/{vehicle}/editar', [$f, 'edit'])->whereNumber('vehicle')->name('edit');
+            Route::put('/vehiculos/{vehicle}', [$f, 'update'])->whereNumber('vehicle')->name('update');
+            Route::put('/vehiculos/{vehicle}/asignar', [$f, 'assign'])->whereNumber('vehicle')->name('assign');
+            Route::post('/vehiculos/{vehicle}/planes', [$f, 'plan'])->whereNumber('vehicle')->name('plans.store');
+            Route::put('/vehiculos/{vehicle}/planes/{plan}', [$f, 'plan'])->whereNumber('vehicle')->whereNumber('plan')->name('plans.update');
+            Route::post('/vehiculos/{vehicle}/mantenimiento', [$f, 'maintenance'])->whereNumber('vehicle')->name('maintenance');
+            Route::post('/vehiculos/{vehicle}/combustible', [$f, 'fuel'])->whereNumber('vehicle')->name('fuel');
+            Route::post('/documentos', [$f, 'document'])->name('documents.store');
+        });
+        Route::put('/gastos/{kind}/{id}', [$x, 'review'])->whereIn('kind', ['combustible', 'mantenimiento'])->whereNumber('id')
+            ->middleware('permission:fleet.approve')->name('expenses.review');
+        Route::put('/gastos/combustible/{load}/comprobante', [$x, 'receipt'])->whereNumber('load')
+            ->middleware('permission:fleet.approve')->name('expenses.receipt');
+        // 2.13 · eliminar gasto erróneo (el servicio exige superusuario)
+        Route::delete('/gastos/{kind}/{id}', [$x, 'destroy'])->whereIn('kind', ['combustible', 'mantenimiento'])->whereNumber('id')
+            ->middleware('permission:fleet.view')->name('expenses.destroy');
+    });
+
+    // 2.14 · Cierre diario de caja (el SICF lo trae para conciliar)
+    Route::prefix('cierre-diario')->name('cash.')->group(function () {
+        $c = \App\Http\Controllers\Cash\DailyClosingController::class;
+        Route::get('/', [$c, 'index'])->middleware('permission:closing.manage')->name('closing');
+        Route::post('/', [$c, 'save'])->middleware('permission:closing.manage')->name('closing.save');
+        Route::put('/reabrir', [$c, 'reopen'])->middleware('permission:closing.manage')->name('closing.reopen');
+        Route::put('/aprobar', [$c, 'approve'])->middleware('permission:closing.approve')->name('closing.approve');
+        Route::put('/devolver', [$c, 'giveBack'])->middleware('permission:closing.approve')->name('closing.return');
+        Route::put('/reenviar', [$c, 'resend'])->middleware('permission:closing.manage')->name('closing.resend');
+        Route::get('/devueltos', [$c, 'returned'])->middleware('permission:closing.manage')->name('closing.returned');
+        Route::get('/imprimir', [$c, 'print'])->middleware('permission:closing.manage')->name('closing.print');
+        Route::post('/correo', [$c, 'email'])->middleware('permission:closing.manage')->name('closing.email');
+        Route::get('/pdf', [$c, 'pdf'])->middleware('permission:closing.manage')->name('closing.pdf');
+        Route::post('/whatsapp', [$c, 'whatsapp'])->middleware('permission:closing.manage')->name('closing.whatsapp');
+        Route::get('/reportes', [$c, 'report'])->middleware('permission:closing.reports')->name('closing.report');
+    });
+
+    // 2.11 · Fase 8: Biblioteca (cada quien ve lo que le toca)
+    Route::prefix('biblioteca')->name('library.')->group(function () {
+        $l = \App\Http\Controllers\Library\LibraryController::class;
+        Route::get('/', [$l, 'index'])->name('index');
+        Route::get('/{document}', [$l, 'show'])->whereNumber('document')->name('show');
+        Route::get('/{document}/archivo', [$l, 'download'])->whereNumber('document')->name('download');
+        Route::post('/{document}/acepto', [$l, 'acknowledge'])->whereNumber('document')->middleware('throttle:30,1,library-ack')->name('ack');
+        Route::middleware('permission:library.manage')->group(function () use ($l) {
+            Route::get('/{document}/version/{version}', [$l, 'download'])->whereNumber(['document', 'version'])->name('download.version');
+            Route::get('/nuevo', [$l, 'create'])->name('create');
+            Route::post('/', [$l, 'store'])->name('store');
+            Route::get('/{document}/editar', [$l, 'edit'])->whereNumber('document')->name('edit');
+            Route::put('/{document}', [$l, 'update'])->whereNumber('document')->name('update');
+            Route::put('/{document}/archivar', [$l, 'archive'])->whereNumber('document')->name('archive');
+        });
+    });
+
+    // 2.11 · Fase 8: WhatsApp
+    Route::prefix('integraciones/whatsapp')->name('integrations.whatsapp')->middleware('permission:integrations.manage')->group(function () {
+        $w = \App\Http\Controllers\Messaging\WhatsAppController::class;
+        Route::get('/', [$w, 'settings'])->name('');
+        Route::put('/', [$w, 'update'])->name('.update');
+        Route::put('/plantillas', [$w, 'templates'])->name('.templates');
+        Route::post('/probar', [$w, 'test'])->middleware('throttle:6,1,whatsapp-test')->name('.test');
+    });
+    Route::post('/ordenes/{order}/whatsapp', [\App\Http\Controllers\Messaging\WhatsAppController::class, 'order'])
+        ->whereNumber('order')->middleware(['permission:orders.view', 'throttle:30,1,whatsapp-order'])->name('orders.whatsapp');
+
+    // 2.11 · Fase 10: administración del sitio y solicitudes
+    Route::prefix('sitio-admin')->name('site.')->group(function () {
+        $a = \App\Http\Controllers\Site\SiteAdminController::class;
+        Route::middleware('permission:site.requests')->group(function () use ($a) {
+            Route::get('/solicitudes', [$a, 'requests'])->name('requests.index');
+            Route::get('/solicitudes/{siteRequest}', [$a, 'show'])->whereNumber('siteRequest')->name('requests.show');
+            Route::put('/solicitudes/{siteRequest}', [$a, 'update'])->whereNumber('siteRequest')->name('requests.update');
+            Route::post('/solicitudes/{siteRequest}/whatsapp', [\App\Http\Controllers\Messaging\WhatsAppController::class, 'siteRequest'])
+                ->whereNumber('siteRequest')->middleware('throttle:30,1,whatsapp-site')->name('requests.whatsapp');
+        });
+        Route::middleware('permission:site.manage')->group(function () use ($a) {
+            Route::get('/contenido', [$a, 'settings'])->name('admin.settings');
+            Route::put('/contenido', [$a, 'saveSettings'])->name('admin.settings.update');
+        });
+    });
+
+    // 2.11 · Fase 9: migración del portal anterior
+    Route::middleware('permission:migration.run')->group(function () {
+        Route::get('/migracion', [\App\Http\Controllers\Migration\MigrationController::class, 'index'])->name('migration.index');
+        // 2.15 · lista para producción (solo lectura)
+        Route::get('/produccion', \App\Http\Controllers\Admin\ReadinessController::class)->name('admin.readiness');
+        Route::post('/migracion', [\App\Http\Controllers\Migration\MigrationController::class, 'run'])->middleware('throttle:10,1,migration')->name('migration.run');
+        Route::get('/migracion/sicf/{what}', [\App\Http\Controllers\Migration\MigrationController::class, 'export'])->whereIn('what', ['nomina', 'cierres'])->name('migration.export');
+    });
+
+    // 2.10 · Mapa FTTH
+    Route::prefix('ftth')->name('ftth.')->group(function () {
+        $m = \App\Http\Controllers\Ftth\FtthController::class;
+        Route::middleware('permission:ftth.view')->group(function () use ($m) {
+            Route::get('/', [$m, 'map'])->name('map');
+            Route::get('/datos', [$m, 'data'])->name('data');
+            Route::get('/factibilidad', [$m, 'feasibility'])->middleware('throttle:60,1,ftth-feasibility')->name('feasibility');
+            Route::get('/elementos', [$m, 'index'])->name('elements.index');
+            Route::get('/elementos/{element}', [$m, 'show'])->whereNumber('element')->name('elements.show');
+        });
+        Route::middleware('permission:ftth.manage')->group(function () use ($m) {
+            Route::get('/elementos/nuevo', [$m, 'create'])->name('elements.create');
+            Route::post('/elementos', [$m, 'store'])->name('elements.store');
+            Route::get('/elementos/{element}/editar', [$m, 'edit'])->whereNumber('element')->name('elements.edit');
+            Route::put('/elementos/{element}', [$m, 'update'])->whereNumber('element')->name('elements.update');
+            Route::delete('/elementos/{element}', [$m, 'destroy'])->whereNumber('element')->name('elements.destroy');
+            Route::post('/elementos/{element}/puertos', [$m, 'connect'])->whereNumber('element')->name('ports.connect');
+            Route::put('/puertos/{port}/liberar', [$m, 'release'])->whereNumber('port')->name('ports.release');
+        });
+        Route::middleware('permission:ftth.import')->group(function () use ($m) {
+            Route::get('/ajustes', [$m, 'settings'])->name('settings');
+            Route::put('/ajustes', [$m, 'saveSettings'])->name('settings.update');
+            Route::put('/ajustes/puertos', [$m, 'bulkPorts'])->name('settings.ports');
+            Route::put('/capas/{layer}', [$m, 'layer'])->whereNumber('layer')->name('layers.update');
+            Route::delete('/capas/{layer}', [$m, 'destroyLayer'])->whereNumber('layer')->name('layers.destroy');
+            Route::post('/importar', [$m, 'upload'])->middleware('throttle:20,1,ftth-import')->name('import.upload');
+            Route::get('/importar/{token}', [$m, 'preview'])->whereUuid('token')->name('import.preview');
+            Route::post('/importar/{token}', [$m, 'import'])->whereUuid('token')->name('import.confirm');
+            // 2.16 · expediente técnico para el INDOTEL
+            Route::get('/expediente', [\App\Http\Controllers\Ftth\DossierController::class, 'show'])->name('dossier');
+            Route::put('/expediente', [\App\Http\Controllers\Ftth\DossierController::class, 'save'])->name('dossier.save');
+            Route::get('/expediente/descargar', [\App\Http\Controllers\Ftth\DossierController::class, 'download'])->middleware('throttle:10,1,ftth-dossier')->name('dossier.download');
+        });
+    });
+
+    // 2.7 · Mi asistencia (todo usuario con ficha)
+    Route::get('/cuenta/asistencia', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'index'])->name('account.attendance');
+    Route::post('/cuenta/asistencia', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'store'])->middleware('throttle:10,1,web-attendance')->name('account.attendance.mark');
+
+    // 2.15 · recorrido del técnico (mapa por tiempo, paradas, visita guiada KML y video)
+    Route::get('/personal/empleados/{employee}/recorrido', \App\Http\Controllers\Tracking\RouteController::class)
+        ->whereNumber('employee')->middleware('permission:locations.view')->name('people.employees.route');
+
+    // 2.7 · Personal → Asistencia y Desempeño
+    Route::prefix('personal/asistencia')->name('attendance.')->group(function () {
+        $c = \App\Http\Controllers\Attendance\AttendanceController::class;
+        $s = \App\Http\Controllers\Attendance\AttendanceSettingsController::class;
+        Route::middleware('permission:attendance.view')->group(function () use ($c) {
+            Route::get('/', [$c, 'today'])->name('today');
+            Route::get('/mes', [$c, 'month'])->name('month');
+            Route::get('/empleado/{employee}', [$c, 'employee'])->whereNumber('employee')->name('employee');
+            Route::get('/marcaje/{mark}/foto', [$c, 'photo'])->whereNumber('mark')->name('photo');
+        });
+        // 2.15 · la secretaría registra (queda por aprobar); gerencia, encargado/a o superusuario aprueban
+        Route::middleware('permission:attendance.manage|attendance.register')->group(function () use ($c) {
+            Route::post('/empleado/{employee}/manual', [$c, 'manual'])->whereNumber('employee')->name('manual');
+            Route::get('/registrar', [$c, 'registerForm'])->name('register');
+            Route::post('/registrar', [$c, 'register'])->name('register.store');
+        });
+        Route::middleware('permission:attendance.approve')->group(function () use ($c) {
+            Route::get('/por-aprobar', [$c, 'pending'])->name('pending');
+            Route::put('/marcaje/{mark}/revisar', [$c, 'review'])->whereNumber('mark')->name('review');
+            Route::post('/por-aprobar/todo', [$c, 'approveAll'])->name('approve-all');
+        });
+        Route::middleware('permission:attendance.manage')->group(function () use ($c, $s) {
+            Route::put('/marcaje/{mark}/anular', [$c, 'void'])->whereNumber('mark')->name('void');
+            Route::get('/configuracion', [$s, 'edit'])->name('settings');
+            Route::put('/configuracion', [$s, 'update'])->name('settings.update');
+            Route::post('/horarios', [$s, 'schedule'])->name('schedules.store');
+            Route::put('/horarios/{schedule}', [$s, 'schedule'])->whereNumber('schedule')->name('schedules.update');
+            Route::post('/feriados', [$s, 'holiday'])->name('holidays.store');
+            Route::delete('/feriados/{holiday}', [$s, 'deleteHoliday'])->whereNumber('holiday')->name('holidays.destroy');
+            Route::put('/empleados', [$s, 'employees'])->name('employees.update');
+            Route::post('/importar', [$s, 'import'])->name('import');
+        });
+    });
+    Route::get('/personal/desempeno', \App\Http\Controllers\Attendance\PerformanceController::class)->middleware('permission:performance.view')->name('performance');
+
+    Route::prefix('incidentes')->name('incidents.')->group(function () {
+        $i = \App\Http\Controllers\SelfService\IncidentController::class;
+        Route::get('/', [$i, 'index'])->middleware('permission:incidents.view|incidents.view_sensitive')->name('index');
+        Route::get('/mios', [$i, 'mine'])->name('mine');
+        Route::get('/nuevo', [$i, 'create'])->name('create');
+        Route::post('/', [$i, 'store'])->middleware('throttle:20,1,web-incident')->name('store');
+        Route::where(['incident' => '[0-9]+'])->group(function () use ($i) {
+            Route::get('/{incident}', [$i, 'show'])->name('show');
+            Route::post('/{incident}/comentarios', [$i, 'comment'])->middleware('throttle:30,1,web-incident-comment')->name('comment');
+            Route::put('/{incident}/estado', [$i, 'status'])->middleware('permission:incidents.view|incidents.view_sensitive')->name('status');
+            Route::get('/{incident}/archivos/{file}', [$i, 'file'])->whereNumber('file')->name('file');
+        });
+    });
+
+    Route::post('/ubicacion', [LocationController::class, 'store'])->middleware(['permission:orders.own', 'throttle:30,1'])->name('location.store');
+
+    // Fase 2 · Personal
+    Route::prefix('personal')->name('people.')->group(function () {
+        Route::middleware('permission:employees.view')->group(function () {
+            Route::get('/empleados', [EmployeeController::class, 'index'])->name('employees.index');
+            Route::get('/empleados/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('employees.show');
+        });
+        Route::middleware('permission:employees.manage')->group(function () {
+            Route::get('/empleados/nuevo', [EmployeeController::class, 'create'])->name('employees.create');
+            Route::post('/empleados', [EmployeeController::class, 'store'])->name('employees.store');
+            Route::put('/empleados/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
+            Route::put('/empleados/{employee}/estado', [EmployeeController::class, 'status'])->name('employees.status');
+            Route::post('/empleados/enlazar-sicf', [EmployeeController::class, 'linkSicf'])->name('employees.sicf-link');
+            Route::put('/empleados/{employee}/usuario', [EmployeeController::class, 'linkUser'])->middleware('permission:users.manage')->name('employees.user');
+        });
+    });
+
+    Route::prefix('personal/solicitudes')->name('people.leave.')->middleware('permission:leave.approve')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SelfService\LeaveAdminController::class, 'index'])->name('index');
+        Route::put('/{leave}', [\App\Http\Controllers\SelfService\LeaveAdminController::class, 'decide'])->whereNumber('leave')->name('decide');
+        Route::put('/{leave}/fechas', [\App\Http\Controllers\SelfService\LeaveAdminController::class, 'reschedule'])->whereNumber('leave')->middleware('permission:leave.edit')->name('reschedule');
+        Route::get('/{leave}/carta/{kind}', [\App\Http\Controllers\SelfService\LeaveLetterController::class, 'office'])
+            ->whereNumber('leave')->whereIn('kind', ['solicitud', 'respuesta'])->name('letter');
+    });
+
+    // Fase 3 · Órdenes de trabajo (tickets de DomISP)
+    Route::prefix('ordenes')->name('orders.')->group(function () {
+        Route::get('/', [WorkOrderController::class, 'index'])->middleware('permission:orders.view')->name('index');
+        Route::get('/mias', [WorkOrderController::class, 'mine'])->middleware('permission:orders.own')->name('mine');
+        Route::post('/sincronizar', [WorkOrderController::class, 'sync'])->middleware('permission:orders.manage')->name('sync');
+        Route::middleware('permission:orders.view|orders.own')->where(['order' => '[0-9]+'])->group(function () {
+            Route::get('/{order}', [WorkOrderController::class, 'show'])->name('show');
+            Route::get('/{order}/evidencias/{evidence}', [WorkOrderController::class, 'downloadEvidence'])->whereNumber('evidence')->name('evidence.show');
+            Route::put('/{order}/avance', [WorkOrderController::class, 'advance'])->name('advance');
+            Route::put('/{order}/completar', [WorkOrderController::class, 'complete'])->name('complete');
+            Route::put('/{order}/posponer', [WorkOrderController::class, 'postpone'])->name('postpone');
+            Route::post('/{order}/evidencias', [WorkOrderController::class, 'evidence'])->name('evidence');
+            Route::put('/{order}/evidencias-listas', [WorkOrderController::class, 'confirmEvidence'])->name('evidence.confirm');
+            Route::put('/{order}/que-se-hizo', [WorkOrderController::class, 'saveResolution'])->name('resolution');
+            Route::put('/{order}/reanudar', [WorkOrderController::class, 'resume'])->name('resume');
+            // 2.10 · NAP y puerto del cliente
+            Route::put('/{order}/ftth', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'connect'])->name('ftth.connect');
+            Route::put('/{order}/ftth/liberar', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'release'])->name('ftth.release');
+        });
+        Route::middleware('permission:orders.manage')->where(['order' => '[0-9]+'])->group(function () {
+            Route::put('/{order}/asignar', [WorkOrderController::class, 'assign'])->name('assign');
+            Route::post('/{order}/notas', [WorkOrderController::class, 'note'])->name('note');
+            Route::put('/{order}/cancelar', [WorkOrderController::class, 'cancel'])->name('cancel');
+            Route::post('/{order}/cerrar-en-domisp', [WorkOrderController::class, 'retryClose'])->name('retry-close');
+        });
+    });
+
+    Route::prefix('integraciones/domisp')->middleware('permission:integrations.manage')->group(function () {
+        Route::get('/', [DomispSettingsController::class, 'edit'])->name('integrations.domisp');
+        Route::put('/', [DomispSettingsController::class, 'update'])->name('integrations.domisp.update');
+        Route::post('/probar', [DomispSettingsController::class, 'test'])->name('integrations.domisp.test');
+        Route::put('/personal', [DomispSettingsController::class, 'mapStaff'])->name('integrations.domisp.staff');
+    });
+
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::middleware('permission:users.view')->group(function () {
+            Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');
+            Route::get('/usuarios/{user}', [UserController::class, 'edit'])->whereNumber('user')->name('users.edit');
+        });
+        Route::middleware('permission:users.manage')->group(function () {
+            Route::get('/usuarios/nuevo', [UserController::class, 'create'])->name('users.create');
+            Route::post('/usuarios', [UserController::class, 'store'])->name('users.store');
+            Route::put('/usuarios/{user}', [UserController::class, 'update'])->name('users.update');
+            Route::put('/usuarios/{user}/estado', [UserController::class, 'status'])->name('users.status');
+            // 2.14 · solo superusuario (lo exige el servicio)
+            Route::put('/usuarios/{user}/cuenta', [UserController::class, 'account'])->name('users.account');
+            Route::put('/usuarios/{user}/clave', [UserController::class, 'setPassword'])->name('users.set-password');
+            Route::delete('/usuarios/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+        });
+        Route::put('/usuarios/{user}/contrasena', [UserController::class, 'resetPassword'])->middleware('permission:users.reset_password')->name('users.password');
+        Route::middleware('permission:users.access')->group(function () {
+            Route::put('/usuarios/{user}/roles', [UserController::class, 'roles'])->name('users.roles');
+            Route::put('/usuarios/{user}/excepciones', [UserController::class, 'override'])->name('users.override');
+        });
+        Route::middleware('permission:roles.view')->group(function () {
+            Route::get('/roles', [RoleController::class, 'index'])->name('roles.index');
+            Route::get('/roles/{role}', [RoleController::class, 'edit'])->name('roles.edit');
+        });
+        Route::put('/roles/{role}', [RoleController::class, 'update'])->middleware('permission:roles.manage')->name('roles.update');
+        Route::get('/dispositivos', [\App\Http\Controllers\Admin\DeviceController::class, 'index'])->middleware('permission:users.view')->name('devices.index');
+        Route::put('/dispositivos/{device}', [\App\Http\Controllers\Admin\DeviceController::class, 'revoke'])->middleware('permission:users.manage')->name('devices.revoke');
+        Route::get('/auditoria', [AuditController::class, 'index'])->middleware('permission:audit.view')->name('audit.index');
+        Route::get('/accesos', [AuditController::class, 'access'])->middleware('permission:audit.view')->name('audit.access');
+    });
+});

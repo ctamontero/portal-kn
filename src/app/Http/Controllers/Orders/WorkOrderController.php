@@ -1,0 +1,300 @@
+<?php
+
+namespace App\Http\Controllers\Orders;
+
+use App\Domain\Identity\AccessControlException;
+use App\Domain\Orders\DomispSync;
+use App\Domain\Orders\WorkOrderService;
+use App\Domain\Tracking\LocationTracker;
+use App\Http\Controllers\Controller;
+use App\Integration\Domisp\DomispClient;
+use App\Integration\Domisp\DomispException;
+use App\Models\DomispSyncRun;
+use App\Models\Employee;
+use App\Models\WorkOrder;
+use App\Models\WorkOrderEvidence;
+use App\Models\WorkOrderType;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class WorkOrderController extends Controller
+{
+    public function __construct(private readonly WorkOrderService $orders, private readonly LocationTracker $tracker)
+    {
+    }
+
+    /** Tablero de la oficina. */
+    public function index(Request $request): View
+    {
+        $tab = (string) $request->query('estado', 'abiertas');
+        $tech = $request->integer('tecnico') ?: null;
+        $type = $request->integer('tipo') ?: null;
+        $q = trim((string) $request->query('q', ''));
+
+        $list = WorkOrder::with(['type', 'technician'])
+            ->when($tab === 'abiertas', fn ($w) => $w->open())
+            ->when($tab === 'ejecucion', fn ($w) => $w->inExecution())
+            ->when($tab === 'vencidas', fn ($w) => $w->overdue())
+            ->when(array_key_exists($tab, WorkOrder::STATUSES), fn ($w) => $w->where('status', $tab))
+            ->when($tech, fn ($w) => $w->where('assigned_employee_id', $tech))
+            ->when($type, fn ($w) => $w->where('work_order_type_id', $type))
+            ->when($q !== '', fn ($w) => $w->where(fn ($s) => $s->where('code', 'like', "%{$q}%")->orWhere('nic', 'like', "%{$q}%")
+                ->orWhere('client_name', 'like', "%{$q}%")->orWhere('address', 'like', "%{$q}%")
+                ->when(ctype_digit($q), fn ($d) => $d->orWhere('domisp_order_id', (int) $q))))
+            ->orderByRaw("CASE WHEN status IN ('pending','assigned','en_route','in_progress') AND due_at < ? THEN 0 ELSE 1 END", [now()])
+            ->orderBy('due_at')->orderByDesc('id')
+            ->paginate(30)->withQueryString();
+
+        return view('orders.index', [
+            'orders' => $list, 'tab' => $tab, 'tech' => $tech, 'type' => $type, 'q' => $q,
+            'types' => WorkOrderType::orderBy('name')->get(),
+            'technicians' => Employee::where('status', 'active')->orderBy('first_name')->get(),
+            'counts' => [
+                'abiertas' => WorkOrder::open()->count(),
+                'ejecucion' => WorkOrder::inExecution()->count(),
+                'vencidas' => WorkOrder::overdue()->count(),
+                'pending' => WorkOrder::where('status', 'pending')->count(),
+                'postponed' => WorkOrder::where('status', 'postponed')->count(),
+            ],
+            'lastSync' => DomispSyncRun::latest('id')->first(),
+        ]);
+    }
+
+    /** Órdenes del técnico conectado. */
+    public function mine(Request $request): View
+    {
+        $employeeId = $request->user()->employee_id;
+        $list = WorkOrder::with('type')->where('assigned_employee_id', $employeeId ?: 0)
+            ->technicianVisible()
+            ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'en_route' THEN 1 WHEN 'assigned' THEN 2 WHEN 'postponed' THEN 3 ELSE 4 END")
+            ->orderBy('due_at')->get();
+
+        return view('orders.mine', ['orders' => $list, 'linked' => (bool) $employeeId]);
+    }
+
+    public function show(Request $request, WorkOrder $order, DomispClient $domisp): View
+    {
+        $this->assertCanSee($request, $order);
+        $order->load(['type', 'technician', 'events.user', 'evidence.user']);
+
+        $office = $request->user()->hasPermission('orders.manage') || $request->user()->hasPermission('orders.view');
+        // 2.8 · Cerrada: el técnico solo ve cliente, NIC, zona, plan, el trabajo y la historia; desde medianoche ya no la ve.
+        $locked = ! $office && ! $order->isOpen();
+        abort_if($locked && ! $order->visibleToTechnician(), 404);
+        $revealed = ! $locked && ($office || $order->locationRevealed());
+        if ($revealed && ! $order->client_phone) {
+            app(WorkOrderService::class)->ensureClientPhone($order);
+        }
+        $lookup = null;
+        if ($revealed && $request->boolean('consultar') && $order->nic) {
+            $lookup = ['service' => null, 'debt' => null, 'error' => null];
+            try {
+                $service = $domisp->get('services', ['nic' => $order->nic], 10);
+                // El técnico ve solo datos técnicos y del equipo: nada de facturación.
+                $lookup['service'] = $office ? $service : self::technicalOnly($service);
+                $lookup['debt'] = $office ? rescue(fn () => $domisp->get('debt', ['nic' => $order->nic], 10), null, false) : null;
+            } catch (DomispException $e) {
+                $lookup['error'] = $e->getMessage();
+            }
+        }
+
+        return view('orders.show', [
+            'order' => $order,
+            'canManage' => $request->user()->hasPermission('orders.manage'),
+            'canWork' => WorkOrderService::canWork($request->user(), $order),
+            'technicians' => Employee::where('status', 'active')->orderBy('first_name')->get(),
+            'lookup' => $lookup,
+            'domispReady' => $domisp->isReady(),
+            'office' => $office,
+            'revealed' => $revealed,
+            'locked' => $locked,
+            'seeGps' => $request->user()->hasPermission('locations.view'),
+            // 2.11 · WhatsApp al cliente (oficina)
+            'whatsapp' => $office && $order->client_phone ? [
+                'action' => route('orders.whatsapp', $order), 'phone' => $order->client_phone,
+                'templates' => (function () { \App\Domain\Messaging\MessageService::ensureDefaults();
+
+                    return \App\Models\MessageTemplate::where('active', true)->orderBy('id')->get(); })(),
+                'vars' => \App\Domain\Messaging\MessageService::orderVars($order),
+                'preferred' => match ($order->status) { 'completed' => 'completada', 'postponed' => 'pospuesta', default => 'en_camino' },
+                'api' => app(\App\Integration\WhatsApp\WhatsAppClient::class)->enabled(),
+            ] : null,
+            // 2.10 · Red FTTH: la oficina siempre; el técnico, con la ubicación ya revelada y la orden abierta
+            'ftth' => ($request->user()->hasPermission('ftth.view') || (! $locked && $revealed && WorkOrderService::canWork($request->user(), $order)))
+                ? app(\App\Domain\Ftth\FtthService::class)->forOrder($order, $request->user()) : null,
+            'reminderMinutes' => (int) config('portalkn.orders.reminder_minutes', 5),
+        ]);
+    }
+
+    public function assign(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['employee_id' => ['required', 'integer', 'exists:employees,id'], 'comment' => ['nullable', 'string', 'max:500']]);
+
+        return $this->attempt(fn () => $this->orders->assign($request->user(), $order, Employee::findOrFail($data['employee_id']), $data['comment'] ?? null), $order, 'Orden asignada.');
+    }
+
+    public function advance(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['to' => ['required', Rule::in(['en_route', 'in_progress'])]]);
+
+        return $this->fieldAction($request, $order, $data['to'], fn () => $this->orders->advance($request->user(), $order, $data['to']), 'Estado actualizado.');
+    }
+
+    public function complete(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['resolution' => ['nullable', 'string', 'min:5', 'max:2000']]);
+        // Solo la oficina puede escribir la nota al completar; el técnico usa la que guardó en el paso anterior.
+        $resolution = $request->user()->hasPermission('orders.manage') ? ($data['resolution'] ?? null) : null;
+        $response = $this->fieldAction($request, $order, 'completed', fn () => $this->orders->complete($request->user(), $order, $resolution), 'Orden completada.');
+        $order->refresh();
+        if ($order->status === 'completed' && in_array($order->remote_close_state, ['failed', 'mapping_required'], true)) {
+            return $response->with('warning', 'La orden quedó completada en el portal, pero DomISP no se pudo cerrar todavía: '.$order->remote_close_error.' Se reintentará solo.');
+        }
+
+        return $response;
+    }
+
+    public function confirmEvidence(Request $request, WorkOrder $order): RedirectResponse
+    {
+        return $this->fieldAction($request, $order, 'evidence_done', fn () => $this->orders->confirmEvidence($request->user(), $order), 'Evidencias listas.');
+    }
+
+    public function saveResolution(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['resolution' => ['required', 'string', 'min:5', 'max:2000']]);
+
+        return $this->fieldAction($request, $order, 'resolution', fn () => $this->orders->saveResolution($request->user(), $order, $data['resolution']), 'Guardado.');
+    }
+
+    public function postpone(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['until' => ['required', 'date', 'after_or_equal:today'], 'reason' => ['required', 'string', 'min:5', 'max:500']]);
+
+        return $this->fieldAction($request, $order, 'postponed', fn () => $this->orders->postpone($request->user(), $order, $data['until'], $data['reason']), 'Orden pospuesta.');
+    }
+
+    public function resume(Request $request, WorkOrder $order): RedirectResponse
+    {
+        return $this->fieldAction($request, $order, 'resumed', fn () => $this->orders->resume($request->user(), $order), 'Orden reanudada.');
+    }
+
+    public function cancel(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+
+        return $this->attempt(fn () => $this->orders->cancel($request->user(), $order, $data['reason']), $order, 'Orden cancelada.');
+    }
+
+    public function note(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['text' => ['required', 'string', 'min:2', 'max:2000']]);
+
+        return $this->attempt(fn () => $this->orders->note($request->user(), $order, $data['text']), $order, 'Nota agregada.');
+    }
+
+    public function evidence(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate([
+            'files' => ['required', 'array', 'min:1', 'max:12'],
+            'files.*' => ['file', 'max:10240', 'mimes:jpg,jpeg,png,webp,heic,heif'],
+            'caption' => ['nullable', 'string', 'max:255'],
+        ], [
+            'files.required' => 'Tome al menos una foto.',
+            'files.max' => 'Máximo 12 fotos por envío.',
+            'files.*.mimes' => 'Solo se aceptan fotos (JPG, PNG, WEBP o HEIC).',
+            'files.*.max' => 'Cada foto puede pesar hasta 10 MB.',
+        ]);
+
+        return $this->fieldAction($request, $order, 'evidence_photo', fn () => $this->orders->addEvidence($request->user(), $order, $data['files'], $data['caption'] ?? null),
+            count($data['files']).' foto(s) guardada(s).');
+    }
+
+    public function downloadEvidence(Request $request, WorkOrder $order, WorkOrderEvidence $evidence): StreamedResponse
+    {
+        $this->assertCanSee($request, $order);
+        $office = $request->user()->hasPermission('orders.view') || $request->user()->hasPermission('orders.manage');
+        abort_if(! $office && ! $order->isOpen(), 404); // 2.8 · cerrada: bloqueada para el técnico
+        abort_unless($evidence->work_order_id === $order->id && Storage::disk('local')->exists($evidence->path), 404);
+
+        return Storage::disk('local')->response($evidence->path, $evidence->original_name, [
+            'Content-Type' => $evidence->mime, 'X-Content-Type-Options' => 'nosniff',
+        ], $evidence->isImage() || $evidence->mime === 'application/pdf' ? 'inline' : 'attachment');
+    }
+
+    public function retryClose(Request $request, WorkOrder $order): RedirectResponse
+    {
+        abort_unless($request->user()->hasPermission('orders.manage'), 403);
+        $ok = $this->orders->closeRemote($order, $request->user());
+
+        return redirect()->route('orders.show', $order)->with($ok ? 'status' : 'warning',
+            $ok ? 'Ticket cerrado en DomISP.' : 'DomISP sigue pendiente: '.$order->fresh()->remote_close_error);
+    }
+
+    public function sync(Request $request, DomispSync $sync): RedirectResponse
+    {
+        $run = $sync->run('manual', $request->user());
+
+        return redirect()->route('orders.index')->with($run->errors ? 'warning' : 'status',
+            "DomISP: {$run->received} recibidos, {$run->imported} nuevos, {$run->updated} actualizados, {$run->closed_remotely} cerrados allá. {$run->message}");
+    }
+
+    /** Quita de la respuesta de DomISP todo lo que sea facturación (saldo, deuda, precios, pagos…). */
+    public static function technicalOnly(mixed $data): mixed
+    {
+        if (! is_array($data)) {
+            return $data;
+        }
+        $billing = '/(balance|saldo|debt|deuda|due|monto|amount|price|precio|tarifa|fee|cost|costo|invoice|factura|pago|payment|paid|charge|cargo|mensualidad|total|currency|moneda|discount|descuento|tax|itbis|credit|credito)/i';
+        $out = [];
+        foreach ($data as $key => $value) {
+            if (is_string($key) && preg_match($billing, $key)) {
+                continue;
+            }
+            $out[$key] = is_array($value) ? self::technicalOnly($value) : $value;
+        }
+
+        return $out;
+    }
+
+    /* ---------------------------------------------------------------- */
+
+    private function assertCanSee(Request $request, WorkOrder $order): void
+    {
+        $user = $request->user();
+        abort_unless($user->hasPermission('orders.view') || WorkOrderService::canWork($user, $order), 403, 'Esta orden no está asignada a usted.');
+    }
+
+    /** Acción de un paso: guarda también la ubicación del teléfono (si llegó) en la historia y en el perfil del técnico. */
+    private function fieldAction(Request $request, WorkOrder $order, string $step, callable $action, string $message): RedirectResponse
+    {
+        $gps = LocationTracker::fromRequest($request);
+        $this->orders->withGps($gps);
+        try {
+            $action();
+        } catch (AccessControlException $e) {
+            return back()->withInput()->withErrors(['access' => $e->getMessage()]);
+        } finally {
+            $this->orders->withGps(null);
+        }
+        if ($gps) {
+            $this->tracker->step($request->user(), $order, $step, $gps);
+        }
+
+        return redirect()->route('orders.show', $order)->with('status', $message);
+    }
+
+    private function attempt(callable $action, WorkOrder $order, string $message): RedirectResponse
+    {
+        try {
+            $action();
+        } catch (AccessControlException $e) {
+            return back()->withInput()->withErrors(['access' => $e->getMessage()]);
+        }
+
+        return redirect()->route('orders.show', $order)->with('status', $message);
+    }
+}

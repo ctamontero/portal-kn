@@ -1,0 +1,336 @@
+# Cambios · Portal KN 2.0.0-fase1 (21/11/2026)
+
+## Nuevo
+- Base Laravel 13 en /var/www/portal-kn, servida en /portal junto al SICF-RD.
+- Tablas: extensión de `users`, `permissions`, `roles`, `permission_role`, `role_user`,
+  `user_permission_overrides`, `audit_logs` (solo inserción, con triggers), `access_logs`, `integration_requests`.
+- Servicio `AccessControlService` con reglas anti-escalada y de protección del superusuario.
+- Pantallas: inicio, usuarios, roles y permisos, auditoría, accesos, cambio de contraseña.
+- Órdenes: `portalkn:make-user`, `portalkn:assign-role`, `portalkn:import-legacy-users`, `portalkn:integration-secret`.
+- API firmada `GET /portal/api/v1/ping` (ventana de 5 min y nonce de un solo uso).
+- 39 pruebas automáticas (acceso, contraseñas legadas, permisos, delegación, auditoría, API firmada, importación).
+- Instalador con diagnóstico, reversión automática de Nginx y verificación del SICF; respaldo diario.
+
+## Del portal anterior
+- Se importan usuarios, estado, contraseñas y roles de puesto.
+- No se copian los roles individuales «ACCESO …»: el instalador los lista para darlos como excepciones
+  cuando existan los módulos correspondientes.
+- Usuarios bloqueados o deshabilitados entran como inactivos.
+
+## Corrección 21/11/2026 (paquete 2)
+- Prueba de la API firmada: enviaba un cuerpo "[]" en un GET y su firma no coincidía (el portal estaba bien; la prueba no).
+- `--install` ahora reanuda una instalación que se detuvo antes de publicarse, sin borrar la base ni el .env.
+
+## 2.0.1 (21/11/2026)
+- Identidad de Soluciones Liven: logo completo en el acceso, marca en el menú, favicon e ícono para el teléfono.
+- El menú lateral muestra la marca en una sola línea; acento rojo del logo en la opción activa.
+- El instalador ya no duplica en pantalla la tabla de usuarios importados.
+
+# 2.1.0 · Fase 2 (21/11/2026)
+- Tabla `employees` (ficha operativa) y `users.employee_id`. Sin salario, banco ni TSS: son del SICF-RD.
+- Servicio `EmployeeService`: alta, edición con auditoría de solo los campos cambiados, estados laborales
+  (desactiva el usuario al inactivar/desvincular), enlace de usuario y enlace con el SICF.
+- Pantallas: Empleados (lista, alta, ficha) y Mi ficha. Indicadores de personal en el inicio.
+- Permisos `employees.view`, `employees.manage`, `employees.view_personal`; el instalador agrega a los roles
+  existentes solo los permisos nuevos (auditado como `roles.permissions_added_by_update`).
+- `portalkn:import-legacy-employees`: fichas del portal anterior, enlazadas con sus usuarios. Idempotente.
+- API firmada: `GET /employees`, `GET /employees/by-document/{cedula}`, `PUT /employees/{id}/sicf-link`.
+  La firma ahora incluye la consulta de la URL. Errores siempre en JSON.
+- `portalkn:api-selftest`: prueba de punta a punta de la API a través de Nginx (la corre el instalador).
+- Los nombres importados respetan las partículas: «Pérez de los Santos».
+- 57 pruebas automáticas.
+
+## 2.1.1 (21/11/2026)
+- Instalador: antes de las pruebas borra las cachés de rutas, configuración y vistas de la versión anterior
+  (en 2.1.0 las pruebas usaban las rutas viejas y fallaban 17).
+
+# 2.2.0 · Fase 3 (21/11/2026)
+- Tablas `work_order_types`, `work_orders`, `work_order_events` (solo inserción), `work_order_evidence`,
+  `domisp_sync_runs`, `integration_settings` (clave cifrada con APP_KEY) y `employees.domisp_staff_id`.
+- `DomispClient` (mismo protocolo que el portal anterior: `?resource=`, cabecera `X-API-Key`, solo HTTPS).
+- `DomispSync`: importación cada 5 min (cron de Laravel, sin solaparse), actualización de datos del cliente,
+  completado automático de tickets cerrados en DomISP y reintento de cierres pendientes.
+- `WorkOrderService`: asignar, avanzar, posponer, reactivar, cancelar, completar, notas, evidencias, cierre remoto.
+- Pantallas: tablero de órdenes, mis órdenes, detalle con historia y evidencias, configuración de DomISP.
+- Permisos `orders.view`, `orders.manage`, `orders.own`; el middleware de permisos acepta «a|b».
+- Respaldo diario también de las evidencias.
+- 76 pruebas automáticas (DomISP simulado; no se conecta al DomISP real durante las pruebas).
+
+## 2.2.1 (22/11/2026)
+- El Gerente recibe `orders.own`: sin él no podía asignar ni retirar el rol Técnico (regla anti-escalada),
+  lo que hizo fallar 2 pruebas en 2.2.0. Migración correctiva para servidores que ya instalaron 2.2.0.
+
+## 2.3.0 (22/11/2026) · Secuencia de campo del técnico
+- Un paso a la vez y sin saltos: En camino → En trabajo → Evidencias → Qué se hizo → Completar
+  (columnas `evidence_confirmed_at`, `resolution_saved_at`, `step_at`, `status_before_postpone`).
+- Posponer conserva el paso; el técnico puede reanudar su propia orden.
+- Aviso emergente (y vibración) si pasan 5 minutos sin marcar el siguiente paso (`PORTALKN_STEP_REMINDER_MINUTES`).
+- Evidencias solo fotos desde la cámara, varias por envío (máx. 12), reducidas en el teléfono a 1600 px.
+- El técnico no ve deuda, saldo ni precios (se filtran de la respuesta de DomISP) y no puede escribir notas.
+- «Cómo llegar» y «Ver en Google Maps» con coordenadas o, si no hay, la dirección.
+- La oficina conserva su panel: asignar, completar en nombre del técnico, posponer, reanudar, cancelar, notas.
+- 79 pruebas automáticas.
+
+## 2.4.0 (22/11/2026) · Información por etapas y ubicación del técnico
+- El técnico ve nombre, NIC y trabajo al asignarse; dirección, teléfono, mapas y datos técnicos desde «En camino».
+- GPS en cada paso (historia de la orden y tabla `employee_locations`), visible solo con `locations.view`
+  (Gerente, Encargado/a, Secretaría, Superusuario).
+- Ubicación periódica cada 5 min, lun–sáb 8:00–20:00, con el portal abierto; aviso visible al técnico; 90 días de historial.
+- Acceso https por Tailscale: el portal marca la petición como segura (`*.ts.net`) para enlaces y GPS; proxy local de confianza.
+- 85 pruebas automáticas.
+
+## 2.4.1 (22/11/2026)
+- Pestaña «En ejecución» en Órdenes de trabajo: asignadas a un técnico y en marcha (asignada, en camino, en trabajo),
+  vencidas o no; sin pendientes, pospuestas, completadas ni canceladas. Las pestañas muestran su cantidad.
+- Se quita el aviso al técnico sobre el registro de ubicación (decisión de la empresa, 22/11/2026).
+- 86 pruebas automáticas.
+
+# 2.5.0 · Fase 4A (22/11/2026) — servidor de la app Android
+- Tabla `device_tokens` (solo huella SHA-256 del token), middleware `device` y API `/api/mobile/v1` para la app de técnicos.
+- Mismas reglas de campo que la web; GPS en cada paso; lote de ubicaciones con hora del teléfono (≤ 48 h, horario, sin duplicados).
+- Avisos por Firebase Cloud Messaging (HTTP v1, cuenta de servicio) al asignar una orden; opcional.
+- Administración → Teléfonos: ver y revocar; desactivar o restablecer contraseña desconecta los teléfonos.
+- Corrección: la bitácora de Accesos mostraba la IP vacía.
+- 92 pruebas automáticas.
+
+# 2.6.0 · Fase 4B (22/11/2026) — Mi cuenta
+- Tablas `leave_requests`, `incident_reports`, `incident_files` (SHA-256, no se borran) e `incident_events` (solo inserción).
+- Permisos y vacaciones: solicitud, saldo por antigüedad (14/18 días), un nivel de aprobación (`leave.approve`), nadie decide la propia,
+  auditoría y aviso al empleado. API firmada `GET /api/v1/leave-requests` para la nómina del SICF.
+- Incidentes con fotos, videos (100 MB) y documentos; visibilidad por tipo (`incidents.view`, `incidents.view_sensitive`);
+  accidentes avisan de inmediato a gerencia; estados y comentarios con aviso al que reportó.
+- Volantes de pago en vivo desde el SICF (contrato v2, parte B, pendiente en el SICF).
+- App: `/api/mobile/v1/profile`, `/password`, `/payslips`, `/leave`, `/incidents`. Avisos en el canal «avisos».
+- Instalador: pool y Nginx de /portal con subidas de 100 MB al actualizar (con vuelta atrás); respaldo de incidentes.
+- 102 pruebas automáticas.
+
+## 2.6.1 (22/11/2026)
+- Mi ficha (web y app 1.1.1): sección «Métricas y Bonificaciones» con el aviso de desarrollo futuro (`portalkn.metrics`).
+- `portalkn:sicf-test`: prueba la conexión firmada con la API de volantes del SICF y explica la causa si falla.
+
+## 2.6.2 (22/11/2026)
+- Corrección: los límites de peticiones de Mi cuenta (contraseña, solicitudes, reportes, comentarios) compartían el contador
+  general de la app; tras unas 10 peticiones en un minuto, «Cambiar contraseña» respondía 429. Ahora cada uno tiene su contador.
+
+# 2.7.0 · Fase 5 (22/11/2026) — Asistencia y desempeño
+- Tablas `attendance_settings`, `work_schedules`, `holidays`, `attendance_marks` (no se borran; se anulan con motivo),
+  `attendance_imports`; fichas con `work_schedule_id` y `attendance_code`.
+- Marcaje solo en la oficina: app (GPS real, sin ubicación simulada, precisión y radio), portal (red de la oficina o GPS),
+  reloj biométrico (attlog ZKTeco o CSV) y manual con motivo. Hora del servidor.
+- Cálculo diario (presente, tarde, ausente, sin salida, permiso, feriado, libre), resumen mensual con % de asistencia y
+  puntualidad, CSV. Solo registro y reportes.
+- KPI de desempeño (SLA, respuesta, resolución, asistencia, puntualidad); el técnico ve sus porcentajes en Mi ficha.
+- Permisos `attendance.view`, `attendance.manage`, `performance.view`. API móvil `/attendance`. App 1.2.0.
+- 109 pruebas automáticas.
+
+## 2.7.1 (22/11/2026)
+- Prueba de KPI: sembraba órdenes sin los tipos de orden. Solo cambia la prueba.
+
+## 2.7.2 (22/11/2026)
+- Prueba de KPI: el JSON entrega 50 (no 50.0); la prueba compara el valor numérico. Solo cambia la prueba.
+
+# 2.8.0 (22/11/2026) — Ajustes
+- Vacaciones: solo fecha inicial; días automáticos por antigüedad con horario y feriados; `leave.edit` (Gerente) cambia fechas.
+- Órdenes cerradas: bloqueadas para el técnico y ocultas desde la medianoche (web y app); evidencias bloqueadas.
+- App/API: superusuario ve y gestiona todas las órdenes (`/orders?scope=`, `/technicians`, `/orders/{id}/manage`); `me.superuser`.
+- Teléfono del cliente con enlaces de llamada y WhatsApp (web y API).
+- Usuario: se ignoran los espacios al iniciar sesión (web y app).
+- 112 pruebas automáticas.
+
+## 2.8.1 (22/11/2026)
+- Mis permisos y vacaciones: corrige un error de la plantilla (un @if pegado a una palabra no se procesaba).
+
+# 2.9.0 · Fase 6 (22/11/2026) — Flotilla
+- Tablas `vehicles`, `vehicle_assignments`, `fuel_loads`, `maintenance_plans`, `maintenance_records`, `fleet_documents`, `vehicle_inspections`.
+- Vehículos con chofer e historial; combustible con recibo y km/galón; mantenimiento programado por km/días; reparaciones;
+  documentos con vencimiento; inspección diaria con fallas y fotos; avisos.
+- Gastos por aprobar (`fleet.approve`), nadie aprueba lo suyo; API firmada para el SICF (`/fleet-expenses`).
+- Mi cuenta → Mi vehículo (web) y API móvil `/vehicle` para la APK final. Respaldo de archivos de flotilla y asistencia.
+- 117 pruebas automáticas.
+
+# 2.10.0 · Fase 7 (22/11/2026) — Mapa FTTH
+- Tablas `ftth_settings`, `ftth_layers`, `ftth_elements`, `ftth_ports`, `ftth_imports`.
+- Mapa (Leaflet servido por el propio portal; calles y satélite) con capas, tipos, NAP coloreadas por puertos libres,
+  herramientas para agregar puntos, dibujar rutas y zonas.
+- Elementos: OLT, NAP, mufas, splitters, postes, rutas de fibra y zonas de cobertura; puertos de cada NAP con el cliente
+  (NIC) y su historial; mover un cliente de NAP libera su puerto anterior.
+- Factibilidad por punto, coordenadas o NIC (en servicio, zona de cobertura, red cercana, sin red).
+- Importación de Google Earth (KML/KMZ) con vista previa por carpeta; reimportar no duplica y actualiza NAP movidas.
+- Órdenes: tarjeta «Red FTTH» con NAP cercanas; el técnico registra NAP y puerto con la orden en trabajo (sin usar los de reserva).
+- Permisos `ftth.view`, `ftth.manage`, `ftth.import`. API móvil `/orders/{id}/ftth` y `/ftth/feasibility`; `me.ftth`.
+- 123 pruebas automáticas.
+
+# 2.11.0 · Fases 8, 9 y 10 + correcciones (23/11/2026)
+- Mapa FTTH: fondo de calles y satélite de Esri (OpenStreetMap bloqueaba los mosaicos); OSM queda como opción.
+- Teléfono del cliente: al marcar «En camino» se completa desde el ticket o DomISP (servicio o ficha del cliente).
+- Volantes: enlace con el SICF por cédula (con o sin guiones), automático diario, al abrir los volantes y con botón «Enlazar con el SICF».
+- Fase 8 · Biblioteca: documentos con versiones, dirigidos a todos o a roles, constancia «Leí y acepto» (portal y app) y reporte.
+- Fase 8 · WhatsApp: «Abrir WhatsApp» con plantillas desde órdenes y solicitudes; Cloud API de Meta opcional; aviso automático «Técnico en camino»; bitácora.
+- Fase 9 · Migración: mapa FTTH (241 elementos + 5 zonas), vehículos con asignación y combustible, y lista de documentos del portal anterior; pantalla Administración → Migración; el instalador lo trae una sola vez.
+- Fase 10 · Sitio público (/portal/sitio): planes, consulta de cobertura sin mostrar la red, formulario de solicitudes y WhatsApp; bandeja «Solicitudes del sitio».
+- Mapa FTTH: asignar puertos de una vez a las NAP que no los tienen.
+- Permisos nuevos: library.manage, site.manage, site.requests, migration.run.
+- 139 pruebas automáticas.
+
+# 2.11.1 (23/11/2026)
+- WhatsApp: la configuración de la API se lee en cada envío (corrige la prueba «office opens whatsapp or sends by api»).
+
+# 2.11.2 (24/11/2026) · Menú lateral como el SICF-RD
+- Secciones plegables (Operación, Personal, Administración, Mi cuenta) con línea fina, títulos en negrita y flecha.
+- Todas contraídas salvo la de la página actual; el logo/nombre abre o cierra todas; se recuerda solo lo que el usuario abre o cierra.
+- El menú conserva su desplazamiento al cambiar de página; una sección cerrada muestra la suma de sus pendientes.
+- En el teléfono el menú sigue vertical y plegable. Flotilla e Incidentes pasan a la sección Operación.
+- 142 pruebas automáticas.
+
+# 2.12.0 (24/11/2026) · Comprobantes de combustible leídos con IA
+- API móvil `POST /vehicle/fuel/read` (10 por minuto): pasa la foto al SICF (`/api/portal/v1/fuel-receipts/read`, cuerpo JSON firmado) y devuelve su respuesta; no guarda la foto. Errores 422/503 con su mensaje; firma rechazada → 503 «complete los datos a mano».
+- Carga de combustible con datos del comprobante (todos opcionales): precio por galón, ITBIS, combustible, RNC, NCF/e-NCF, fecha, código de seguridad, forma de pago y confianza de la IA.
+- Web: botón «Leer comprobante con IA» en Mi vehículo y en la ficha del vehículo; la oficina corrige los datos antes de aprobar y ve el aviso «sin NCF/RNC: no da crédito fiscal».
+- Los gastos de combustible que lee el SICF traen ncf, supplier_rnc, receipt_date, itbis, price_per_gallon y fuel_type.
+- 146 pruebas automáticas.
+
+# 2.13.0 · Control de gastos y acceso a la app (25/11/2026)
+- Corrección (2.13.1): la aprobación fallaba por una variable no pasada a la transacción.
+- **Eliminar gastos erróneos** (cargas de combustible y facturas de mantenimiento): solo superusuario, con motivo obligatorio
+  (mín. 10 caracteres). No se borra de la base: queda eliminado con quién, cuándo y por qué, y la auditoría
+  (`fleet.expense_deleted`) guarda una copia completa del registro. Pestaña «Eliminados» en Flotilla → Gastos
+  (solo superusuario), con el recibo/factura aún visible.
+- Si el gasto ya está contabilizado en el SICF, se exige confirmar «Ya lo anulé en el SICF». El SICF deja de ver
+  el gasto eliminado por la API.
+- Si el gasto eliminado fijó el kilometraje del vehículo, este vuelve al mayor de los registros vigentes (auditado).
+- **Autoaprobación reservada**: un solo superusuario puede aprobar gastos que él mismo registró (`users.can_self_approve`).
+  Solo se da desde la consola: `portalkn:self-approve <usuario>` (exclusivo; `--off` lo quita). El instalador se lo da
+  a `imontero` si nadie lo tiene. La aprobación propia queda marcada `self_approved` en la auditoría.
+- **App**: entra cualquier usuario activo con ficha de empleado enlazada (autoservicio: vacaciones, volantes,
+  biblioteca, vehículo). Órdenes y rastreo de ubicación siguen siendo solo del técnico de campo (`orders.own`);
+  el perfil trae `field`. Mensaje claro si falta enlazar la ficha.
+- Pruebas: ExpenseControlTest (4). Total 150.
+
+# 2.14.0 · Cierre diario, cuentas de usuario e historial para el SICF (25/11/2026)
+- Corrección (2.14.1): la prueba del archivo de quincenas esperaba otro orden de filas (el archivo sale ordenado por cédula).
+- Corrección (2.14.2): la misma prueba usaba la cédula como clave y PHP la convertía en número.
+- **Cierre diario de caja** (Operación → Cierre diario): efectivo, transferencias, gastos de oficina y de caja chica, novedades y
+  órdenes del día. Guardar borrador o «Terminar y cerrar turno»; los totales se calculan en el servidor. Solo un superusuario
+  reabre (con motivo); cada cierre sube la versión. Bitácora por día y auditoría. Permisos `closing.manage` (secretaría,
+  encargado/a, gerencia) y `closing.reports` (encargado/a, gerencia).
+- **Reportes de cierres** por mes o rango, imprimibles.
+- **API para el SICF**: `GET /api/v1/daily-closings` (turnos cerrados) y `PUT /api/v1/daily-closings/{fecha}/sicf`. El SICF los
+  guarda para control y conciliación, sin asiento (PR sicf-rd #40). Un turno reabierto y vuelto a cerrar se vuelve a ofrecer.
+- **Cierres del portal anterior** (Migración → «Cierres diarios de caja»): se traen para consulta y reportes; no se ofrecen al
+  SICF (allá van por archivo). El instalador los trae una vez.
+- **Archivos para el SICF** (Migración): quincenas pagadas del portal anterior y cierres de caja, con las columnas exactas de las
+  pantallas de importación del SICF.
+- **Cuentas de usuario (superusuario)**: cambiar nombre de usuario, nombres, correo, ficha enlazada y «debe cambiar contraseña»;
+  poner una contraseña concreta; **eliminar** (sin historial se borra; con historial queda eliminado: sin acceso, sin roles,
+  nombre de usuario libre y su historial intacto). Lista «Ver eliminados».
+- Pruebas: DailyClosingTest (2), UserAccountAdminTest (2), LegacyHistoryExportTest (2). Total 156.
+
+# 2.15.0 · Recorrido del técnico, vacaciones por año trabajado y asistencia con aprobación (25/11/2026)
+- Corrección (2.15.1): el marcaje por aprobar no se podía aprobar (la protección de marcajes solo dejaba anular); y la prueba de vacaciones no tomaba la fecha de ingreso indicada.
+- **Recorrido del técnico** (Personal → empleado → «Ver recorrido»): mapa con la ruta del día o de hasta 7 días, paradas con
+  hora de llegada, salida y duración (filtro «parada de al menos N min»), órdenes de cada parada, línea de tiempo y
+  reproducción por tiempo (×60 a ×3600). **Exportar visita guiada (KML)**: un solo archivo para Google Earth con la ruta por
+  hora, las paradas y la visita guiada que vuela parada por parada. **Descargar video**: video corto (≈16 s, MP4 o WebM según el
+  navegador) de la trayectoria sobre el mapa, grabado en el navegador. Solo la oficina (`locations.view`); queda en la auditoría.
+- **Vacaciones por año trabajado**: se ganan al cumplir cada año (14 días; 18 desde 5 años) y se disfrutan durante el año
+  siguiente. El saldo y la solicitud muestran el año trabajado al que corresponden (`earned_from`/`earned_to`, también en la
+  API para el SICF). Solicitudes existentes actualizadas. PR sicf-rd #41 hace lo mismo en la ficha del SICF.
+- **Feriados oficiales** cargados: 25/12/2026 y el calendario 2027 del Ministerio de Trabajo (Reyes el 4/1 y Duarte el 25/1).
+- **Asistencia registrada por la secretaría** (Asistencia → Registrar): entrada y salida de varios empleados para un día, o un
+  marcaje en la ficha. Queda **por aprobar** y no cuenta hasta que la aprueben la gerencia, el/la encargado/a o un superusuario
+  (Asistencia → Por aprobar; aprobar todo o uno por uno; el rechazo pide nota). Nadie aprueba lo que registró ni su propia
+  asistencia. Permisos `attendance.register` (secretaría) y `attendance.approve` (gerencia, encargado/a).
+- **Lista para producción** (Administración, superusuario) y `php artisan portalkn:preflight`: revisa configuración,
+  integraciones y datos faltantes sin cambiar nada.
+- App 1.6.0: los usuarios de oficina entran a Mi cuenta y Asistencia, sin órdenes ni rastreo.
+- Pruebas: RouteHistoryTest, VacationAndAttendanceApprovalTest (2), ProductionReadinessTest. Total 160.
+
+# 2.16.0 · Factibilidad por dirección o código Plus, datos técnicos FTTH, expediente INDOTEL y cartas de vacaciones (26/11/2026)
+- Ajuste (2.16.1): cartas con párrafos separados (reintegro, observación y cierre) y la despedida aparte del texto y de la firma; la solicitud indica solo la fecha de inicio; si se aprueba la misma fecha de inicio la carta es de aprobación aunque el último día cambie por feriados.
+- **Factibilidad**: el cuadro de búsqueda del Mapa FTTH acepta coordenadas decimales o en grados-minutos-segundos, enlaces de
+  Google Maps, códigos Plus completos o cortos (con localidad o cerca del mapa), direcciones (buscador de Esri y, si no,
+  OpenStreetMap, desde el navegador), NIC o código/nombre de un elemento (NAP-012). Un clic en el mapa también consulta.
+- **Elementos del mapa**: nuevo tipo «Caja de distribución»; datos técnicos en cada elemento (nivel de la red: alimentación,
+  distribución o acceso; «se alimenta de»; marca, modelo y ficha técnica; tipo de cable, hilos y reserva; empalmes;
+  montaje; fecha de instalación). Rutas y zonas se dibujan y corrigen en el mapa del formulario (agregar, arrastrar,
+  quitar puntos) y muestran la fibra del tramo: largo medido + reserva, y km de fibra (× hilos).
+- **Expediente técnico INDOTEL** (Mapa FTTH → Expediente INDOTEL): datos del expediente y un ZIP con la memoria en PDF
+  ordenada según la «Información técnica» de las guías de la Dirección de Autorizaciones (zona de servicio ONE, descripción
+  general, tipo de servicio, cabecera y nodos con coordenadas, equipos con marca/modelo/ficha, planta externa por niveles,
+  diagrama unifilar, plano general, responsable técnico), el despliegue en KML, inventario y tramos en CSV y un LEAME con
+  lo que falta adjuntar.
+- **Cartas de vacaciones en PDF**: solicitud del empleado dirigida a la Gerencia, y respuesta firmada por la Gerencia de
+  Recursos Humanos — aprobación, aprobación de vacaciones diferidas (si se aprobó en otras fechas) o denegación. En Mi
+  cuenta → Permisos y en Personal → Solicitudes. Se guardan las fechas pedidas originalmente.
+- Generador PDF propio (sin dependencias nuevas). Datos de la empresa por .env: PORTALKN_COMPANY_RNC, _CITY, _ADDRESS, _PHONE.
+- Pruebas: FtthDossierAndLettersTest (2). Total 162.
+
+# Cambios · Portal KN 2.17.0-volantes (26/11/2026)
+
+## Nuevo
+- Mi cuenta → Mis permisos: la respuesta más reciente de la gerencia a sus vacaciones (120 días) se muestra arriba, con el texto de la carta y el botón «Abrir carta en PDF». Durante 7 días sale además un aviso en todas las pantallas con enlace a la carta.
+- Mi cuenta → Volantes: sección «Volantes del portal anterior» con las quincenas aprobadas o pagadas en el portal viejo (copia de solo lectura), cada una en PDF. Solo los propios, por cédula.
+- Migración → Archivos para el SICF: ahora exporta quincenas **aprobadas o pagadas** (antes solo «pagadas», por eso salía vacío); una sola corrida por período; avisa las corridas en otros estados; tabla con cuántas corridas hay por estado.
+
+## 2.17.1
+- Corrige consultas a la copia del portal anterior (la conexión usa prefijo de tablas): ordenamiento hecho en PHP y columnas envueltas.
+
+## 2.17.2-produccion (26/11/2026)
+- Fecha de producción adelantada a hoy, 26/11/2026 (textos y PENDIENTES.md). Incluye la corrección de la 2.17.1.
+
+# Cambios · Portal KN 2.18.0-cierre (26/11/2026)
+- Cierre diario: «Imprimir reporte» (hoja con logo, totales, combustible, novedades y firmas), «Enviar por correo» (a uno o varios correos;
+  destino por defecto `PORTALKN_CLOSING_EMAIL_TO`) y «Enviar por WhatsApp» (resumen en texto; número por defecto `PORTALKN_CLOSING_WHATSAPP_TO`).
+- Quien cerró el turno puede reabrirlo el mismo día hasta las 7:00 p. m. (con motivo); después, solo un superusuario.
+- Combustible de la flotilla del día (todos los vehículos: KAMSYS-F11, KAMSYS-F12 y los que se agreguen), menos rechazados y eliminados, se suma
+  solo a los gastos del cierre, con su detalle. Queda fijo al cerrar.
+- Novedades y observaciones: arriba los incidentes reportados por los técnicos (sin situaciones personales; de un accidente solo se indica que existe),
+  una línea, un espacio y luego los comentarios de secretaría. El SICF recibe el texto completo y el monto de combustible.
+- Requiere `MAIL_*` configurado en el .env del portal para que el correo salga a internet.
+
+## 2.18.1-cierre-pdf (26/11/2026)
+- Reporte de cierre en PDF de una hoja (A4): encabezado con logo, ingresos y gastos lado a lado, balance, órdenes, combustible
+  de la flotilla, novedades (incidentes, línea, comentarios) y firmas. Si no cabe, sigue en otra hoja.
+- Correo: el reporte en el mensaje y el PDF adjunto.
+- WhatsApp: resumen con secciones separadas y montos en bloques monoespaciados alineados (28 caracteres).
+  «Compartir PDF por WhatsApp» (en el teléfono comparte el PDF con el resumen; en la computadora lo descarga y abre WhatsApp).
+  Si la API de WhatsApp está configurada: «Enviar resumen y PDF por la API» al número de la gerencia.
+
+# Cambios · Portal KN 2.19.0-cierre-aprobado (27/11/2026)
+- Cierre diario: «Aprobar cierre» para gerente, encargado o superusuario (permiso nuevo `closing.approve`). Quien hizo el cuadre no lo aprueba,
+  salvo un superusuario (queda en la auditoría). Aviso «Cierres por aprobar» para quien puede aprobar.
+- Reporte (hoja, PDF y WhatsApp): sobre la raya, el nombre completo de quien hizo el cuadre («Preparado por») y de quien lo revisó y aprobó
+  («Revisado y aprobado por»), tomados de la ficha del empleado.
+- «Gastos de oficina» pasa a llamarse «Gastos de caja general». Debajo de caja general y caja chica, un cuadro para la justificación;
+  al cerrar, cada gasto con monto debe tener su justificación.
+- Al SICF solo salen los cierres aprobados, con todo su detalle (montos, justificaciones, combustible por carga con su clave, incidentes,
+  órdenes, quién cuadró y quién aprobó). Un cierre aprobado solo lo reabre un superusuario; al cerrarlo de nuevo hay que aprobarlo otra vez.
+- Requiere el SICF con el PR #44 para registrar los gastos de caja.
+
+## 2.19.1
+- Corrige: las justificaciones se trataban como montos (el cierre con gastos no se guardaba) y un error de la hoja imprimible.
+
+# Cambios · Portal KN 2.20.0 (28/11/2026)
+- Cierre diario: quien revisa puede **devolverlo** a quien hizo el cuadre con lo que debe justificar. Devuelto, no se cambian montos:
+  solo se escribe la justificación y se **reenvía**. A quien cuadró le sale una ventana con bandera roja al entrar y cada 5 minutos
+  hasta reenviarlo (y un aviso en la app). Todo queda en el historial y la auditoría.
+- Cierre diario: **órdenes pendientes acumuladas** con su detalle (cliente, tipo, estado, técnico, días) debajo de las novedades,
+  en la pantalla, la hoja, el PDF y el resumen de WhatsApp. Quedan fijas al cerrar.
+- Flotilla → vehículo → Combustible: un superusuario elimina cargas **rechazadas** con su motivo; se ven en «Cargas eliminadas».
+- Mantenimiento programado: campo **«Trabajos a realizar»**, edición y pausa de planes. Alerta diaria (7:35 a. m.) a gerentes y
+  superusuarios por la app, WhatsApp y correo cuando un plan está próximo o vencido (vencido: se repite cada semana).
+- «Solicitudes del sitio» se oculta del menú (PORTALKN_SITE_REQUESTS_MENU=true para mostrarlo).
+
+## 2.20.1 (28/11/2026)
+- El cierre trae los **tickets pendientes de DomISP** (vencidos, sin asignar y en curso) en una tabla simple: número de ticket, cliente
+  (con NIC), trabajo pendiente y situación (vencida / sin asignar). Vencidos primero. En pantalla, hoja, PDF y WhatsApp.
+- Los cierres anteriores a 2.20 (sin detalle guardado) muestran los tickets pendientes de ahora.
+
+## 2.20.2
+- Ajuste de una prueba del PDF (el texto del trabajo puede partirse en varias líneas). Sin cambios de funcionamiento.
+
+# Cambios · Portal KN 2.21.0 (28/11/2026)
+- El código vive en GitHub (ctamontero/portal-kn, privado). Cada envío corre todas las pruebas en GitHub Actions.
+- Comando del servidor `portalkn`: `sudo portalkn llave` (una vez), `sudo portalkn verificar` (baja la última versión y prueba en una
+  copia aparte, sin tocar el portal en uso) y `sudo portalkn aplicar` (publica exactamente lo verificado). `sudo portalkn estado`.
+- Sin cambios de funcionamiento en el portal.

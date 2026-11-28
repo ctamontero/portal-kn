@@ -1,0 +1,45 @@
+# Portal KN 2.0 · pruebas en cada envío: mismo esqueleto que instala deploy/install.sh (Laravel 13 + src/).
+name: Pruebas
+on:
+  push:
+  pull_request:
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: portal_kn_testing
+          MARIADB_USER: portal_kn
+          MARIADB_PASSWORD: secret
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring, pdo_mysql, intl, zip, gd, bcmath
+          coverage: none
+      - name: Esqueleto Laravel 13 + código del portal
+        run: |
+          composer create-project --no-interaction --prefer-dist --no-scripts --no-progress "laravel/laravel:^13.0" app
+          rsync -a --exclude='.env' src/ app/
+          cd app && composer install --no-interaction --prefer-dist --no-progress -o && php artisan package:discover
+      - name: Preparar .env
+        working-directory: app
+        run: |
+          cp .env.example .env
+          sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=secret/; s/^LEGACY_DB_DATABASE=.*/LEGACY_DB_DATABASE=/' .env
+          php artisan key:generate
+      - name: Sintaxis PHP
+        working-directory: app
+        run: find app config database routes tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: Pruebas
+        working-directory: app
+        run: php artisan test

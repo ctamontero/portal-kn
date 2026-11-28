@@ -1,0 +1,25 @@
+<?php
+
+use Illuminate\Support\Facades\Schedule;
+
+// Limpieza: peticiones de integración de más de 90 días (la auditoría nunca se borra).
+Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('integration_requests')
+    ->where('received_at', '<', now()->subDays(90))->delete())->daily()->name('portalkn:prune-integration-requests');
+
+// Fase 3: tickets de DomISP cada 5 minutos (si la integración está activa) y reintento de cierres.
+Schedule::command('portalkn:domisp-sync')->everyFiveMinutes()->withoutOverlapping(10)
+    ->when(fn () => \App\Models\IntegrationSetting::for('domisp')->is_enabled);
+
+// Historial de sincronizaciones: se conservan 30 días.
+Schedule::call(fn () => \App\Models\DomispSyncRun::where('started_at', '<', now()->subDays(30))->delete())
+    ->daily()->name('portalkn:prune-domisp-runs');
+
+// Ubicaciones de técnicos: se conservan los días configurados (90 por defecto).
+Schedule::call(fn () => \App\Models\EmployeeLocation::where('recorded_at', '<', now()->subDays((int) config('portalkn.locations.retention_days', 90)))->delete())
+    ->daily()->name('portalkn:prune-employee-locations');
+
+// 2.11 · Enlace de fichas con el SICF por cédula (volantes de pago)
+Schedule::command('portalkn:sicf-link')->dailyAt('06:10')->withoutOverlapping(10);
+
+// 2.20 · Mantenimiento programado próximo o vencido: aviso a gerentes y superusuarios (app, WhatsApp, correo).
+Schedule::command('portalkn:fleet-alerts')->dailyAt('07:35')->withoutOverlapping(10);

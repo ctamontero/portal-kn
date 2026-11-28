@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Employee;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+/** 2.11 · Enlace automático de fichas con el SICF por la cédula (para los volantes de pago). */
+class SicfLinkTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SECRET = 'clave-de-prueba-de-al-menos-32-caracteres-0123456789';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seedAccess();
+        config(['portalkn.sicf.base_url' => 'http://sicf.test', 'portalkn.sicf.outbound_secret' => self::SECRET]);
+    }
+
+    public function test_links_by_document_and_skips_ambiguous_or_taken(): void
+    {
+        $ana = Employee::factory()->create(['document_number' => '00112345678']);
+        $luis = Employee::factory()->create(['document_number' => '00198765432']);
+        $doble = Employee::factory()->create(['document_number' => '40211112222']);
+        $ya = Employee::factory()->create(['document_number' => '00155556666', 'sicf_employee_id' => 90]);
+        Http::fake(['sicf.test/api/portal/v1/employees*' => Http::response(['success' => true, 'data' => [
+            ['id' => 11, 'document_number' => '001-1234567-8'],
+            ['id' => 12, 'document_number' => '00198765432'],
+            ['id' => 13, 'document_number' => '40211112222'],
+            ['id' => 14, 'document_number' => '40211112222'],
+            ['id' => 90, 'document_number' => '00155556666'],
+        ]])]);
+
+        $this->artisan('portalkn:sicf-link')->expectsOutputToContain('Fichas enlazadas con el SICF: 2')->assertSuccessful();
+        $this->assertSame(11, $ana->fresh()->sicf_employee_id);
+        $this->assertSame(12, $luis->fresh()->sicf_employee_id);
+        $this->assertNull($doble->fresh()->sicf_employee_id, 'Cédula repetida en el SICF: no se adivina');
+        $this->assertSame(90, $ya->fresh()->sicf_employee_id);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'employees.sicf_linked']);
+        Http::assertSent(fn ($r) => $r->hasHeader('X-KN-Signature') && str_contains($r->url(), 'api/portal/v1/employees'));
+    }
+
+    public function test_payslips_link_the_employee_on_first_visit(): void
+    {
+        $e = Employee::factory()->create(['document_number' => '00112345678']);
+        $user = $this->userWithRoles('tecnico');
+        $user->forceFill(['employee_id' => $e->id])->save();
+        Http::fake([
+            'sicf.test/api/portal/v1/employees*' => Http::response(['success' => true, 'data' => [['id' => 31, 'document_number' => '00112345678']]]),
+            'sicf.test/api/portal/v1/payslips*' => Http::response(['success' => true, 'data' => []]),
+        ]);
+
+        $this->actingAs($user->fresh())->get(route('account.payslips'))->assertOk()->assertDontSee('aún no está enlazada');
+        $this->assertSame(31, $e->fresh()->sicf_employee_id);
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'payslips?employee_id=31'));
+    }
+
+    public function test_old_sicf_without_the_endpoint_is_reported_clearly(): void
+    {
+        Http::fake(['sicf.test/*' => Http::response(['message' => 'Not Found'], 404)]);
+        $this->artisan('portalkn:sicf-link')->expectsOutputToContain('feature/api-portal-empleados')->assertSuccessful();
+    }
+
+    public function test_office_can_link_now_from_the_employee_list(): void
+    {
+        $e = Employee::factory()->create(['document_number' => '00112345678']);
+        Http::fake(['sicf.test/api/portal/v1/employees*' => Http::response(['success' => true, 'data' => [['id' => 44, 'document_number' => '001-1234567-8']]])]);
+        $this->actingAs($this->userWithRoles('tecnico'))->post(route('people.employees.sicf-link'))->assertForbidden();
+        $this->actingAs($this->userWithRoles('gerente'))->post(route('people.employees.sicf-link'))->assertSessionHas('status');
+        $this->assertSame(44, $e->fresh()->sicf_employee_id);
+        Http::assertSent(fn ($r) => $r->url() === 'http://sicf.test/api/portal/v1/employees');
+    }
+}

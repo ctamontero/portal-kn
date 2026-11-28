@@ -1,0 +1,182 @@
+@php($me = auth()->user())
+@php($tracked = $me->employee_id && $me->hasPermission('orders.own') && ! $me->hasPermission('orders.manage'))
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@yield('title', 'Inicio') · Portal KN</title>
+    <link rel="icon" href="{{ asset('favicon.ico') }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
+    <meta name="theme-color" content="#173d91">
+    <link rel="stylesheet" href="{{ asset('css/portal.css') }}?v={{ config('portalkn.version') }}">
+</head>
+<body>
+<div class="shell">
+    <aside class="side" id="menu-lateral">
+        {{-- Tocar el logo o el nombre abre o cierra todas las secciones --}}
+        <button type="button" class="brand" id="menu-todo" title="Abrir o cerrar todas las secciones">
+            <img src="{{ asset('img/logo-mark.png') }}" alt="Soluciones Liven">
+            <span>Portal KN<small>Soluciones Liven</small></span>
+        </button>
+        <nav class="menu">
+        <a href="{{ route('dashboard') }}" @class(['on' => request()->routeIs('dashboard')])>Inicio</a>
+        @if ($me->hasPermission('orders.view') || $me->hasPermission('orders.own') || $me->hasPermission('ftth.view') || $me->hasPermission('site.requests') || $me->hasPermission('fleet.view') || $me->hasPermission('closing.manage') || $me->hasPermission('closing.reports') || \App\Models\IncidentReport::typesFor($me))
+            <details class="menu-grupo" data-grupo="operacion">
+            <summary class="menu-seccion">Operación</summary>
+            @if ($me->hasPermission('orders.view'))
+                <a href="{{ route('orders.index') }}" @class(['on' => request()->routeIs('orders.index', 'orders.show')])>Órdenes de trabajo</a>
+            @endif
+            @if ($me->hasPermission('orders.own'))
+                <a href="{{ route('orders.mine') }}" @class(['on' => request()->routeIs('orders.mine')])>Mis órdenes</a>
+            @endif
+            @if ($me->hasPermission('ftth.view'))
+                <a href="{{ route('ftth.map') }}" @class(['on' => request()->routeIs('ftth.*')])>Mapa FTTH</a>
+            @endif
+            {{-- 2.20 · oculto por ahora (PORTALKN_SITE_REQUESTS_MENU=true para mostrarlo); la pantalla sigue en /sitio/solicitudes --}}
+            @if ($me->hasPermission('site.requests') && config('portalkn.site_requests_menu'))
+                @php($newRequests = \App\Models\SiteRequest::where('status', 'new')->count())
+                <a href="{{ route('site.requests.index') }}" @class(['on' => request()->routeIs('site.requests.*')])>Solicitudes del sitio @if ($newRequests)<span class="badge warn contador">{{ $newRequests }}</span>@endif</a>
+            @endif
+            @if ($me->hasPermission('closing.manage'))
+                <a href="{{ route('cash.closing') }}" @class(['on' => request()->routeIs('cash.closing', 'cash.closing.save', 'cash.closing.reopen')])>Cierre diario</a>
+            @endif
+            @if ($me->hasPermission('closing.reports'))
+                <a href="{{ route('cash.closing.report') }}" @class(['on' => request()->routeIs('cash.closing.report')])>Reportes de cierres</a>
+            @endif
+            @if ($me->hasPermission('fleet.view'))
+                @php($fleetPending = \App\Models\FuelLoad::where('status', 'pending')->count() + \App\Models\MaintenanceRecord::where('status', 'pending')->count())
+                <a href="{{ route('fleet.index') }}" @class(['on' => request()->routeIs('fleet.*')])>Flotilla @if ($fleetPending && $me->hasPermission('fleet.approve'))<span class="badge warn contador">{{ $fleetPending }}</span>@endif</a>
+            @endif
+            @if (\App\Models\IncidentReport::typesFor($me))
+                @php($openIncidents = \App\Models\IncidentReport::visibleTo($me)->where('status', '!=', 'closed')->count())
+                <a href="{{ route('incidents.index') }}" @class(['on' => request()->routeIs('incidents.index') || (request()->routeIs('incidents.show') && ! request()->query('mio'))])>Incidentes @if ($openIncidents)<span class="badge bad contador">{{ $openIncidents }}</span>@endif</a>
+            @endif
+            </details>
+        @endif
+        @if ($me->hasPermission('employees.view') || $me->hasPermission('leave.approve') || $me->hasPermission('attendance.view') || $me->hasPermission('performance.view'))
+            <details class="menu-grupo" data-grupo="personal">
+            <summary class="menu-seccion">Personal</summary>
+            @if ($me->hasPermission('employees.view'))
+                <a href="{{ route('people.employees.index') }}" @class(['on' => request()->routeIs('people.employees.*')])>Empleados</a>
+            @endif
+            @if ($me->hasPermission('leave.approve'))
+                @php($pendingLeave = \App\Models\LeaveRequest::where('status', 'pending')->count())
+                <a href="{{ route('people.leave.index') }}" @class(['on' => request()->routeIs('people.leave.*')])>Permisos y vacaciones @if ($pendingLeave)<span class="badge warn contador">{{ $pendingLeave }}</span>@endif</a>
+            @endif
+            @if ($me->hasPermission('attendance.view'))
+                <a href="{{ route('attendance.today') }}" @class(['on' => request()->routeIs('attendance.*')])>Asistencia</a>
+            @endif
+            @if ($me->hasPermission('performance.view'))
+                <a href="{{ route('performance') }}" @class(['on' => request()->routeIs('performance')])>Desempeño</a>
+            @endif
+            </details>
+        @endif
+        @if ($me->hasPermission('users.view') || $me->hasPermission('roles.view') || $me->hasPermission('audit.view') || $me->hasPermission('integrations.manage') || $me->hasPermission('site.manage') || $me->hasPermission('migration.run'))
+            <details class="menu-grupo" data-grupo="administracion">
+            <summary class="menu-seccion">Administración</summary>
+            @if ($me->hasPermission('users.view'))
+                <a href="{{ route('admin.users.index') }}" @class(['on' => request()->routeIs('admin.users.*')])>Usuarios</a>
+                <a href="{{ route('admin.devices.index') }}" @class(['on' => request()->routeIs('admin.devices.*')])>Teléfonos</a>
+            @endif
+            @if ($me->hasPermission('roles.view'))
+                <a href="{{ route('admin.roles.index') }}" @class(['on' => request()->routeIs('admin.roles.*')])>Roles y permisos</a>
+            @endif
+            @if ($me->hasPermission('integrations.manage'))
+                <a href="{{ route('integrations.domisp') }}" @class(['on' => request()->routeIs('integrations.domisp*')])>Integración DomISP</a>
+                <a href="{{ route('integrations.whatsapp') }}" @class(['on' => request()->routeIs('integrations.whatsapp*')])>WhatsApp</a>
+            @endif
+            @if ($me->hasPermission('site.manage'))
+                <a href="{{ route('site.admin.settings') }}" @class(['on' => request()->routeIs('site.admin.*')])>Sitio público</a>
+            @endif
+            @if ($me->hasPermission('migration.run'))
+                <a href="{{ route('migration.index') }}" @class(['on' => request()->routeIs('migration.*')])>Migración</a>
+                <a href="{{ route('admin.readiness') }}" @class(['on' => request()->routeIs('admin.readiness')])>Lista para producción</a>
+            @endif
+            @if ($me->hasPermission('audit.view'))
+                <a href="{{ route('admin.audit.index') }}" @class(['on' => request()->routeIs('admin.audit.index')])>Auditoría</a>
+                <a href="{{ route('admin.audit.access') }}" @class(['on' => request()->routeIs('admin.audit.access')])>Accesos</a>
+            @endif
+            </details>
+        @endif
+        <details class="menu-grupo" data-grupo="mi-cuenta">
+        <summary class="menu-seccion">Mi cuenta</summary>
+        <a href="{{ route('my-profile') }}" @class(['on' => request()->routeIs('my-profile')])>Mi ficha</a>
+        <a href="{{ route('account.attendance') }}" @class(['on' => request()->routeIs('account.attendance*')])>Mi asistencia</a>
+        @if ($me->employee_id && \App\Models\Vehicle::where('assigned_employee_id', $me->employee_id)->exists())
+            <a href="{{ route('account.vehicle') }}" @class(['on' => request()->routeIs('account.vehicle*')])>Mi vehículo</a>
+        @endif
+        <a href="{{ route('account.payslips') }}" @class(['on' => request()->routeIs('account.payslip*')])>Volantes de pago</a>
+        <a href="{{ route('account.leave') }}" @class(['on' => request()->routeIs('account.leave*')])>Mis permisos y vacaciones</a>
+        <a href="{{ route('incidents.mine') }}" @class(['on' => request()->routeIs('incidents.mine', 'incidents.create')])>Reportar incidente</a>
+        @php($libraryPending = app(\App\Domain\Library\LibraryService::class)->pendingFor($me->loadMissing('roles')))
+        <a href="{{ route('library.index') }}" @class(['on' => request()->routeIs('library.*')])>Biblioteca @if ($libraryPending)<span class="badge warn contador">{{ $libraryPending }}</span>@endif</a>
+        <a href="{{ route('password.change') }}" @class(['on' => request()->routeIs('password.change')])>Cambiar contraseña</a>
+        </details>
+        </nav>
+        <script>
+            // Menú lateral: secciones contraídas salvo la de la página actual y las que el usuario
+            // abrió en esta sesión; la posición del desplazamiento se conserva al cambiar de página.
+            (function () {
+                var lateral = document.getElementById('menu-lateral');
+                var grupos = Array.prototype.slice.call(lateral.querySelectorAll('.menu-grupo'));
+                var leer = function (clave, defecto) { try { var v = JSON.parse(sessionStorage.getItem(clave)); return v === null ? defecto : v; } catch (e) { return defecto; } };
+                var guardar = function (clave, valor) { try { sessionStorage.setItem(clave, JSON.stringify(valor)); } catch (e) {} };
+                var abiertos = leer('portalkn.menu.abiertos', []);
+
+                function recordarGrupo(grupo, abierto) {
+                    abiertos = abiertos.filter(function (x) { return x !== grupo; });
+                    if (abierto) { abiertos.push(grupo); }
+                    guardar('portalkn.menu.abiertos', abiertos);
+                }
+
+                grupos.forEach(function (g) {
+                    var total = 0;
+                    g.querySelectorAll('a .contador').forEach(function (c) { total += parseInt(c.textContent, 10) || 0; });
+                    if (total > 0) {
+                        var aviso = document.createElement('span');
+                        aviso.className = 'badge warn contador contador-grupo';
+                        aviso.textContent = total;
+                        g.querySelector('summary').appendChild(aviso);
+                    }
+                    g.open = abiertos.indexOf(g.dataset.grupo) !== -1 || g.querySelector('a.on') !== null;
+                    // Solo se recuerda lo que el usuario abre o cierra con un toque,
+                    // no la sección que se abrió sola por ser la de la página actual.
+                    g.querySelector('summary').addEventListener('click', function () {
+                        setTimeout(function () { recordarGrupo(g.dataset.grupo, g.open); }, 0);
+                    });
+                });
+
+                document.getElementById('menu-todo').addEventListener('click', function () {
+                    var abrir = grupos.some(function (g) { return ! g.open; });
+                    grupos.forEach(function (g) { g.open = abrir; recordarGrupo(g.dataset.grupo, abrir); });
+                });
+
+                var posicion = leer('portalkn.menu.posicion', 0);
+                if (posicion > 0) { lateral.scrollTop = posicion; }
+                var recordar = function () { guardar('portalkn.menu.posicion', lateral.scrollTop); };
+                lateral.addEventListener('click', function (e) { if (e.target.closest('a')) { recordar(); } });
+                window.addEventListener('pagehide', recordar);
+            })();
+        </script>
+    </aside>
+    <div class="main">
+        <header class="top">
+            <span class="muted small">{{ $me->label() }} · {{ $me->roles->pluck('name')->join(', ') ?: 'sin rol' }}</span>
+            <form method="post" action="{{ route('logout') }}">@csrf<button class="btn ghost sm" type="submit">Salir</button></form>
+        </header>
+        <main class="content">
+            @include('partials.flash')
+            @yield('content')
+        </main>
+    </div>
+</div>
+@if ($tracked)
+    @php($trackingConfig = app(\App\Domain\Tracking\LocationTracker::class)->schedule() + ['url' => route('location.store'), 'now' => now()->getTimestamp(), 'utcOffset' => now()->utcOffset()])
+    <script id="tracking-config" type="application/json">{!! json_encode($trackingConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) !!}</script>
+    <script src="{{ asset('js/tracking.js') }}?v={{ config('portalkn.version') }}" defer></script>
+@endif
+</body>
+</html>
