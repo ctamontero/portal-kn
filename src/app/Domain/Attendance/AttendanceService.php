@@ -34,7 +34,7 @@ class AttendanceService
     public function nextType(Employee $employee, ?Carbon $at = null): string
     {
         $at ??= now();
-        $last = AttendanceMark::valid()->where('employee_id', $employee->id)
+        $last = AttendanceMark::valid()->where('employee_id', $employee->id)->where('source', '!=', 'turno')
             ->whereBetween('marked_at', [$at->copy()->startOfDay(), $at])->orderByDesc('marked_at')->orderByDesc('id')->first();
 
         return $last && $last->type === 'in' ? 'out' : 'in';
@@ -54,7 +54,7 @@ class AttendanceService
         $settings = AttendanceSetting::current();
         $place = $this->checkPlace($settings, $source, $gps, $ip);
 
-        return DB::transaction(function () use ($user, $employee, $source, $gps, $ip, $photo, $place) {
+        $mark = DB::transaction(function () use ($user, $employee, $source, $gps, $ip, $photo, $place) {
             Employee::whereKey($employee->id)->lockForUpdate()->first();
             $now = now();
             $recent = AttendanceMark::valid()->where('employee_id', $employee->id)->where('marked_at', '>', $now->copy()->subMinute())->exists();
@@ -72,6 +72,10 @@ class AttendanceService
 
             return $mark;
         });
+        // 2.22 · ponche tarde o después del pase de lista: aviso con bandera roja
+        $mark->setRelation('lateWarning', app(LatePunches::class)->check($mark));
+
+        return $mark;
     }
 
     /** @return array{distance: ?int, note: ?string} */
@@ -220,33 +224,85 @@ class AttendanceService
      */
     public function import(User $by, UploadedFile $file): AttendanceImport
     {
-        if (! $by->hasPermission('attendance.manage')) {
-            throw new AccessControlException('No tiene permiso para importar marcajes.');
-        }
+        self::assertCanLoadClock($by);
         $content = (string) file_get_contents($file->getRealPath());
         $sha = hash('sha256', $content);
         if (AttendanceImport::where('sha256', $sha)->exists()) {
             throw new AccessControlException('Ese mismo archivo ya fue importado.');
         }
+        $records = [];
+        $invalid = 0;
+        $lines = 0;
+        foreach (preg_split('/\r\n|\r|\n/', $content) as $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            $lines++;
+            $parsed = self::parseClockLine($line);
+            if ($parsed) {
+                $records[] = $parsed;
+            } else {
+                $invalid++;
+            }
+        }
+
+        return $this->ingest($by, mb_substr($file->getClientOriginalName(), 0, 190), $sha, $records, ['lines' => $lines, 'invalid' => $invalid]);
+    }
+
+    /**
+     * 2.22 · Hala las marcas directamente del ponchador ZKTeco por la red (solo lectura). Se cargan las de los
+     * últimos 45 días; las que ya estaban se cuentan como repetidas.
+     */
+    public function pullFromClock(User $by): AttendanceImport
+    {
+        self::assertCanLoadClock($by);
+        $s = AttendanceSetting::current();
+        if (! $s->hasClock()) {
+            throw new AccessControlException('Falta la IP del ponchador en Asistencia → Configuración y reloj.');
+        }
+        try {
+            $raw = app(ZktecoClock::class)->attendance($s->clock_ip, (int) ($s->clock_port ?: 4370), $s->clock_protocol === 'tcp' ? 'tcp' : 'udp', $s->clock_comm_key);
+        } catch (\RuntimeException $e) {
+            throw new AccessControlException($e->getMessage());
+        }
+        $since = now()->subDays(45)->startOfDay();
+        $records = [];
+        $old = 0;
+        foreach ($raw as [$code, $at]) {
+            $when = Carbon::parse($at, config('app.timezone'));
+            if ($when->lt($since)) {
+                $old++;
+            } else {
+                $records[] = [(string) $code, $when];
+            }
+        }
+        $sha = hash('sha256', json_encode($raw).'|'.now()->toIso8601String());
+
+        return $this->ingest($by, 'Ponchador '.$s->clock_ip, $sha, $records, ['lines' => count($raw), 'invalid' => 0], $old);
+    }
+
+    public static function assertCanLoadClock(User $by): void
+    {
+        if (! $by->hasPermission('attendance.manage') && ! $by->hasPermission('shift.open')) {
+            throw new AccessControlException('No tiene permiso para cargar las marcas del ponchador.');
+        }
+    }
+
+    /**
+     * @param  list<array{0: string, 1: Carbon}>  $records
+     * @param  array{lines: int, invalid: int}  $base
+     */
+    private function ingest(User $by, string $name, string $sha, array $records, array $base, int $old = 0): AttendanceImport
+    {
         $codes = Employee::whereNotNull('attendance_code')->pluck('id', 'attendance_code')->mapWithKeys(fn ($id, $c) => [mb_strtolower(trim($c)) => $id]);
-        $stats = ['lines' => 0, 'imported' => 0, 'duplicates' => 0, 'invalid' => 0];
+        $stats = $base + ['imported' => 0, 'duplicates' => $old];
         $unknown = [];
+        $created = [];
 
-        return DB::transaction(function () use ($by, $file, $content, $sha, $codes, &$stats, &$unknown) {
-            $import = AttendanceImport::create(['user_id' => $by->id, 'file_name' => mb_substr($file->getClientOriginalName(), 0, 190), 'sha256' => $sha]);
-            foreach (preg_split('/\r\n|\r|\n/', $content) as $line) {
-                if (trim($line) === '') {
-                    continue;
-                }
-                $stats['lines']++;
-                $parsed = self::parseClockLine($line);
-                if (! $parsed) {
-                    $stats['invalid']++;
-
-                    continue;
-                }
-                [$code, $at] = $parsed;
-                $employeeId = $codes[mb_strtolower($code)] ?? null;
+        $import = DB::transaction(function () use ($by, $name, $sha, $records, $codes, &$stats, &$unknown, &$created) {
+            $import = AttendanceImport::create(['user_id' => $by->id, 'file_name' => $name, 'sha256' => $sha]);
+            foreach ($records as [$code, $at]) {
+                $employeeId = $codes[mb_strtolower(trim($code))] ?? null;
                 if (! $employeeId) {
                     $unknown[$code] = ($unknown[$code] ?? 0) + 1;
 
@@ -257,7 +313,7 @@ class AttendanceService
 
                     continue;
                 }
-                AttendanceMark::create(['employee_id' => $employeeId, 'user_id' => $by->id, 'type' => 'punch', 'marked_at' => $at,
+                $created[] = AttendanceMark::create(['employee_id' => $employeeId, 'user_id' => $by->id, 'type' => 'punch', 'marked_at' => $at,
                     'source' => 'reloj', 'import_id' => $import->id]);
                 $stats['imported']++;
             }
@@ -266,6 +322,11 @@ class AttendanceService
 
             return $import;
         });
+        foreach ($created as $mark) {
+            app(LatePunches::class)->check($mark);
+        }
+
+        return $import;
     }
 
     /** @return array{0: string, 1: Carbon}|null */

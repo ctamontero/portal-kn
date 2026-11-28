@@ -153,6 +153,23 @@ class AttendanceSettingsController extends Controller
         return back()->with('status', $msg);
     }
 
+    /** 2.22 · Ponchador ZKTeco en la red (para halar los ponches desde «Abrir turno»). */
+    public function clock(Request $request, AuditLogger $audit): RedirectResponse
+    {
+        $data = $request->validate([
+            'clock_ip' => ['nullable', 'ip'],
+            'clock_port' => ['required', 'integer', 'min:1', 'max:65535'],
+            'clock_protocol' => ['required', 'in:udp,tcp'],
+            'clock_comm_key' => ['nullable', 'integer', 'min:0', 'max:999999'],
+        ]);
+        $s = AttendanceSetting::current();
+        $before = $s->only(['clock_ip', 'clock_port', 'clock_protocol']);
+        $s->update($data + ['updated_by' => $request->user()->id]);
+        $audit->record('attendance.clock_updated', $request->user(), $s, $before, $s->only(['clock_ip', 'clock_port', 'clock_protocol']));
+
+        return back()->with('status', $data['clock_ip'] ? 'Ponchador guardado. Ya se puede halar desde «Abrir turno».' : 'Ponchador quitado: se usará el archivo.');
+    }
+
     private static function validCidr(string $net): bool
     {
         [$ip, $bits] = array_pad(explode('/', $net, 2), 2, null);

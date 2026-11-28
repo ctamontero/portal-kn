@@ -64,6 +64,7 @@ class AccessControlSeeder extends Seeder
         // 2.14
         'closing.manage' => ['caja', 'Hacer el cierre diario de caja (guardar y cerrar el turno)'],
         'closing.reports' => ['caja', 'Ver los reportes de cierres diarios'],
+        'shift.open' => ['caja', 'Abrir el turno: halar los ponches del ponchador y pasar lista de asistencia'],
         'closing.approve' => ['caja', 'Revisar y aprobar el cierre diario (queda como «revisado por» y pasa al SICF)'],
     ];
 
@@ -72,10 +73,10 @@ class AccessControlSeeder extends Seeder
         'superusuario' => ['Superusuario', 'Control total. Reservado a la dirección.', ['*']],
         'gerente' => ['Gerente', 'Gerencia general y administración.', ['dashboard.view', 'users.view', 'users.manage', 'users.access', 'users.reset_password', 'roles.view', 'audit.view',
             'employees.view', 'employees.manage', 'employees.view_personal', 'orders.view', 'orders.manage', 'orders.own', 'locations.view',
-            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve']],
+            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open']],
         'encargado' => ['Encargado/a de oficina', 'Supervisión de oficina.', ['dashboard.view', 'users.view', 'employees.view', 'orders.view', 'orders.manage', 'locations.view',
-            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve']],
-        'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage']],
+            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open']],
+        'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage', 'shift.open']],
         'asistente' => ['Asistente administrativo/a', 'Apoyo administrativo.', ['dashboard.view', 'orders.view', 'incidents.view', 'ftth.view', 'site.requests']],
         'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own']],
     ];

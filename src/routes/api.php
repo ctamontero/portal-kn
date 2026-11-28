@@ -72,6 +72,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         // 2.7 · Asistencia
         Route::get('/attendance', [$s, 'attendance'])->name('attendance');
         Route::post('/attendance', [$s, 'mark'])->middleware('throttle:10,1,app-attendance')->name('attendance.mark');
+        // 2.22 · avisos de ponche tarde (bandera roja)
+        Route::get('/late-punches', [$s, 'latePunches'])->name('late-punches');
+        Route::post('/late-punches/{warning}/ack', [$s, 'latePunchAck'])->whereNumber('warning')->name('late-punches.ack');
         Route::get('/incidents/{incident}/files/{file}', [$s, 'incidentFile'])->whereNumber('incident')->whereNumber('file')->name('incidents.file');
         Route::get('/library/{document}/file', [$s, 'libraryFile'])->whereNumber('document')->name('library.file');
     });

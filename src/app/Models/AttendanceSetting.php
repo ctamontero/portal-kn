@@ -8,16 +8,22 @@ use Symfony\Component\HttpFoundation\IpUtils;
 /** Configuración de asistencia (una sola fila): oficina, radio, redes de la oficina y tolerancia. */
 class AttendanceSetting extends Model
 {
-    protected $fillable = ['office_name', 'latitude', 'longitude', 'radius_m', 'max_accuracy_m', 'office_networks', 'tolerance_minutes', 'updated_by'];
+    protected $fillable = ['office_name', 'latitude', 'longitude', 'radius_m', 'max_accuracy_m', 'office_networks', 'tolerance_minutes', 'clock_ip', 'clock_port', 'clock_protocol', 'clock_comm_key', 'updated_by'];
 
     protected function casts(): array
     {
-        return ['latitude' => 'float', 'longitude' => 'float', 'radius_m' => 'integer', 'max_accuracy_m' => 'integer', 'tolerance_minutes' => 'integer'];
+        return ['latitude' => 'float', 'longitude' => 'float', 'radius_m' => 'integer', 'max_accuracy_m' => 'integer', 'tolerance_minutes' => 'integer', 'clock_port' => 'integer', 'clock_comm_key' => 'integer'];
     }
 
     public static function current(): self
     {
         return self::query()->orderBy('id')->first() ?? self::create([]);
+    }
+
+    /** 2.22 · Ponchador en la red (ZKTeco) configurado. */
+    public function hasClock(): bool
+    {
+        return filter_var((string) $this->clock_ip, FILTER_VALIDATE_IP) !== false;
     }
 
     public function hasLocation(): bool

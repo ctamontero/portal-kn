@@ -78,3 +78,31 @@
         @endif
     @endif
 @endauth
+{{-- 2.22 · Ponche tarde (o después del pase de lista): ventana con bandera roja en cada pantalla hasta que lo lea --}}
+@auth
+    @if (auth()->user()->employee_id)
+        @php($kn_late = \App\Models\LatePunchWarning::pendingFor(auth()->user())->orderBy('punched_at')->get())
+        @if ($kn_late->isNotEmpty())
+            <div id="kn-late" role="alertdialog" aria-modal="true" aria-labelledby="kn-late-t"
+                 style="display:flex;position:fixed;inset:0;z-index:10000;background:rgba(20,24,36,.6);align-items:center;justify-content:center;padding:16px">
+                <div style="background:var(--card, #fff);color:var(--ink, #1d2433);max-width:480px;width:100%;border-radius:12px;border-top:6px solid #c0392b;padding:18px 18px 14px;box-shadow:0 10px 30px rgba(0,0,0,.3)">
+                    <div style="display:flex;gap:10px;align-items:flex-start;margin-bottom:10px">
+                        <span style="font-size:30px;line-height:1" aria-hidden="true">🚩</span>
+                        <b id="kn-late-t" style="font-size:16px;color:#c0392b;line-height:1.35">{{ \App\Models\LatePunchWarning::MESSAGE }}</b>
+                    </div>
+                    @foreach ($kn_late as $lw)
+                        <div style="margin:8px 0;padding:8px 10px;background:rgba(192,57,43,.07);border-radius:8px" class="small">
+                            <b>{{ $lw->shift_date->format('d/m/Y') }} · ponchó a las {{ $lw->punched_at->format('h:i A') }}</b>
+                            <div>{{ ucfirst($lw->reasonText()) }}.</div>
+                            <div class="muted">{{ $lw->place }}@if ($lw->mapsUrl()) · <a href="{{ $lw->mapsUrl() }}" target="_blank" rel="noopener">ver ubicación</a>@endif</div>
+                        </div>
+                    @endforeach
+                    <form method="post" action="{{ route('account.late-punch.ack', $kn_late->last()) }}" style="display:flex;justify-content:flex-end;margin-top:12px">
+                        @csrf @method('put')
+                        <button type="submit" class="btn sm" style="background:#c0392b;border-color:#c0392b">Entendido</button>
+                    </form>
+                </div>
+            </div>
+        @endif
+    @endif
+@endauth

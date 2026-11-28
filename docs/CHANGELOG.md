@@ -337,3 +337,16 @@
 
 ## 2.21.1 (28/11/2026)
 - Prueba del cierre devuelto: el cierre de ejemplo anterior a 2.20 se crea con autor (`created_by`, `updated_by`). Sin cambios en el portal.
+
+## 2.22.0 (28/11/2026) · Abrir turno y aviso de ponche tarde
+- Caja → **Abrir turno** (secretaría, encargado/a, gerencia; permiso `shift.open`):
+  1. Abrir el turno del día (queda quién y a qué hora).
+  2. **Halar los ponches del ponchador** directo por la red (ZKTeco, puerto 4370, UDP o TCP; solo lectura, últimos 45 días)
+     o subiendo el archivo exportado (attlog / CSV). La IP se configura en Asistencia → Configuración y reloj.
+  3. **Pase de lista**: cada empleado presente con su hora de entrada, o ausente. Quien ya ponchó toma su ponche como entrada;
+     a quien no, se le crea la entrada (por aprobar si quien registra no aprueba asistencia).
+- **Aviso de ponche tarde** (bandera roja): si un técnico poncha después de su hora de entrada (más la tolerancia) o después
+  del pase de lista, le sale la ventana «USTED HA PONCHADO TARDE, SI ESTE COMPORTAMIENTO CONTINUA PODRIA SER AMONESTADO»
+  en el portal (en cualquier pantalla, hasta que pulse «Entendido»), notificación push en el teléfono y el mensaje al ponchar
+  en la app. Queda la hora y la ubicación del ponche (GPS de la app o ponchador de la oficina), visible en «Abrir turno».
+- API de la app: `GET /api/mobile/v1/late-punches`, `POST /api/mobile/v1/late-punches/{id}/ack`; `late_warnings` en asistencia.

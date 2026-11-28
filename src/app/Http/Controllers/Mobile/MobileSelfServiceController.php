@@ -13,6 +13,7 @@ use App\Domain\Tracking\LocationTracker;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\SelfService\AccountController;
 use App\Http\Controllers\SelfService\IncidentController;
+use App\Models\LatePunchWarning;
 use App\Models\AttendanceMark;
 use App\Models\DeviceToken;
 use App\Models\Employee;
@@ -287,6 +288,7 @@ class MobileSelfServiceController extends Controller
         $s = $service->summary($e, now()->startOfMonth(), now()->endOfMonth());
 
         return response()->json([
+            'late_warnings' => LatePunchWarning::pendingFor($request->user())->orderBy('punched_at')->get()->map->toApi()->values(),
             'next' => $service->nextType($e),
             'today' => AttendanceMark::valid()->where('employee_id', $e->id)->whereDate('marked_at', today())->orderBy('marked_at')->get()
                 ->map(fn ($m) => ['type' => $m->typeLabel(), 'at' => $m->marked_at->toIso8601String(), 'source' => $m->sourceLabel()]),
@@ -314,8 +316,28 @@ class MobileSelfServiceController extends Controller
             return response()->json(['message' => $e->getMessage()], 422);
         }
 
+        $late = $m->getRelation('lateWarning');
+        $message = $m->typeLabel().' registrada a las '.$m->marked_at->format('h:i A').'.';
+
         return response()->json(['type' => $m->type, 'label' => $m->typeLabel(), 'at' => $m->marked_at->toIso8601String(),
-            'message' => $m->typeLabel().' registrada a las '.$m->marked_at->format('h:i A').'.'], 201);
+            'message' => $late ? '🚩 '.LatePunchWarning::MESSAGE.' '.$message : $message,
+            'warning' => $late?->toApi()], 201);
+    }
+
+    /** 2.22 · Avisos de ponche tarde sin leer (la app los muestra en ventana con bandera roja). */
+    public function latePunches(Request $request): JsonResponse
+    {
+        $rows = LatePunchWarning::pendingFor($request->user())->orderBy('punched_at')->get();
+
+        return response()->json(['count' => $rows->count(), 'data' => $rows->map->toApi()->values()]);
+    }
+
+    public function latePunchAck(Request $request, LatePunchWarning $warning): JsonResponse
+    {
+        abort_unless($warning->user_id === $request->user()->id, 404);
+        LatePunchWarning::pendingFor($request->user())->where('id', '<=', $warning->id)->update(['acknowledged_at' => now()]);
+
+        return response()->json(['ok' => true]);
     }
 
     /* ------------------------------ apoyo ------------------------------ */

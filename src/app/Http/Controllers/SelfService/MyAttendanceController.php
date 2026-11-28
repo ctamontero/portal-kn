@@ -8,6 +8,7 @@ use App\Domain\Tracking\LocationTracker;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSetting;
+use App\Models\LatePunchWarning;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -39,6 +40,15 @@ class MyAttendanceController extends Controller
         }
 
         return back()->with('status', $mark->typeLabel().' registrada a las '.$mark->marked_at->format('h:i A').'.');
+    }
+
+    /** 2.22 · El técnico leyó el aviso de ponche tarde (se marcan leídos todos los que se le mostraron). */
+    public function acknowledge(Request $request, LatePunchWarning $warning): RedirectResponse
+    {
+        abort_unless($warning->user_id === $request->user()->id, 404);
+        LatePunchWarning::pendingFor($request->user())->where('id', '<=', $warning->id)->update(['acknowledged_at' => now()]);
+
+        return back();
     }
 
     public static function month(Request $request): Carbon

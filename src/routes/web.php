@@ -82,6 +82,16 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->middleware('permission:fleet.view')->name('expenses.destroy');
     });
 
+    // 2.22 · Apertura de turno: ponches del ponchador y pase de lista
+    Route::prefix('abrir-turno')->name('cash.shift')->middleware('permission:shift.open')->group(function () {
+        $t = \App\Http\Controllers\Cash\ShiftOpeningController::class;
+        Route::get('/', [$t, 'index'])->name('');
+        Route::post('/', [$t, 'open'])->name('.open');
+        Route::post('/ponchador', [$t, 'pull'])->middleware('throttle:6,1,shift-clock')->name('.pull');
+        Route::post('/archivo', [$t, 'import'])->name('.import');
+        Route::post('/asistencia', [$t, 'roll'])->name('.roll');
+    });
+
     // 2.14 · Cierre diario de caja (el SICF lo trae para conciliar)
     Route::prefix('cierre-diario')->name('cash.')->group(function () {
         $c = \App\Http\Controllers\Cash\DailyClosingController::class;
@@ -190,6 +200,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     // 2.7 · Mi asistencia (todo usuario con ficha)
     Route::get('/cuenta/asistencia', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'index'])->name('account.attendance');
     Route::post('/cuenta/asistencia', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'store'])->middleware('throttle:10,1,web-attendance')->name('account.attendance.mark');
+    // 2.22 · aviso de ponche tarde: el técnico lo marca como leído
+    Route::put('/cuenta/aviso-ponche/{warning}', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'acknowledge'])->whereNumber('warning')->name('account.late-punch.ack');
 
     // 2.15 · recorrido del técnico (mapa por tiempo, paradas, visita guiada KML y video)
     Route::get('/personal/empleados/{employee}/recorrido', \App\Http\Controllers\Tracking\RouteController::class)
@@ -226,6 +238,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::delete('/feriados/{holiday}', [$s, 'deleteHoliday'])->whereNumber('holiday')->name('holidays.destroy');
             Route::put('/empleados', [$s, 'employees'])->name('employees.update');
             Route::post('/importar', [$s, 'import'])->name('import');
+            Route::put('/ponchador', [$s, 'clock'])->name('clock.update');
         });
     });
     Route::get('/personal/desempeno', \App\Http\Controllers\Attendance\PerformanceController::class)->middleware('permission:performance.view')->name('performance');

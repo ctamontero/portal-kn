@@ -29,6 +29,18 @@
     <div class="card">
         <h2>Reloj biométrico</h2>
         <p class="muted small">Exporte las marcas del reloj (archivo <b>attlog</b> de ZKTeco o CSV/TXT con «código, fecha y hora») e impórtelas aquí. Cada empleado necesita su código del reloj (tabla de abajo). Las marcas repetidas se ignoran.</p>
+        <form method="post" action="{{ route('attendance.clock.update') }}" style="margin-bottom:12px">
+            @csrf @method('put')
+            <p class="small"><b>Halar por la red</b> (ZKTeco, puerto 4370): la secretaría hala los ponches desde <b>Caja → Abrir turno</b>. Solo se leen las marcas; no se borra nada del reloj.</p>
+            <div class="grid" style="grid-template-columns:2fr 1fr 1fr 1fr;gap:10px">
+                <div class="field"><label for="clock_ip">IP del ponchador</label><input type="text" id="clock_ip" name="clock_ip" value="{{ old('clock_ip', $settings->clock_ip) }}" placeholder="192.168.25.201"></div>
+                <div class="field"><label for="clock_port">Puerto</label><input type="text" inputmode="numeric" id="clock_port" name="clock_port" value="{{ old('clock_port', $settings->clock_port ?: 4370) }}"></div>
+                <div class="field"><label for="clock_protocol">Protocolo</label><select id="clock_protocol" name="clock_protocol"><option value="udp" @selected(old('clock_protocol', $settings->clock_protocol) !== 'tcp')>UDP</option><option value="tcp" @selected(old('clock_protocol', $settings->clock_protocol) === 'tcp')>TCP</option></select></div>
+                <div class="field"><label for="clock_comm_key">Clave (si tiene)</label><input type="text" inputmode="numeric" id="clock_comm_key" name="clock_comm_key" value="{{ old('clock_comm_key', $settings->clock_comm_key) }}" placeholder="0"></div>
+            </div>
+            <button class="btn ghost sm" type="submit">Guardar ponchador</button>
+        </form>
+        <p class="small"><b>O con el archivo</b> exportado del reloj:</p>
         <form method="post" action="{{ route('attendance.import') }}" enctype="multipart/form-data">
             @csrf
             <div class="field"><input type="file" name="file" accept=".txt,.csv,.dat,.log" required></div>

@@ -23,7 +23,7 @@
         </button>
         <nav class="menu">
         <a href="{{ route('dashboard') }}" @class(['on' => request()->routeIs('dashboard')])>Inicio</a>
-        @if ($me->hasPermission('orders.view') || $me->hasPermission('orders.own') || $me->hasPermission('ftth.view') || $me->hasPermission('site.requests') || $me->hasPermission('fleet.view') || $me->hasPermission('closing.manage') || $me->hasPermission('closing.reports') || \App\Models\IncidentReport::typesFor($me))
+        @if ($me->hasPermission('orders.view') || $me->hasPermission('orders.own') || $me->hasPermission('ftth.view') || $me->hasPermission('site.requests') || $me->hasPermission('fleet.view') || $me->hasPermission('closing.manage') || $me->hasPermission('shift.open') || $me->hasPermission('closing.reports') || \App\Models\IncidentReport::typesFor($me))
             <details class="menu-grupo" data-grupo="operacion">
             <summary class="menu-seccion">Operación</summary>
             @if ($me->hasPermission('orders.view'))
@@ -39,6 +39,9 @@
             @if ($me->hasPermission('site.requests') && config('portalkn.site_requests_menu'))
                 @php($newRequests = \App\Models\SiteRequest::where('status', 'new')->count())
                 <a href="{{ route('site.requests.index') }}" @class(['on' => request()->routeIs('site.requests.*')])>Solicitudes del sitio @if ($newRequests)<span class="badge warn contador">{{ $newRequests }}</span>@endif</a>
+            @endif
+            @if ($me->hasPermission('shift.open'))
+                <a href="{{ route('cash.shift') }}" @class(['on' => request()->routeIs('cash.shift*')])>Abrir turno</a>
             @endif
             @if ($me->hasPermission('closing.manage'))
                 <a href="{{ route('cash.closing') }}" @class(['on' => request()->routeIs('cash.closing', 'cash.closing.save', 'cash.closing.reopen')])>Cierre diario</a>
