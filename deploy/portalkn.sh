@@ -31,7 +31,8 @@ step() { echo; echo "${B}== $* ==${N}"; }
 die()  { echo "${R}ERROR:${N} $*" >&2; exit 1; }
 
 [[ $EUID -eq 0 ]] || die "Ejecute con sudo:  sudo portalkn ${1:-estado}"
-mkdir -p "$HOME_DIR"; chmod 750 "$HOME_DIR"
+# La carpeta es de root, pero el usuario del portal debe poder entrar para correr las pruebas de la copia.
+mkdir -p "$HOME_DIR"; chown root:"$APP_USER" "$HOME_DIR"; chmod 750 "$HOME_DIR"
 
 ssh_config() {
   mkdir -p /root/.ssh; chmod 700 /root/.ssh
@@ -90,7 +91,15 @@ cmd_verificar() {
   sha="$(git -C "$REPO_DIR" rev-parse --verify -q "origin/${ref}^{commit}" || git -C "$REPO_DIR" rev-parse --verify -q "${ref}^{commit}")" \
     || die "No existe la rama o commit «${ref}» en GitHub."
   git -C "$REPO_DIR" checkout -q --detach "$sha"
+  chmod 700 "$REPO_DIR"
   ok "Commit ${sha:0:9} · $(git -C "$REPO_DIR" log -1 --format='%s' "$sha")"
+  # Si esta versión trae un comando portalkn más nuevo, se instala y se sigue con él (una sola vez).
+  local self="/usr/local/sbin/portalkn"
+  if [[ -z ${PORTALKN_UPDATED:-} && -f $REPO_DIR/deploy/portalkn.sh ]] && ! cmp -s "$REPO_DIR/deploy/portalkn.sh" "$self"; then
+    install -m 755 "$REPO_DIR/deploy/portalkn.sh" "$self"
+    ok "Comando portalkn actualizado desde GitHub; continúa con la versión nueva"
+    PORTALKN_UPDATED=1 exec "$self" verificar "$ref"
+  fi
   ok "Versión $(version_of "$REPO_DIR/src") (instalada: $(version_of "$APP_DIR"))"
 
   step "Copia de verificación (el portal en uso no se toca)"
@@ -102,6 +111,9 @@ cmd_verificar() {
   rm -f "$STAGE_APP"/bootstrap/cache/{config,routes-v7,events,services,packages}.php
   (cd "$STAGE_APP" && COMPOSER_ALLOW_SUPERUSER=1 composer install --no-interaction --prefer-dist -o -q) || die "composer install falló en la copia."
   (cd "$STAGE_APP" && php artisan package:discover -q)
+  # código de root, legible por el usuario del portal (grupo); solo storage/ y bootstrap/cache escribibles
+  chown -R root:"$APP_USER" "$STAGE_APP"
+  chmod -R u+rwX,g+rX,g-w,o-rwx "$STAGE_APP"
   chown -R "$APP_USER":"$APP_USER" "$STAGE_APP/storage" "$STAGE_APP/bootstrap/cache"
   ok "Copia lista en ${STAGE_APP}"
 
