@@ -159,7 +159,7 @@ class FuelReceiptTest extends TestCase
         $manager = $this->userWithRoles('gerente');
         $this->actingAs($manager)->get(route('fleet.expenses'))->assertOk()->assertSee('Sin NCF ni RNC: no da crédito fiscal')->assertSee('Datos del comprobante');
 
-        $this->actingAs($this->userWithRoles('secretaria'))->put(route('fleet.expenses.receipt', $load), ['ncf' => 'B0100000005'])->assertForbidden();
+        $this->actingAs($this->userWithRoles('asistente'))->put(route('fleet.expenses.receipt', $load), ['ncf' => 'B0100000005'])->assertForbidden();
         $this->actingAs($manager)->put(route('fleet.expenses.receipt', $load), ['ncf' => 'B0100000005', 'supplier_rnc' => '101010101',
             'receipt_date' => '2026-11-24', 'itbis' => '91.53'])->assertSessionHasNoErrors();
         $this->assertSame('B0100000005', $load->fresh()->ncf);
