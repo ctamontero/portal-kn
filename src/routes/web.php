@@ -74,9 +74,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/documentos', [$f, 'document'])->name('documents.store');
         });
         Route::put('/gastos/{kind}/{id}', [$x, 'review'])->whereIn('kind', ['combustible', 'mantenimiento'])->whereNumber('id')
-            ->middleware('permission:fleet.approve')->name('expenses.review');
+            ->middleware('permission:fleet.approve|fleet.approve_fuel')->name('expenses.review');   // 2.23 · el servicio exige fleet.approve para mantenimiento
         Route::put('/gastos/combustible/{load}/comprobante', [$x, 'receipt'])->whereNumber('load')
-            ->middleware('permission:fleet.approve')->name('expenses.receipt');
+            ->middleware('permission:fleet.approve|fleet.approve_fuel')->name('expenses.receipt');
         // 2.13 · eliminar gasto erróneo (el servicio exige superusuario)
         Route::delete('/gastos/{kind}/{id}', [$x, 'destroy'])->whereIn('kind', ['combustible', 'mantenimiento'])->whereNumber('id')
             ->middleware('permission:fleet.view')->name('expenses.destroy');

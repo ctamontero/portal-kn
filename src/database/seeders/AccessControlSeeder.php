@@ -46,12 +46,14 @@ class AccessControlSeeder extends Seeder
         'attendance.manage' => ['asistencia', 'Configurar la asistencia, importar el reloj y registrar o anular marcajes'],
         // 2.15
         'attendance.register' => ['asistencia', 'Registrar la asistencia del personal (queda pendiente de aprobación)'],
+        'attendance.self_nogps' => ['asistencia', 'Marcar su propia asistencia aunque el GPS no funcione (queda anotado)'],
         'attendance.approve' => ['asistencia', 'Aprobar o rechazar la asistencia registrada por la oficina'],
         'performance.view' => ['asistencia', 'Ver los KPI de desempeño de todo el personal'],
         // 2.9 · Flotilla
         'fleet.view' => ['flotilla', 'Ver vehículos, combustible, mantenimientos, documentos e inspecciones'],
         'fleet.manage' => ['flotilla', 'Administrar vehículos, asignaciones, planes, mantenimientos y documentos'],
         'fleet.approve' => ['flotilla', 'Aprobar o rechazar gastos de combustible y mantenimiento'],
+        'fleet.approve_fuel' => ['flotilla', 'Aprobar o rechazar cargas de combustible (no mantenimiento)'],
         // 2.10 · Mapa FTTH
         'ftth.view' => ['ftth', 'Ver el mapa FTTH, las NAP con sus puertos y consultar factibilidad'],
         'ftth.manage' => ['ftth', 'Agregar, editar y quitar elementos de la red; conectar y liberar puertos de NAP'],
@@ -73,10 +75,10 @@ class AccessControlSeeder extends Seeder
         'superusuario' => ['Superusuario', 'Control total. Reservado a la dirección.', ['*']],
         'gerente' => ['Gerente', 'Gerencia general y administración.', ['dashboard.view', 'users.view', 'users.manage', 'users.access', 'users.reset_password', 'roles.view', 'audit.view',
             'employees.view', 'employees.manage', 'employees.view_personal', 'orders.view', 'orders.manage', 'orders.own', 'locations.view',
-            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open']],
+            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel']],
         'encargado' => ['Encargado/a de oficina', 'Supervisión de oficina.', ['dashboard.view', 'users.view', 'employees.view', 'orders.view', 'orders.manage', 'locations.view',
-            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open']],
-        'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage', 'shift.open']],
+            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel']],
+        'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage', 'shift.open', 'attendance.self_nogps', 'fleet.approve_fuel']],
         'asistente' => ['Asistente administrativo/a', 'Apoyo administrativo.', ['dashboard.view', 'orders.view', 'incidents.view', 'ftth.view', 'site.requests']],
         'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own']],
     ];

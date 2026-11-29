@@ -20,7 +20,16 @@ use Illuminate\Support\Facades\Cache;
  */
 class DomispSync
 {
-    public const CLOSED_STATUSES = ['closed', 'cerrada', 'cerrado', 'completed', 'completada', 'resuelta', 'resuelto', 'finalizada', 'finished', 'done'];
+    public const CLOSED_STATUSES = ['closed', 'cerrada', 'cerrado', 'completed', 'completada', 'completado', 'resuelta', 'resuelto', 'resolved', 'solved',
+        'finalizada', 'finalizado', 'finished', 'done', 'terminada', 'terminado', 'ejecutada', 'ejecutado',
+        // 2.23 · estados con que DomISP puede dar por terminada una instalación
+        'installed', 'instalada', 'instalado', 'activated', 'activada', 'activado', 'conectada', 'conectado'];
+
+    /** 2.23 · Anuladas en DomISP: se cancelan en el portal. */
+    public const CANCELLED_STATUSES = ['cancelled', 'canceled', 'cancelada', 'cancelado', 'anulada', 'anulado', 'rechazada', 'rechazado', 'deleted', 'eliminada'];
+
+    /** 2.23 · Sincronizaciones seguidas sin aparecer en la lista de DomISP para darla por cerrada allá. */
+    public const MISSING_RUNS_TO_CLOSE = 2;
 
     public function __construct(private readonly DomispClient $client, private readonly WorkOrderService $orders)
     {
@@ -51,13 +60,22 @@ class DomispSync
                     continue;
                 }
                 $run->received += count($remote);
+                $seen = [];
+                $failed = false;
                 foreach ($remote as $item) {
+                    $seen[] = (int) DomispClient::pick($item, ['id', 'order_id', 'trouble_order_id']);
                     try {
                         $this->apply($run, $type, $item, $staffMap);
                     } catch (\Throwable $e) {
+                        $failed = true;
                         $run->errors++;
                         $messages[] = mb_substr($e->getMessage(), 0, 200);
                     }
+                }
+                // 2.23 · Si la lista llegó completa (menos que el límite) y sin errores, las órdenes abiertas de este tipo
+                // que ya no aparecen se cerraron en DomISP: a la segunda sincronización seguida se cierran aquí también.
+                if (! $failed && count($remote) < $limit) {
+                    $this->missing($run, $type, $seen);
                 }
             }
 
@@ -79,11 +97,12 @@ class DomispSync
         }
         $status = mb_substr((string) DomispClient::pick($item, ['status', 'state'], 'pending'), 0, 60);
         $closed = in_array(mb_strtolower(trim($status)), self::CLOSED_STATUSES, true);
+        $cancelled = in_array(mb_strtolower(trim($status)), self::CANCELLED_STATUSES, true);
         $data = $this->normalize($item);
         $order = WorkOrder::where('domisp_order_id', $remoteId)->first();
 
         if (! $order) {
-            if ($closed) {
+            if ($closed || $cancelled) {
                 return; // no se importan tickets que ya llegan cerrados
             }
             $staffId = (int) DomispClient::pick($item, ['assigned_staff_id', 'staff_id', 'assigned_to'], 0);
@@ -97,7 +116,7 @@ class DomispSync
 
         unset($data['opened_at']); // la fecha de apertura y el tiempo límite no cambian después de importar
         $order->fill(array_filter($data, fn ($v) => $v !== null && $v !== ''));
-        $order->forceFill(['domisp_status' => $status, 'remote_synced_at' => now()]);
+        $order->forceFill(['domisp_status' => $status, 'remote_synced_at' => now(), 'remote_missing_runs' => 0]);
         $statusChanged = $order->isDirty('domisp_status');
         $order->save();
         if ($statusChanged) {
@@ -111,6 +130,34 @@ class DomispSync
                 'resolution' => $order->resolution ?: 'Cerrada directamente en DomISP.',
             ])->save();
             $this->orders->recordRemoteEvent($order, 'remote_closed', $from, 'completed', 'El ticket se cerró directamente en DomISP.');
+            $run->closed_remotely++;
+        } elseif ($cancelled && $order->isOpen()) {
+            $from = $order->status;
+            $order->forceFill(['status' => 'cancelled', 'remote_close_state' => 'closed',
+                'resolution' => $order->resolution ?: 'Anulada en DomISP ('.$status.').'])->save();
+            $this->orders->recordRemoteEvent($order, 'remote_closed', $from, 'cancelled', "El ticket se anuló en DomISP ({$status}).");
+            $run->closed_remotely++;
+        }
+    }
+
+    /** @param  list<int>  $seen */
+    private function missing(DomispSyncRun $run, WorkOrderType $type, array $seen): void
+    {
+        $open = WorkOrder::where('work_order_type_id', $type->id)->whereNotNull('domisp_order_id')
+            ->whereIn('status', WorkOrder::OPEN)->whereNotIn('domisp_order_id', $seen ?: [0])->get();
+        foreach ($open as $order) {
+            $runs = min(255, (int) $order->remote_missing_runs + 1);
+            if ($runs < self::MISSING_RUNS_TO_CLOSE) {
+                $order->forceFill(['remote_missing_runs' => $runs])->save();
+
+                continue;
+            }
+            $from = $order->status;
+            $order->forceFill([
+                'status' => 'completed', 'completed_at' => now(), 'remote_close_state' => 'closed', 'remote_missing_runs' => $runs,
+                'resolution' => $order->resolution ?: 'Cerrada en DomISP (ya no aparece como pendiente).',
+            ])->save();
+            $this->orders->recordRemoteEvent($order, 'remote_closed', $from, 'completed', 'El ticket ya no aparece como pendiente en DomISP: se cerró allá.');
             $run->closed_remotely++;
         }
     }

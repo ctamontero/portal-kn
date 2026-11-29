@@ -76,6 +76,27 @@ class MobileApiTest extends TestCase
         $this->post('/api/mobile/v1/login', ['username' => $tech->username])->assertStatus(422)->assertJsonValidationErrors('password');
     }
 
+    public function test_temporary_password_is_changed_from_the_app(): void
+    {
+        [$temp] = $this->technician();
+        $temp->forceFill(['must_change_password' => true])->save();
+        $login = ['username' => $temp->username, 'password' => self::PASSWORD, 'device_name' => 'A15'];
+        // la app vieja sigue mandando al portal web
+        $this->postJson('/api/mobile/v1/login', $login + ['app_version' => '1.6.0'])->assertForbidden();
+        // desde la 1.7.0 entra, pero solo puede cambiar la contraseña
+        $token = $this->postJson('/api/mobile/v1/login', $login + ['app_version' => '1.7.0'])->assertCreated()
+            ->assertJsonPath('must_change_password', true)->json('token');
+        $h = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
+        $this->withHeaders($h)->getJson('/api/mobile/v1/orders')->assertForbidden()->assertJsonPath('code', 'password_change_required');
+        $this->withHeaders($h)->getJson('/api/mobile/v1/payslips')->assertForbidden();
+        $this->withHeaders($h)->getJson('/api/mobile/v1/me')->assertOk()->assertJsonPath('must_change_password', true);
+        $this->withHeaders($h)->postJson('/api/mobile/v1/password', ['current_password' => self::PASSWORD, 'password' => 'Nueva-Clave-2026',
+            'password_confirmation' => 'Nueva-Clave-2026'])->assertOk();
+        $this->assertFalse((bool) $temp->fresh()->must_change_password);
+        $this->withHeaders($h)->getJson('/api/mobile/v1/orders')->assertOk();
+        $this->withHeaders($h)->getJson('/api/mobile/v1/me')->assertJsonPath('must_change_password', false);
+    }
+
     public function test_token_is_required_and_revocation_or_deactivation_cut_access(): void
     {
         [$tech] = $this->technician();

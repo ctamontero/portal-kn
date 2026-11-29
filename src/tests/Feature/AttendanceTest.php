@@ -95,10 +95,11 @@ class AttendanceTest extends TestCase
     {
         Carbon::setTestNow('2026-11-23 08:20:00');
         $clerk = $this->staff('secretaria');
+        $boss = $this->staff('encargado');
         $this->office();
 
-        $this->actingAs($clerk)->post(route('account.attendance.mark'))->assertSessionHasErrors('mark');
-        $this->actingAs($clerk)->post(route('account.attendance.mark'), self::OUT)->assertSessionHasErrors('mark');
+        $this->actingAs($boss)->post(route('account.attendance.mark'))->assertSessionHasErrors('mark');   // sin GPS ni red de la oficina
+        $this->actingAs($clerk)->post(route('account.attendance.mark'), self::OUT)->assertSessionHasErrors('mark');   // GPS bueno, lejos
         $this->actingAs($clerk)->post(route('account.attendance.mark'), self::IN)->assertSessionHasNoErrors();
 
         Carbon::setTestNow('2026-11-23 12:00:00');
@@ -108,6 +109,32 @@ class AttendanceTest extends TestCase
         $this->assertSame('Red de la oficina', AttendanceMark::orderByDesc('id')->value('note'));
 
         $this->actingAs($clerk)->get(route('account.attendance'))->assertOk()->assertSee('Marcar entrada')->assertSee('Tarde');
+    }
+
+    public function test_secretary_marks_even_when_the_gps_does_not_work(): void
+    {
+        Carbon::setTestNow('2026-11-23 08:05:00');
+        $clerk = $this->staff('secretaria');
+        $tech = $this->staff('tecnico');
+        $this->office();
+
+        $this->actingAs($clerk)->post(route('account.attendance.mark'))->assertSessionHasNoErrors();
+        $m = AttendanceMark::where('employee_id', $clerk->employee_id)->firstOrFail();
+        $this->assertSame(['in', 'web'], [$m->type, $m->source]);
+        $this->assertStringContainsString('Sin GPS', $m->note);
+        $this->actingAs($tech)->post(route('account.attendance.mark'))->assertSessionHasErrors('mark');
+
+        // señal débil también; un GPS bueno lejos de la oficina, no
+        Carbon::setTestNow('2026-11-23 17:00:00');
+        $this->actingAs($clerk)->post(route('account.attendance.mark'), ['gps_lat' => '18.5', 'gps_lng' => '-69.7', 'gps_acc' => '3000'])->assertSessionHasNoErrors();
+        $this->assertStringContainsString('±3000 m', AttendanceMark::where('employee_id', $clerk->employee_id)->orderByDesc('id')->value('note'));
+        Carbon::setTestNow('2026-11-23 17:10:00');
+        $this->actingAs($clerk)->post(route('account.attendance.mark'), self::OUT)->assertSessionHasErrors('mark');
+
+        // en la app también
+        Carbon::setTestNow('2026-11-24 07:55:00');
+        $this->withHeaders(['Authorization' => 'Bearer '.$this->token($clerk), 'Accept' => 'application/json'])
+            ->post('/api/mobile/v1/attendance', [])->assertCreated()->assertJsonPath('type', 'in');
     }
 
     public function test_days_late_absent_holiday_leave_and_percentages(): void

@@ -75,8 +75,9 @@ class MobileApiController extends Controller
 
             return response()->json(['message' => 'Su usuario no tiene ficha de empleado enlazada. Pida en la oficina que la enlacen (Personal → Empleados → su ficha → Usuario del portal).'], 403);
         }
-        if ($user->must_change_password) {
-            return response()->json(['message' => 'Debe cambiar su contraseña temporal en el portal web antes de usar la app.'], 403);
+        // 2.23 · Desde la app 1.7.0 la contraseña temporal se cambia en la misma app (entra solo a esa pantalla).
+        if ($user->must_change_password && version_compare((string) ($data['app_version'] ?? '0'), '1.7.0', '<')) {
+            return response()->json(['message' => 'Debe cambiar su contraseña temporal en el portal web antes de usar la app (o actualice la app).'], 403);
         }
         if (Hash::needsRehash($user->password)) {
             $user->forceFill(['password' => $data['password']])->save(); // contraseñas del portal anterior
@@ -384,6 +385,8 @@ class MobileApiController extends Controller
             'ftth' => $user->hasPermission('ftth.view'),
             // 2.13 · técnico de campo (órdenes y rastreo); el resto entra solo al autoservicio
             'field' => $user->isFieldTechnician(),
+            // 2.23 · contraseña temporal: la app pide cambiarla antes de seguir
+            'must_change_password' => (bool) $user->must_change_password,
             'config' => [
                 'server_time' => now()->toIso8601String(),
                 'step_reminder_minutes' => (int) config('portalkn.orders.reminder_minutes', 5),

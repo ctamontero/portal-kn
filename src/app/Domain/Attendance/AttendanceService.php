@@ -52,7 +52,7 @@ class AttendanceService
             throw new AccessControlException('Su usuario no está enlazado con una ficha activa.');
         }
         $settings = AttendanceSetting::current();
-        $place = $this->checkPlace($settings, $source, $gps, $ip);
+        $place = $this->checkPlace($settings, $source, $gps, $ip, $user);
 
         $mark = DB::transaction(function () use ($user, $employee, $source, $gps, $ip, $photo, $place) {
             Employee::whereKey($employee->id)->lockForUpdate()->first();
@@ -79,10 +79,16 @@ class AttendanceService
     }
 
     /** @return array{distance: ?int, note: ?string} */
-    private function checkPlace(AttendanceSetting $s, string $source, ?array $gps, ?string $ip): array
+    private function checkPlace(AttendanceSetting $s, string $source, ?array $gps, ?string $ip, ?User $user = null): array
     {
         if ($source === 'web' && $s->isOfficeIp($ip)) {
             return ['distance' => $gps && $s->hasLocation() ? $s->distanceTo($gps['lat'], $gps['lng']) : null, 'note' => 'Red de la oficina'];
+        }
+        // 2.23 · La secretaría (permiso attendance.self_nogps) marca aunque el GPS no funcione o la señal sea débil.
+        // Queda anotado; una ubicación simulada o un GPS bueno lejos de la oficina siguen sin aceptarse.
+        $noGps = ! $gps || ($gps['acc'] ?? 9999) > $s->max_accuracy_m;
+        if ($noGps && empty($gps['mock']) && $user?->hasPermission('attendance.self_nogps')) {
+            return ['distance' => null, 'note' => 'Sin GPS (permitido a secretaría)'.(! $gps ? '' : ' · señal ±'.($gps['acc'] ?? '?').' m')];
         }
         if (! $s->hasLocation()) {
             throw new AccessControlException('La ubicación de la oficina aún no está configurada. Avise a la oficina.');

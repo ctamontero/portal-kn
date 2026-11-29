@@ -54,6 +54,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::post('/password', [$s, 'password'])->middleware('throttle:10,1,app-password')->name('password');
         Route::get('/payslips', [$s, 'payslips'])->name('payslips');
         Route::get('/payslips/{payslip}', [$s, 'payslip'])->whereNumber('payslip')->name('payslip');
+        // 2.23 · volantes del portal anterior (los mismos que se ven en la web), en PDF
+        Route::get('/payslips/legacy/{entry}/pdf', [$s, 'legacyPayslip'])->whereNumber('entry')->name('payslip.legacy');
         Route::get('/leave', [$s, 'leave'])->name('leave');
         Route::post('/leave', [$s, 'storeLeave'])->middleware('throttle:20,1,app-leave')->name('leave.store');
         Route::post('/leave/{leave}/cancel', [$s, 'cancelLeave'])->whereNumber('leave')->name('leave.cancel');

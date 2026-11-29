@@ -128,7 +128,7 @@ class FleetService
     /** La oficina corrige los datos del comprobante antes de aprobar. */
     public function updateReceipt(User $by, FuelLoad $load, array $data): void
     {
-        $this->need($by, 'fleet.approve');
+        self::needFuelApproval($by);
         if ($load->status !== 'pending') {
             throw new AccessControlException('Solo se corrigen cargas por aprobar.');
         }
@@ -164,13 +164,26 @@ class FleetService
         });
     }
 
+    /** 2.23 · El combustible lo aprueba también la secretaría y la supervisión (fleet.approve_fuel), además de la gerencia. */
+    public static function canApproveFuel(User $by): bool
+    {
+        return $by->hasPermission('fleet.approve') || $by->hasPermission('fleet.approve_fuel');
+    }
+
+    private static function needFuelApproval(User $by): void
+    {
+        if (! self::canApproveFuel($by)) {
+            throw new AccessControlException('No tiene permiso para aprobar combustible.');
+        }
+    }
+
     /**
      * Aprobar o rechazar un gasto. Quien lo registró no lo aprueba, salvo el superusuario con el privilegio
      * reservado (2.13, users.can_self_approve); esa aprobación queda marcada en la auditoría.
      */
     public function review(User $by, FuelLoad|MaintenanceRecord $expense, bool $approve, ?string $note = null): void
     {
-        $this->need($by, 'fleet.approve');
+        $expense instanceof FuelLoad ? self::needFuelApproval($by) : $this->need($by, 'fleet.approve');
         $own = (int) $expense->user_id === (int) $by->id;
         if ($own && ! $by->canSelfApprove()) {
             throw new AccessControlException('No puede aprobar un gasto que usted registró.');

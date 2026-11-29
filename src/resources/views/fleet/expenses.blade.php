@@ -1,7 +1,8 @@
 @extends('layouts.app')
 @section('title', 'Gastos de flotilla')
 @section('content')
-@php($approve = auth()->user()->hasPermission('fleet.approve'))
+@php($approveAll = auth()->user()->hasPermission('fleet.approve'))
+@php($approveFuel = \App\Domain\Fleet\FleetService::canApproveFuel(auth()->user()))
 @php($super = auth()->user()->isSuperuser())
 <div class="head"><div><h1>Gastos de flotilla</h1><p class="muted">Combustible y mantenimiento. Lo aprobado pasa al SICF para contabilizarlo.</p></div>
 <a class="btn ghost" href="{{ route('fleet.index') }}">Flotilla</a></div>
@@ -13,6 +14,7 @@
 @if ($status === 'deleted')<p class="muted">Gastos eliminados por error. No cuentan en ningún total ni los ve el SICF; quedan aquí y en la auditoría.</p>@endif
 <p><b>Total: RD$ {{ number_format($total, 2) }}</b></p>
 @foreach ([['Combustible', 'combustible', $fuel], ['Mantenimiento y reparaciones', 'mantenimiento', $maintenance]] as [$title, $kind, $rows])
+    @php($approve = $kind === 'combustible' ? $approveFuel : $approveAll)
     <div class="card" style="padding:0">
         <h2 style="padding:14px 16px 0">{{ $title }}</h2>
         <table>

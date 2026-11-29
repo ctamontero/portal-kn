@@ -51,7 +51,7 @@
             @endif
             @if ($me->hasPermission('fleet.view'))
                 @php($fleetPending = \App\Models\FuelLoad::where('status', 'pending')->count() + \App\Models\MaintenanceRecord::where('status', 'pending')->count())
-                <a href="{{ route('fleet.index') }}" @class(['on' => request()->routeIs('fleet.*')])>Flotilla @if ($fleetPending && $me->hasPermission('fleet.approve'))<span class="badge warn contador">{{ $fleetPending }}</span>@endif</a>
+                <a href="{{ route('fleet.index') }}" @class(['on' => request()->routeIs('fleet.*')])>Flotilla @if ($fleetPending && \App\Domain\Fleet\FleetService::canApproveFuel($me))<span class="badge warn contador">{{ $fleetPending }}</span>@endif</a>
             @endif
             @if (\App\Models\IncidentReport::typesFor($me))
                 @php($openIncidents = \App\Models\IncidentReport::visibleTo($me)->where('status', '!=', 'closed')->count())

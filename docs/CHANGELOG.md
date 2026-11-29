@@ -350,3 +350,14 @@
   en el portal (en cualquier pantalla, hasta que pulse «Entendido»), notificación push en el teléfono y el mensaje al ponchar
   en la app. Queda la hora y la ubicación del ponche (GPS de la app o ponchador de la oficina), visible en «Abrir turno».
 - API de la app: `GET /api/mobile/v1/late-punches`, `POST /api/mobile/v1/late-punches/{id}/ack`; `late_warnings` en asistencia.
+
+## 2.23.0 (29/11/2026)
+- **Secretaría marca su asistencia aunque el GPS no funcione** (permiso nuevo `attendance.self_nogps`, solo secretaría):
+  sin GPS o con señal débil se acepta y queda anotado «Sin GPS». Una ubicación simulada o un GPS bueno lejos de la oficina siguen sin aceptarse.
+- **Instalaciones cerradas en DomISP se cierran en el portal:** más estados reconocidos (Instalada, Completado, Finalizado…);
+  las anuladas en DomISP se cancelan; y si una orden abierta deja de aparecer en la lista de DomISP en dos sincronizaciones
+  seguidas (con la lista completa), se cierra en el portal con la nota «ya no aparece como pendiente en DomISP».
+- **Contraseña temporal desde la app** (app 1.7.0): entra y solo puede cambiar la contraseña; luego sigue normal.
+- **Volantes del portal anterior en la app**, con su PDF (`legacy` en `GET /payslips` y `GET /payslips/legacy/{id}/pdf`).
+- **Aprobar combustible:** permiso nuevo `fleet.approve_fuel` para secretaría y encargado/a (supervisión); la gerencia y el
+  superusuario ya lo tenían. El mantenimiento lo sigue aprobando la gerencia. Nadie aprueba lo que registró.

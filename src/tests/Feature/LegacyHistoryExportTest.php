@@ -170,6 +170,23 @@ class LegacyHistoryExportTest extends TestCase
         $this->assertCount(2, app(\App\Domain\SelfService\LegacyPayslips::class)->list($e));
     }
 
+    public function test_app_shows_the_old_portal_payslips_with_their_pdf(): void
+    {
+        $e = \App\Models\Employee::factory()->create(['first_name' => 'Juan', 'last_name' => 'Gómez', 'document_number' => '402-1234567-8']);
+        $juan = $this->userWithRoles('tecnico');
+        $juan->forceFill(['employee_id' => $e->id])->save();
+        $token = $this->postJson('/api/mobile/v1/login', ['username' => $juan->username, 'password' => self::PASSWORD, 'device_name' => 'A15'])->assertCreated()->json('token');
+        $h = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
+        $res = $this->withHeaders($h)->getJson('/api/mobile/v1/payslips')->assertOk()->assertJsonCount(2, 'legacy')
+            ->assertJsonPath('legacy.0.period', 'QUI-20261016-20261031');
+        $entry = DB::connection('legacy')->table('payroll_entries')->where('payroll_run_id', 11)->where('employee_id', 1)->value('id');
+        $this->assertContains(route('mobile.payslip.legacy', $entry), array_column($res->json('legacy'), 'pdf_url'));
+        $pdf = $this->withHeaders($h)->get('/api/mobile/v1/payslips/legacy/'.$entry.'/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf')->getContent();
+        $this->assertStringStartsWith('%PDF', $pdf);
+        $ana = DB::connection('legacy')->table('payroll_entries')->where('employee_id', 2)->value('id');
+        $this->withHeaders($h)->get('/api/mobile/v1/payslips/legacy/'.$ana.'/pdf')->assertNotFound();
+    }
+
     public function test_old_closings_are_imported_for_reports_but_not_offered_to_sicf(): void
     {
         $admin = $this->userWithRoles('superusuario');

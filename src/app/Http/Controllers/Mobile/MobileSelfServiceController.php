@@ -13,6 +13,8 @@ use App\Domain\Tracking\LocationTracker;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\SelfService\AccountController;
 use App\Http\Controllers\SelfService\IncidentController;
+use App\Domain\SelfService\LegacyPayslips;
+use Symfony\Component\HttpFoundation\Response;
 use App\Models\LatePunchWarning;
 use App\Models\AttendanceMark;
 use App\Models\DeviceToken;
@@ -78,9 +80,24 @@ class MobileSelfServiceController extends Controller
 
     /* ------------------------------ volantes ------------------------------ */
 
-    public function payslips(Request $request, PayslipService $payslips): JsonResponse
+    public function payslips(Request $request, PayslipService $payslips, LegacyPayslips $legacy): JsonResponse
     {
-        return response()->json($payslips->list($request->user()->employee));
+        $employee = $request->user()->employee;
+        // 2.23 · también los del portal anterior (como en la web); cada uno abre su PDF
+        $old = array_map(fn ($p) => $p + ['pdf_url' => route('mobile.payslip.legacy', $p['id'])], $legacy->list($employee));
+
+        return response()->json($payslips->list($employee) + ['legacy' => $old]);
+    }
+
+    public function legacyPayslip(Request $request, LegacyPayslips $legacy, int $entry): Response
+    {
+        $employee = $request->user()->employee;
+        $p = $legacy->find($employee, $entry);
+        abort_unless($employee && $p, 404);
+        $doc = $legacy->pdf($employee, $p);
+
+        return response($doc['pdf'], 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$doc['name'].'"',
+            'Cache-Control' => 'private, no-store']);
     }
 
     public function payslip(Request $request, PayslipService $payslips, int $payslip): JsonResponse

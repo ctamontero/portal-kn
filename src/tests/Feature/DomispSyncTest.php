@@ -99,6 +99,43 @@ class DomispSyncTest extends TestCase
         $this->assertSame(1, WorkOrder::count());
     }
 
+    public function test_installations_closed_in_domisp_close_in_the_portal(): void
+    {
+        $this->configureDomisp();
+        $inst = fn (int $id, string $status = 'pending') => $this->ticket(['id' => $id, 'title' => 'Instalación FTTH', 'status' => $status]);
+        $this->domispData['repair'] = [];
+        $this->domispData['installation'] = [$inst(801), $inst(802), $inst(803), $inst(804)];
+        $this->fakeDomisp();
+        app(DomispSync::class)->run();
+        $this->assertSame(4, WorkOrder::whereIn('status', WorkOrder::OPEN)->count());
+        $o = fn (int $id) => WorkOrder::where('domisp_order_id', $id)->firstOrFail();
+
+        // 801 llega «Instalada», 802 «Cancelada», 803 ya no aparece, 804 sigue pendiente
+        $this->domispData['installation'] = [$inst(801, 'Instalada'), $inst(802, 'Cancelada'), $inst(804)];
+        $run = app(DomispSync::class)->run();
+        $this->assertSame(2, $run->closed_remotely);
+        $this->assertSame('completed', $o(801)->status);
+        $this->assertSame('cancelled', $o(802)->status);
+        $this->assertSame(['pending', 1], [$o(803)->status, $o(803)->remote_missing_runs], 'A la primera ausencia todavía no se cierra.');
+
+        // segunda sincronización sin 803: se cierra; 804 sigue abierta
+        $this->domispData['installation'] = [$inst(804)];
+        $run = app(DomispSync::class)->run();
+        $this->assertSame(1, $run->closed_remotely);
+        $this->assertSame('completed', $o(803)->status);
+        $this->assertSame('closed', $o(803)->remote_close_state);
+        $this->assertStringContainsString('DomISP', $o(803)->resolution);
+        $this->assertSame('pending', $o(804)->status);
+        $this->assertTrue(\App\Models\WorkOrderEvent::where('work_order_id', $o(803)->id)->where('type', 'remote_closed')->exists());
+
+        // una lista que llega al límite puede estar cortada: no se cierra nada por ausencia
+        $this->configureDomisp()->forceFill(['config' => ['base_url' => 'https://domisp.test/api.php', 'timeout' => 5, 'import_limit' => 1, 'close_remote' => true]])->save();
+        $this->domispData['installation'] = [$inst(805)];
+        app(DomispSync::class)->run();
+        app(DomispSync::class)->run();
+        $this->assertSame('pending', $o(804)->status);
+    }
+
     public function test_errors_from_one_type_do_not_stop_the_other(): void
     {
         $this->configureDomisp();

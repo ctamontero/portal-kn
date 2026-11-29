@@ -188,7 +188,9 @@ class FleetTest extends TestCase
             'amount' => '1200', 'payment' => 'efectivo'])->assertSessionHasNoErrors();
         [$chain, $tire] = MaintenanceRecord::orderBy('id')->get()->all();
 
-        $this->actingAs($clerk)->put(route('fleet.expenses.review', ['mantenimiento', $chain->id]), ['decision' => 'approve'])->assertForbidden();
+        // 2.23 · el/la encargado/a aprueba combustible, pero el mantenimiento sigue siendo de la gerencia
+        $this->actingAs($clerk)->put(route('fleet.expenses.review', ['mantenimiento', $chain->id]), ['decision' => 'approve'])->assertSessionHasErrors('decision');
+        $this->assertSame('pending', $chain->fresh()->status);
         $this->actingAs($manager)->put(route('fleet.expenses.review', ['mantenimiento', $tire->id]), ['decision' => 'approve'])->assertSessionHasErrors('decision');
         $this->actingAs($manager)->put(route('fleet.expenses.review', ['mantenimiento', $chain->id]), ['decision' => 'reject'])->assertSessionHasErrors('decision');
         $this->actingAs($manager)->put(route('fleet.expenses.review', ['mantenimiento', $chain->id]), ['decision' => 'approve'])->assertSessionHasNoErrors();
@@ -206,6 +208,37 @@ class FleetTest extends TestCase
         $this->signed('PUT', '/api/v1/fleet-expenses/mantenimiento/'.$tire->id.'/sicf', ['reference' => 'AS-1'])->assertNotFound();
         $this->signed('GET', '/api/v1/fleet-expenses')->assertOk()->assertJsonPath('count', 0);
         $this->assertSame('AS-2026-0457', $chain->fresh()->sicf_reference);
+    }
+
+    public function test_secretary_supervisor_and_manager_approve_fuel_but_not_their_own_nor_maintenance(): void
+    {
+        $manager = $this->staff('gerente');
+        $sec = $this->staff('secretaria');
+        $enc = $this->staff('encargado');
+        $tech = $this->staff('tecnico');
+        $v = $this->vehicleFor($manager, $tech);
+        $base = ['gallons' => '2.5', 'amount' => '750', 'payment' => 'efectivo'];
+        foreach ([10120, 10240, 10360] as $km) {
+            $this->actingAs($tech)->post(route('account.vehicle.fuel'), $base + ['odometer_km' => $km, 'receipt' => $this->photo()])->assertSessionHasNoErrors();
+        }
+        [$a, $b, $c] = \App\Models\FuelLoad::orderBy('id')->get()->all();
+        $this->actingAs($manager)->post(route('fleet.maintenance', $v), ['kind' => 'reparacion', 'description' => 'Frenos', 'performed_at' => now()->toDateString(),
+            'amount' => '900', 'payment' => 'efectivo'])->assertSessionHasNoErrors();
+        $m = MaintenanceRecord::latest('id')->firstOrFail();
+
+        // la secretaría ve el contador y los botones de combustible, no los de mantenimiento
+        $this->actingAs($sec)->get(route('fleet.expenses'))->assertOk()->assertSee(route('fleet.expenses.review', ['combustible', $a->id]))
+            ->assertDontSee(route('fleet.expenses.review', ['mantenimiento', $m->id]));
+        $this->put(route('fleet.expenses.review', ['combustible', $a->id]), ['decision' => 'approve'])->assertSessionHasNoErrors();
+        $this->put(route('fleet.expenses.receipt', $b), ['ncf' => 'B0100000123'])->assertSessionHasNoErrors();
+        $this->put(route('fleet.expenses.review', ['combustible', $b->id]), ['decision' => 'reject', 'note' => 'Recibo ilegible'])->assertSessionHasNoErrors();
+        $this->put(route('fleet.expenses.review', ['mantenimiento', $m->id]), ['decision' => 'approve'])->assertSessionHasErrors('decision');
+        $this->actingAs($enc)->put(route('fleet.expenses.review', ['combustible', $c->id]), ['decision' => 'approve'])->assertSessionHasNoErrors();
+        $this->assertSame(['approved', 'rejected', 'approved', 'pending'], [$a->fresh()->status, $b->fresh()->status, $c->fresh()->status, $m->fresh()->status]);
+        $this->assertSame($sec->id, $a->fresh()->reviewed_by);
+
+        // el técnico no aprueba
+        $this->actingAs($tech)->put(route('fleet.expenses.review', ['combustible', $c->id]), ['decision' => 'approve'])->assertForbidden();
     }
 
     private function signed(string $method, string $uri, array $body = []): TestResponse
