@@ -1,12 +1,23 @@
 # Portal KN 2.0 · pruebas en cada envío: mismo esqueleto que instala deploy/install.sh (Laravel 13 + src/).
 name: Pruebas
+# Solo en main y en pull requests (antes corría dos veces por cada envío a una rama con PR),
+# sin correr por cambios de documentos, y cancelando ejecuciones repetidas.
 on:
   push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
   pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: pruebas-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   pruebas:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       mariadb:
         image: mariadb:11.8
