@@ -13,8 +13,26 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class FtthElement extends Model
 {
     public const TYPES = [
-        'olt' => 'OLT', 'nap' => 'Caja NAP', 'distribucion' => 'Caja de distribución', 'mufa' => 'Mufa / caja de empalme', 'splitter' => 'Splitter',
-        'poste' => 'Poste', 'cable' => 'Ruta de fibra', 'cobertura' => 'Zona de cobertura', 'otro' => 'Otro',
+        'central' => 'Central / nodo', 'olt' => 'OLT', 'odf' => 'ODF (distribuidor de fibra)',
+        'nap' => 'Caja NAP', 'distribucion' => 'Caja de distribución', 'mufa' => 'Mufa / caja de empalme', 'splitter' => 'Splitter',
+        'poste' => 'Poste', 'reserva' => 'Reserva de cable (coca)', 'registro' => 'Registro / cámara', 'cliente' => 'Cliente (ONT)',
+        'cable' => 'Ruta de fibra', 'cobertura' => 'Zona de cobertura', 'otro' => 'Otro',
+    ];
+
+    /** 2.25 · Tipos «de unidad» (un punto en el mapa): se marcan con GPS o con un clic. */
+    public const UNIT_TYPES = ['central', 'olt', 'odf', 'mufa', 'distribucion', 'nap', 'splitter', 'poste', 'reserva', 'registro', 'cliente', 'otro'];
+
+    /** 2.25 · Donde se hacen empalmes y se reparten hilos. */
+    public const SPLICE_POINTS = ['central', 'odf', 'olt', 'mufa', 'distribucion', 'nap', 'splitter'];
+
+    /** 2.25 · Hilos habituales por cable. */
+    public const FIBER_COUNTS = [1, 2, 4, 6, 8, 12, 24, 36, 48, 72, 96, 144, 288];
+
+    /** 2.25 · Código de colores de fibras y tubos (TIA-598). */
+    public const FIBER_COLORS = [
+        1 => ['Azul', '#1565c0'], 2 => ['Naranja', '#ef6c00'], 3 => ['Verde', '#2e7d32'], 4 => ['Marrón', '#6d4c41'],
+        5 => ['Gris', '#90a4ae'], 6 => ['Blanco', '#f5f5f5'], 7 => ['Rojo', '#c62828'], 8 => ['Negro', '#212121'],
+        9 => ['Amarillo', '#fdd835'], 10 => ['Violeta', '#7b1fa2'], 11 => ['Rosa', '#f06292'], 12 => ['Aguamarina', '#26c6da'],
     ];
 
     /** 2.16 · Niveles de la planta externa según la guía técnica del INDOTEL. */
@@ -27,7 +45,7 @@ class FtthElement extends Model
 
     /** Datos técnicos (expediente) que se guardan tal cual. */
     public const TECH = ['network_level', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
-        'splice_capacity', 'splices_used', 'installed_at', 'mounting'];
+        'splice_capacity', 'splices_used', 'installed_at', 'mounting', 'ftth_project_id'];
 
     /** Geometría que corresponde a cada tipo (null = cualquiera). */
     public const GEOMETRY = ['cable' => 'LineString', 'cobertura' => 'Polygon', 'otro' => null];
@@ -35,7 +53,8 @@ class FtthElement extends Model
     public const STATUSES = ['active' => 'En servicio', 'planned' => 'Proyectado', 'retired' => 'Retirado'];
 
     public const COLORS = [
-        'olt' => '#6a1b9a', 'nap' => '#1e88e5', 'distribucion' => '#3949ab', 'mufa' => '#f4511e', 'splitter' => '#00897b', 'poste' => '#757575',
+        'central' => '#4a148c', 'olt' => '#6a1b9a', 'odf' => '#283593', 'nap' => '#1e88e5', 'distribucion' => '#3949ab', 'mufa' => '#f4511e',
+        'splitter' => '#00897b', 'poste' => '#757575', 'reserva' => '#ff8f00', 'registro' => '#455a64', 'cliente' => '#2e7d32',
         'cable' => '#e53935', 'cobertura' => '#43a047', 'otro' => '#5d4037',
     ];
 
@@ -43,13 +62,15 @@ class FtthElement extends Model
         'min_lat', 'max_lat', 'min_lng', 'max_lng', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter',
         'service_radius_m', 'length_m', 'address', 'notes', 'source_fingerprint', 'created_by', 'updated_by',
         'network_level', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
-        'splice_capacity', 'splices_used', 'installed_at', 'mounting'];
+        'splice_capacity', 'splices_used', 'installed_at', 'mounting',
+        'ftth_project_id', 'poles', 'from_element_id', 'to_element_id', 'gps_accuracy_m', 'captured_with'];
 
     protected function casts(): array
     {
         return ['geometry' => 'array', 'latitude' => 'float', 'longitude' => 'float', 'total_ports' => 'integer',
             'reserved_ports' => 'integer', 'service_radius_m' => 'integer', 'length_m' => 'integer',
-            'fiber_count' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date'];
+            'fiber_count' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date',
+            'poles' => 'array', 'gps_accuracy_m' => 'integer'];
     }
 
     public static function geometryFor(string $type): ?string
@@ -270,6 +291,60 @@ class FtthElement extends Model
     public function fiberKm(): float
     {
         return round($this->cableMeters() * max(1, (int) $this->fiber_count) / 1000, 3);
+    }
+
+    /* ---------------- 2.25 · documentación de la red ---------------- */
+
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(FtthProject::class, 'ftth_project_id');
+    }
+
+    public function strands(): HasMany
+    {
+        return $this->hasMany(FtthStrand::class, 'cable_id')->orderBy('number');
+    }
+
+    public function splices(): HasMany
+    {
+        return $this->hasMany(FtthSplice::class)->orderBy('tray')->orderBy('id');
+    }
+
+    public function photos(): HasMany
+    {
+        return $this->hasMany(FtthPhoto::class)->latest('id');
+    }
+
+    public function fromElement(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'from_element_id');
+    }
+
+    public function toElement(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'to_element_id');
+    }
+
+    public function isCable(): bool
+    {
+        return $this->type === 'cable';
+    }
+
+    public function isSplicePoint(): bool
+    {
+        return in_array($this->type, self::SPLICE_POINTS, true);
+    }
+
+    /** Hilos por tubo (12, o todos en un tubo si son menos). */
+    public static function fibersPerTube(int $count): int
+    {
+        return max(1, min(12, $count));
+    }
+
+    /** [nombre, hex] del color de un hilo o tubo (1..12, y se repite). */
+    public static function fiberColor(int $n): array
+    {
+        return self::FIBER_COLORS[(($n - 1) % 12) + 1];
     }
 
     public function levelLabel(): ?string

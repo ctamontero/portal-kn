@@ -20,7 +20,7 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.24.0',
+    'version' => '2.25.0',
 
     /* Órdenes de campo: minutos sin marcar el siguiente paso antes de avisar al técnico. */
     'orders' => [

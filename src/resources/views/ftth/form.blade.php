@@ -18,6 +18,8 @@
             <div class="field"><label>Nombre</label><input type="text" name="name" value="{{ old('name', $element->name) }}" maxlength="190"></div>
             <div class="field"><label>Capa</label><select name="ftth_layer_id"><option value="">Sin capa</option>
                 @foreach ($layers as $l)<option value="{{ $l->id }}" @selected((int) old('ftth_layer_id', $element->ftth_layer_id) === $l->id)>{{ $l->name }}</option>@endforeach</select></div>
+            <div class="field"><label>Despliegue</label><select name="ftth_project_id"><option value="">—</option>
+                @foreach (\App\Models\FtthProject::orderBy('name')->get() as $pr)<option value="{{ $pr->id }}" @selected((int) old('ftth_project_id', $element->ftth_project_id) === $pr->id)>{{ $pr->label() }}</option>@endforeach</select></div>
             <div class="field"><label>Color (opcional)</label><input type="color" name="color" value="{{ old('color', $element->color ?? \App\Models\FtthElement::COLORS[$element->type] ?? '#008dd4') }}" @if (! old('color', $element->color)) data-default="1" @endif></div>
         </div>
         <div id="f-point" class="grid" style="grid-template-columns:1fr 1fr;gap:10px">

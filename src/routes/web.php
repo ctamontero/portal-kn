@@ -18,6 +18,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
 });
 
+// 2.25 · La app Kamsys Agents abre páginas del portal (registro de la red) con un enlace firmado de un solo uso
+Route::get('/m/entrar', [\App\Http\Controllers\Mobile\MobileWebLoginController::class, 'enter'])
+    ->middleware(['signed', 'throttle:20,1,app-web-login'])->name('mobile.web-login');
+
 // 2.11 · Fase 10: sitio público (sin iniciar sesión)
 Route::prefix('sitio')->name('site.')->group(function () {
     $p = \App\Http\Controllers\Site\PublicSiteController::class;
@@ -183,6 +187,30 @@ Route::middleware(['auth', 'active'])->group(function () {
     // 2.10 · Mapa FTTH
     Route::prefix('ftth')->name('ftth.')->group(function () {
         $m = \App\Http\Controllers\Ftth\FtthController::class;
+        $n = \App\Http\Controllers\Ftth\NetworkController::class;
+        // 2.25 · documentación de la red
+        Route::middleware('permission:ftth.view')->group(function () use ($n) {
+            Route::get('/documentacion', [$n, 'docs'])->name('docs');
+            Route::get('/documentacion/{project}', [$n, 'project'])->where('project', 'red|[0-9]+')->name('docs.project');
+            Route::get('/documentacion/{project}/diagrama.svg', [$n, 'diagramSvg'])->where('project', 'red|[0-9]+')->name('docs.diagram');
+            Route::get('/fotos/{photo}', [$n, 'photo'])->whereNumber('photo')->name('photos.show');
+        });
+        // registro en campo: también técnicos con ftth.register (solo agregar, sin editar ni borrar)
+        Route::middleware('permission:ftth.manage|ftth.register')->group(function () use ($n, $m) {
+            Route::get('/registrar', [$n, 'editor'])->name('register');
+            Route::get('/registrar/red', [$m, 'data'])->name('register.data');
+            Route::post('/registrar', [$n, 'register'])->middleware('throttle:120,1,ftth-register')->name('register.store');
+            Route::post('/elementos/{element}/fotos', [$n, 'storePhoto'])->whereNumber('element')->middleware('throttle:60,1,ftth-photo')->name('photos.store');
+        });
+        Route::middleware('permission:ftth.manage')->group(function () use ($n) {
+            Route::delete('/fotos/{photo}', [$n, 'destroyPhoto'])->whereNumber('photo')->name('photos.destroy');
+            Route::put('/hilos/{strand}', [$n, 'strand'])->whereNumber('strand')->name('strands.update');
+            Route::post('/elementos/{element}/empalmes', [$n, 'storeSplice'])->whereNumber('element')->name('splices.store');
+            Route::delete('/empalmes/{splice}', [$n, 'destroySplice'])->whereNumber('splice')->name('splices.destroy');
+            Route::post('/despliegues', [$n, 'storeProject'])->name('projects.store');
+            Route::put('/despliegues/{project}', [$n, 'updateProject'])->whereNumber('project')->name('projects.update');
+            Route::put('/despliegues/{project}/elementos', [$n, 'assign'])->whereNumber('project')->name('projects.assign');
+        });
         Route::middleware('permission:ftth.view')->group(function () use ($m) {
             Route::get('/', [$m, 'map'])->name('map');
             Route::get('/datos', [$m, 'data'])->name('data');

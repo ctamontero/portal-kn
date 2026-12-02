@@ -120,7 +120,10 @@ class FtthService
         }
         DB::transaction(function () use ($by, $element) {
             $this->audit->record('ftth.element_deleted', $by, $element, $element->only(['type', 'code', 'name', 'geometry']), null);
+            $photos = \App\Models\FtthPhoto::where('ftth_element_id', $element->id)->pluck('path')->all();
             $element->delete();
+            // 2.25 · las fotos del elemento se borran con él
+            DB::afterCommit(fn () => \Illuminate\Support\Facades\Storage::disk('local')->delete($photos));
         });
     }
 

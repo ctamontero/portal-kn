@@ -30,6 +30,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         $c = \App\Http\Controllers\Mobile\MobileApiController::class;
         Route::post('/logout', [$c, 'logout'])->name('logout');
         Route::get('/me', [$c, 'me'])->name('me');
+        // 2.25 · enlace de un solo uso para abrir el registro de la red (o la documentación) dentro de la app
+        Route::post('/web-session', [\App\Http\Controllers\Mobile\MobileWebLoginController::class, 'link'])->middleware('throttle:20,1,app-web-session')->name('web-session');
         Route::put('/push-token', [$c, 'pushToken'])->name('push-token');
         Route::get('/orders', [$c, 'orders'])->name('orders');
         Route::get('/orders/{order}', [$c, 'order'])->whereNumber('order')->name('order');

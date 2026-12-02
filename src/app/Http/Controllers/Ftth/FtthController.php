@@ -111,7 +111,13 @@ class FtthController extends Controller
 
     public function show(Request $request, FtthElement $element): View
     {
-        $element->load(['layer', 'ports.order', 'ports.connector', 'ports.releaser']);
+        $element->load(['layer', 'ports.order', 'ports.connector', 'ports.releaser', 'project', 'fromElement', 'toElement', 'photos.user',
+            'splices.inCable', 'splices.outCable']);
+        // 2.25 · hilos con su código de colores (se crean al verlos, también para las fibras importadas de Google Earth)
+        if ($element->isCable()) {
+            app(\App\Domain\Ftth\FtthNetwork::class)->ensureStrands($element);
+            $element->load('strands');
+        }
         $office = $request->user()->hasPermission('ftth.manage');
         $near = $element->latitude !== null ? $this->ftth->nearbyNaps((float) $element->latitude, (float) $element->longitude, 600, 6)
             ->reject(fn ($n) => $n->id === $element->id) : collect();
@@ -123,6 +129,12 @@ class FtthController extends Controller
             'free' => $this->ftth->freePortNumbers($element, true),
             'near' => $near,
             'canManage' => $office,
+            // 2.25 · cables que llegan o salen de esta caja (para registrar empalmes) y postes de la ruta
+            'cablesHere' => $element->isSplicePoint() ? FtthElement::where('type', 'cable')
+                ->where(fn ($q) => $q->where('from_element_id', $element->id)->orWhere('to_element_id', $element->id)->orWhere('parent_id', $element->id))
+                ->orderBy('code')->get(['id', 'code', 'name', 'type', 'fiber_count']) : collect(),
+            'allCables' => $element->isSplicePoint() ? FtthElement::where('type', 'cable')->orderBy('code')->limit(500)->get(['id', 'code', 'name', 'type', 'fiber_count']) : collect(),
+            'routePoles' => $element->poles ? FtthElement::whereIn('id', $element->poles)->get(['id', 'code', 'name', 'type'])->sortBy(fn ($p) => array_search($p->id, $element->poles))->values() : collect(),
         ]);
     }
 
@@ -146,6 +158,7 @@ class FtthController extends Controller
     {
         try {
             $element = $this->ftth->saveElement($request->user(), $request->validate(self::rules()));
+            app(\App\Domain\Ftth\FtthNetwork::class)->ensureStrands($element);
         } catch (AccessControlException $e) {
             return back()->withInput()->withErrors(['type' => $e->getMessage()]);
         }
@@ -162,6 +175,7 @@ class FtthController extends Controller
     {
         try {
             $this->ftth->saveElement($request->user(), $request->validate(self::rules()), $element);
+            app(\App\Domain\Ftth\FtthNetwork::class)->ensureStrands($element->fresh());
         } catch (AccessControlException $e) {
             return back()->withInput()->withErrors(['type' => $e->getMessage()]);
         }
@@ -370,6 +384,7 @@ class FtthController extends Controller
             'splices_used' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'installed_at' => ['nullable', 'date', 'before_or_equal:today'],
             'mounting' => ['nullable', Rule::in(array_keys(FtthElement::MOUNTINGS))],
+            'ftth_project_id' => ['nullable', 'integer', 'exists:ftth_projects,id'],   // 2.25 · despliegue
         ];
     }
 }

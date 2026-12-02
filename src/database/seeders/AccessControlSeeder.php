@@ -57,6 +57,7 @@ class AccessControlSeeder extends Seeder
         // 2.10 · Mapa FTTH
         'ftth.view' => ['ftth', 'Ver el mapa FTTH, las NAP con sus puertos y consultar factibilidad'],
         'ftth.manage' => ['ftth', 'Agregar, editar y quitar elementos de la red; conectar y liberar puertos de NAP'],
+        'ftth.register' => ['ftth', 'Registrar en la red (app y web): elementos nuevos con GPS o en el mapa, fibras y fotos; sin editar ni borrar'],
         'ftth.import' => ['ftth', 'Importar KML/KMZ de Google Earth, administrar capas y ajustar el mapa'],
         // 2.11 · Fases 8 a 10
         'library.manage' => ['biblioteca', 'Publicar documentos, nuevas versiones y ver quién los aceptó'],
@@ -75,12 +76,12 @@ class AccessControlSeeder extends Seeder
         'superusuario' => ['Superusuario', 'Control total. Reservado a la dirección.', ['*']],
         'gerente' => ['Gerente', 'Gerencia general y administración.', ['dashboard.view', 'users.view', 'users.manage', 'users.access', 'users.reset_password', 'roles.view', 'audit.view',
             'employees.view', 'employees.manage', 'employees.view_personal', 'orders.view', 'orders.manage', 'orders.own', 'locations.view',
-            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel']],
+            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register']],
         'encargado' => ['Encargado/a de oficina', 'Supervisión de oficina.', ['dashboard.view', 'users.view', 'employees.view', 'orders.view', 'orders.manage', 'locations.view',
-            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel']],
+            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register']],
         'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage', 'shift.open', 'attendance.self_nogps', 'fleet.approve_fuel']],
         'asistente' => ['Asistente administrativo/a', 'Apoyo administrativo.', ['dashboard.view', 'orders.view', 'incidents.view', 'ftth.view', 'site.requests']],
-        'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own']],
+        'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own', 'ftth.register']],
     ];
 
     public function run(): void

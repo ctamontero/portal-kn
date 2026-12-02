@@ -23,7 +23,7 @@
         </button>
         <nav class="menu">
         <a href="{{ route('dashboard') }}" @class(['on' => request()->routeIs('dashboard')])>Inicio</a>
-        @if ($me->hasPermission('orders.view') || $me->hasPermission('orders.own') || $me->hasPermission('ftth.view') || $me->hasPermission('site.requests') || $me->hasPermission('fleet.view') || $me->hasPermission('closing.manage') || $me->hasPermission('shift.open') || $me->hasPermission('closing.reports') || \App\Models\IncidentReport::typesFor($me))
+        @if ($me->hasPermission('orders.view') || $me->hasPermission('orders.own') || $me->hasPermission('ftth.view') || $me->hasPermission('ftth.register') || $me->hasPermission('site.requests') || $me->hasPermission('fleet.view') || $me->hasPermission('closing.manage') || $me->hasPermission('shift.open') || $me->hasPermission('closing.reports') || \App\Models\IncidentReport::typesFor($me))
             <details class="menu-grupo" data-grupo="operacion">
             <summary class="menu-seccion">Operación</summary>
             @if ($me->hasPermission('orders.view'))
@@ -33,7 +33,11 @@
                 <a href="{{ route('orders.mine') }}" @class(['on' => request()->routeIs('orders.mine')])>Mis órdenes</a>
             @endif
             @if ($me->hasPermission('ftth.view'))
-                <a href="{{ route('ftth.map') }}" @class(['on' => request()->routeIs('ftth.*')])>Mapa FTTH</a>
+                <a href="{{ route('ftth.map') }}" @class(['on' => request()->routeIs('ftth.*') && ! request()->routeIs('ftth.docs*', 'ftth.register*')])>Mapa FTTH</a>
+                <a href="{{ route('ftth.docs') }}" @class(['on' => request()->routeIs('ftth.docs*')])>Documentación de la red</a>
+            @endif
+            @if ($me->hasPermission('ftth.manage') || $me->hasPermission('ftth.register'))
+                <a href="{{ route('ftth.register') }}" @class(['on' => request()->routeIs('ftth.register*')])>Registrar en la red</a>
             @endif
             {{-- 2.20 · oculto por ahora (PORTALKN_SITE_REQUESTS_MENU=true para mostrarlo); la pantalla sigue en /sitio/solicitudes --}}
             @if ($me->hasPermission('site.requests') && config('portalkn.site_requests_menu'))

@@ -15,6 +15,12 @@
         <h2>Datos</h2>
         <table>
             <tr><th style="width:36%">Código</th><td class="mono">{{ $element->code ?? '—' }}</td></tr>
+            @if ($element->project)<tr><th>Despliegue</th><td><a href="{{ route('ftth.docs.project', $element->project->id) }}">{{ $element->project->label() }}</a></td></tr>@endif
+            @if ($element->fromElement || $element->toElement)
+                <tr><th>Recorrido</th><td>@if ($element->fromElement)<a href="{{ route('ftth.elements.show', $element->fromElement) }}">{{ $element->fromElement->label() }}</a>@else ? @endif
+                    → @if ($element->toElement)<a href="{{ route('ftth.elements.show', $element->toElement) }}">{{ $element->toElement->label() }}</a>@else ? @endif</td></tr>
+            @endif
+            @if ($element->captured_with)<tr><th>Ubicación tomada</th><td>{{ $element->captured_with === 'gps' ? 'con GPS'.($element->gps_accuracy_m !== null ? ' (±'.$element->gps_accuracy_m.' m)' : '') : 'marcada en el mapa' }}</td></tr>@endif
             <tr><th>Nombre</th><td>{{ $element->name ?? '—' }}</td></tr>
             @if ($element->geometry_type === 'Point')
                 <tr><th>Ubicación</th><td class="mono">{{ $element->latitude }}, {{ $element->longitude }}</td></tr>
@@ -117,4 +123,5 @@
         </div>
     @endif
 @endif
+@include('ftth._network')
 @endsection
