@@ -373,3 +373,8 @@
 - **Documentación de la red**: por despliegue o toda la red, resumen (metros de cable, km de fibra, hilos, puertos, empalmes,
   postes, fotos), mapa, **diagrama** (de la central al cliente, descargable en SVG), **lista de materiales** e imprimible a PDF.
 - Permiso nuevo **ftth.register** (técnicos, encargado/a, gerencia): registrar sin poder editar ni borrar.
+
+## 2.25.1 (02/12/2026)
+- **Cierre diario:** los montos se aceptan como se escriben («40, 700», «40,700», «RD$ 2,000.00», «1.234,50»); antes «40, 700» impedía guardar y
+  enviar por WhatsApp. El total en pantalla también los lee bien.
+- **Mensajes de error en español** en todo el portal (antes salía «validation.numeric»).

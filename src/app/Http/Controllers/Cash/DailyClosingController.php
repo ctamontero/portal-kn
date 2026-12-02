@@ -41,6 +41,8 @@ class DailyClosingController extends Controller
 
     public function save(Request $request, DailyClosingService $service): RedirectResponse
     {
+        // 2.25.1 · «40, 700», «RD$ 1,234.50»… se aceptan como se escriben
+        \App\Support\Money::normalizeRequest($request, ['transfer_income', 'cash_income', 'office_expenses', 'petty_cash_expenses']);
         $money = ['nullable', 'numeric', 'min:0', 'max:999999999999.99'];
         $data = $request->validate(['report_date' => ['required', 'date_format:Y-m-d'], 'transfer_income' => $money, 'cash_income' => $money,
             'office_expenses' => $money, 'petty_cash_expenses' => $money, 'notes' => ['nullable', 'string', 'max:8000'],

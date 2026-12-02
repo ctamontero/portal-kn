@@ -203,7 +203,7 @@
 <script>
 (function () {
     var f = document.getElementById('cierre'); if (!f) return;
-    function v(n) { var x = parseFloat((f.querySelector('[data-m="' + n + '"]').value || '0').replace(/,/g, '')); return isNaN(x) ? 0 : x; }
+    function v(n) { var x = parseFloat((f.querySelector('[data-m="' + n + '"]').value || '0').replace(/RD\$|\$|\s|,/gi, '')); return isNaN(x) ? 0 : x; }
     function fmt(x) { return x.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }
     function calc() {
         var fuel = parseFloat(document.getElementById('t-fuel').getAttribute('data-fuel')) || 0;

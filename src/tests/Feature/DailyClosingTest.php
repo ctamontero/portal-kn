@@ -46,6 +46,18 @@ class DailyClosingTest extends TestCase
         return $this->call($method, $uri, [], [], [], $this->transformHeadersToServerVars($headers + ['Accept' => 'application/json', 'Content-Type' => 'application/json']), $raw);
     }
 
+    public function test_amounts_typed_with_commas_and_spaces_are_accepted_and_errors_are_in_spanish(): void
+    {
+        $this->actingAs($this->userWithRoles('secretaria'));
+        $this->post(route('cash.closing.save'), ['report_date' => '2026-12-02', 'cash_income' => '13000', 'transfer_income' => '40, 700',
+            'office_expenses' => 'RD$ 2,000.00', 'petty_cash_expenses' => '0.00', 'action' => 'save'])->assertSessionHasNoErrors();
+        $c = DailyClosing::firstOrFail();
+        $this->assertSame(['40700.00', '2000.00', '53700.00'], [(string) $c->transfer_income, (string) $c->office_expenses, (string) $c->gross_income]);
+
+        $this->post(route('cash.closing.save'), ['report_date' => '2026-12-02', 'transfer_income' => 'cuarenta', 'action' => 'save'])
+            ->assertSessionHasErrors(['transfer_income' => 'Ingresos por transferencia debe ser un número (por ejemplo 40700 o 40,700.50).']);
+    }
+
     public function test_secretary_saves_and_closes_totals_are_computed_and_only_superuser_reopens(): void
     {
         WorkOrder::factory()->create(['created_at' => '2026-12-02 09:00:00']);
