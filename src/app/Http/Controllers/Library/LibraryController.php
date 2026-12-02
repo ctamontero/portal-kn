@@ -44,10 +44,13 @@ class LibraryController extends Controller
         ]);
     }
 
-    public function show(Request $request, LibraryDocument $document): View
+    public function show(Request $request, LibraryDocument $document): View|RedirectResponse
     {
         $user = $request->user()->loadMissing('roles');
         abort_unless($document->isFor($user), 404);
+        if ($document->isGuide()) {
+            return redirect()->route('kb.guide', $document); // 2.24 · las guías se ven en el KB
+        }
         $manage = $user->hasPermission('library.manage');
 
         return view('library.show', [
@@ -104,8 +107,11 @@ class LibraryController extends Controller
         return redirect()->route('library.show', $doc)->with('status', 'Documento publicado.');
     }
 
-    public function edit(LibraryDocument $document): View
+    public function edit(LibraryDocument $document): View|RedirectResponse
     {
+        if ($document->isGuide()) {
+            return redirect()->route('kb.edit', $document);
+        }
         return view('library.form', ['document' => $document, 'roles' => Role::orderBy('name')->get()]);
     }
 

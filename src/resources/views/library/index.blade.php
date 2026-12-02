@@ -25,7 +25,7 @@
         <table>
             @foreach ($docs as $d)
                 <tr>
-                    <td><a href="{{ route('library.show', $d) }}"><b>{{ $d->title }}</b></a>
+                    <td><a href="{{ $d->isGuide() ? route('kb.guide', $d) : route('library.show', $d) }}"><b>{{ $d->title }}</b></a>@if ($d->isGuide()) <span class="badge off">Guía KB</span>@endif
                         <div class="muted small">{{ $d->code ? $d->code.' · ' : '' }}versión {{ $d->version ?: '—' }}{{ $d->published_at ? ' · '.$d->published_at->format('d/m/Y') : '' }}</div></td>
                     <td style="width:220px">
                         @if ($d->status !== 'active')<span class="badge {{ $d->status === 'archived' ? 'off' : 'warn' }}">{{ $d->statusLabel() }}</span>

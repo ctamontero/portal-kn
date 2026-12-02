@@ -109,6 +109,24 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/reportes', [$c, 'report'])->middleware('permission:closing.reports')->name('closing.report');
     });
 
+    // 2.24 · KB: base de conocimiento (guías, videos, manuales y políticas), según el puesto
+    Route::prefix('kb')->name('kb.')->group(function () {
+        $k = \App\Http\Controllers\Library\KbController::class;
+        Route::get('/', [$k, 'index'])->name('index');
+        Route::get('/seccion/{section}', [$k, 'section'])->whereIn('section', array_keys(\App\Models\LibraryDocument::SECTIONS))->name('section');
+        Route::get('/guia/{document}', [$k, 'guide'])->whereNumber('document')->name('guide');
+        Route::get('/guia/{document}/video', [$k, 'video'])->whereNumber('document')->name('video');
+        Route::get('/guia/{document}/imagen/{asset}', [$k, 'asset'])->whereNumber(['document', 'asset'])->name('asset');
+        Route::middleware('permission:library.manage')->group(function () use ($k) {
+            Route::get('/guia/nueva', [$k, 'create'])->name('create');
+            Route::post('/guia', [$k, 'store'])->name('store');
+            Route::get('/guia/{document}/editar', [$k, 'edit'])->whereNumber('document')->name('edit');
+            Route::put('/guia/{document}', [$k, 'update'])->whereNumber('document')->name('update');
+            Route::put('/documento/{document}/seccion', [$k, 'classify'])->whereNumber('document')->name('classify');
+            Route::post('/paquete', [$k, 'import'])->middleware('throttle:5,1,kb-import')->name('import');
+        });
+    });
+
     // 2.11 · Fase 8: Biblioteca (cada quien ve lo que le toca)
     Route::prefix('biblioteca')->name('library.')->group(function () {
         $l = \App\Http\Controllers\Library\LibraryController::class;

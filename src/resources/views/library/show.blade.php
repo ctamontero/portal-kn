@@ -45,6 +45,13 @@
                 <tr><th>Constancia de lectura</th><td>{{ $document->requires_ack ? 'Sí' : 'No' }}</td></tr>
                 <tr><th>Actualizado</th><td>{{ $document->updated_at?->format('d/m/Y H:i') }} · {{ $document->updater?->username }}</td></tr>
             </table>
+            <form method="post" action="{{ route('kb.classify', $document) }}" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end">
+                @csrf @method('put')
+                <div class="field" style="margin:0"><label>Sección del KB</label><select name="section"><option value="">— No está en el KB —</option>
+                    @foreach (\App\Models\LibraryDocument::SECTIONS as $k => $s)<option value="{{ $k }}" @selected($document->section === $k)>{{ $s[0] }}</option>@endforeach</select></div>
+                <div class="field" style="margin:0;width:90px"><label>Orden</label><input type="number" name="sort" min="0" max="999" value="{{ $document->sort }}"></div>
+                <button class="btn ghost sm" type="submit">Guardar</button>
+            </form>
             <form method="post" action="{{ route('library.archive', $document) }}" style="margin-top:10px">
                 @csrf @method('put')
                 <input type="hidden" name="archived" value="{{ $document->status === 'archived' ? 0 : 1 }}">

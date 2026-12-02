@@ -206,11 +206,17 @@ class MobileSelfServiceController extends Controller
         $acked = \App\Models\LibraryAcknowledgment::where('user_id', $user->id)->get()->map(fn ($a) => $a->library_document_id.'-'.$a->version)->flip();
         $docs = \App\Models\LibraryDocument::query()->visibleTo($user)->where('status', 'active')->orderBy('category')->orderBy('title')->get();
 
-        return response()->json(['pending' => $library->pendingFor($user), 'data' => $docs->map(fn ($d) => [
+        return response()->json(['pending' => $library->pendingFor($user),
+            // 2.24 · secciones del KB (la app las muestra como tarjetas)
+            'sections' => collect(\App\Models\LibraryDocument::SECTIONS)->map(fn ($s, $k) => ['key' => $k, 'name' => $s[0], 'description' => $s[1], 'icon' => $s[2], 'color' => $s[3]])->values(),
+            'data' => $docs->map(fn ($d) => [
             'id' => $d->id, 'title' => $d->title, 'code' => $d->code, 'category' => $d->category, 'description' => $d->description,
             'version' => $d->version, 'file_name' => $d->file_name, 'size' => $d->size, 'mime' => $d->mime,
             'published_at' => $d->published_at?->toIso8601String(), 'requires_ack' => $d->requires_ack,
             'acknowledged' => $acked->has($d->id.'-'.$d->version),
+            'kind' => $d->kind ?? 'file', 'section' => $d->section, 'sort' => $d->sort,
+            'body' => $d->isGuide() ? $d->body : null,
+            'video_size' => $d->video_path ? $d->video_size : null, 'video_mime' => $d->video_path ? $d->video_mime : null,
         ])->values()]);
     }
 
@@ -220,6 +226,24 @@ class MobileSelfServiceController extends Controller
         abort_unless($document->file_path && Storage::disk('local')->exists($document->file_path), 404);
 
         return Storage::disk('local')->response($document->file_path, $document->file_name, ['Content-Type' => $document->mime ?: 'application/octet-stream']);
+    }
+
+    /** 2.24 · Imagen de un paso de una guía del KB. */
+    public function libraryAsset(Request $request, \App\Models\LibraryDocument $document, \App\Models\LibraryAsset $asset): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        abort_unless($asset->library_document_id === $document->id && $document->status === 'active' && $document->isFor($request->user()->loadMissing('roles')), 404);
+        abort_unless(Storage::disk('local')->exists($asset->path), 404);
+
+        return response()->file(Storage::disk('local')->path($asset->path), ['Content-Type' => $asset->mime, 'Cache-Control' => 'private, max-age=604800']);
+    }
+
+    /** 2.24 · Video de una guía del KB (con rangos: la app puede adelantar). */
+    public function libraryVideo(Request $request, \App\Models\LibraryDocument $document): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        abort_unless($document->status === 'active' && $document->isFor($request->user()->loadMissing('roles')), 404);
+        abort_unless($document->video_path && Storage::disk('local')->exists($document->video_path), 404);
+
+        return response()->file(Storage::disk('local')->path($document->video_path), ['Content-Type' => $document->video_mime ?: 'video/mp4']);
     }
 
     public function libraryAck(Request $request, \App\Domain\Library\LibraryService $library, \App\Models\LibraryDocument $document): JsonResponse

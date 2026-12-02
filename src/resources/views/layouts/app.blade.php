@@ -115,6 +115,7 @@
         <a href="{{ route('account.leave') }}" @class(['on' => request()->routeIs('account.leave*')])>Mis permisos y vacaciones</a>
         <a href="{{ route('incidents.mine') }}" @class(['on' => request()->routeIs('incidents.mine', 'incidents.create')])>Reportar incidente</a>
         @php($libraryPending = app(\App\Domain\Library\LibraryService::class)->pendingFor($me->loadMissing('roles')))
+        <a href="{{ route('kb.index') }}" @class(['on' => request()->routeIs('kb.*')])>KB · Base de conocimiento</a>
         <a href="{{ route('library.index') }}" @class(['on' => request()->routeIs('library.*')])>Biblioteca @if ($libraryPending)<span class="badge warn contador">{{ $libraryPending }}</span>@endif</a>
         <a href="{{ route('password.change') }}" @class(['on' => request()->routeIs('password.change')])>Cambiar contraseña</a>
         </details>

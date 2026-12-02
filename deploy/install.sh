@@ -196,7 +196,7 @@ location = ${URL_PATH} { return 301 ${URL_PATH}/; }
 location ^~ ${URL_PATH}/ {
     alias ${APP_DIR}/public/;
     index index.php;
-    client_max_body_size 120m;   # videos de incidentes (100 MB) + margen
+    client_max_body_size 450m;   # videos del KB (400 MB) e incidentes (100 MB) + margen
     add_header X-Frame-Options "SAMEORIGIN" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "same-origin" always;
@@ -314,10 +314,10 @@ chdir = ${APP_DIR}
 php_admin_value[error_log] = ${APP_DIR}/storage/logs/php-fpm.log
 php_admin_flag[log_errors] = on
 php_admin_value[memory_limit] = 256M
-php_admin_value[upload_max_filesize] = 100M
-php_admin_value[post_max_size] = 120M
-php_admin_value[max_file_uploads] = 20
-php_admin_value[max_input_time] = 300
+php_admin_value[upload_max_filesize] = 420M
+php_admin_value[post_max_size] = 450M
+php_admin_value[max_file_uploads] = 80
+php_admin_value[max_input_time] = 600
 php_admin_value[session.save_path] = ${APP_DIR}/storage/framework/sessions
 EOF
 }
@@ -329,7 +329,7 @@ refresh_pool() {
   local bak="$BACKUP_DIR/$STAMP/pool.conf"; mkdir -p "$BACKUP_DIR/$STAMP"; cp -a "$POOL_FILE" "$bak"
   write_pool_file
   if ! "$FPM_BIN" -t >>"$LOG_FILE" 2>&1; then cp -a "$bak" "$POOL_FILE"; warn "php-fpm -t falló; se dejó el pool anterior"; return; fi
-  systemctl reload "$FPM_SERVICE"; ok "Pool ${APP_NAME} actualizado (subidas hasta 100 MB)"
+  systemctl reload "$FPM_SERVICE"; ok "Pool ${APP_NAME} actualizado (subidas hasta 400 MB: videos del KB)"
 }
 
 refresh_snippet() {

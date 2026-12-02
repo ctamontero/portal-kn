@@ -79,5 +79,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::post('/late-punches/{warning}/ack', [$s, 'latePunchAck'])->whereNumber('warning')->name('late-punches.ack');
         Route::get('/incidents/{incident}/files/{file}', [$s, 'incidentFile'])->whereNumber('incident')->whereNumber('file')->name('incidents.file');
         Route::get('/library/{document}/file', [$s, 'libraryFile'])->whereNumber('document')->name('library.file');
+        // 2.24 · KB: imágenes y video de las guías
+        Route::get('/library/{document}/asset/{asset}', [$s, 'libraryAsset'])->whereNumber(['document', 'asset'])->name('library.asset');
+        Route::get('/library/{document}/video', [$s, 'libraryVideo'])->whereNumber('document')->name('library.video');
     });
 });
