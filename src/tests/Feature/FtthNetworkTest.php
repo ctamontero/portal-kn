@@ -77,7 +77,7 @@ class FtthNetworkTest extends TestCase
         // la app ve qué puede hacer
         $token = $this->postJson('/api/mobile/v1/login', ['username' => $tech->username, 'password' => self::PASSWORD, 'device_name' => 'A15'])->json('token');
         $this->withHeaders(['Authorization' => 'Bearer '.$token])->getJson('/api/mobile/v1/me')
-            ->assertJsonPath('ftth.register', true)->assertJsonPath('ftth.view', false);
+            ->assertJsonPath('ftth_network.register', true)->assertJsonPath('ftth_network.view', false)->assertJsonPath('ftth', false);
     }
 
     public function test_fiber_route_snaps_to_poles_finds_its_ends_and_gets_colored_strands(): void

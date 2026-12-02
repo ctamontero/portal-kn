@@ -48,7 +48,13 @@
             layer = L.polygon(e.c, { color: e.k || colorOf(e.t), weight: 1, fillOpacity: 0.08 });
         }
         if (layer) {
-            layer.bindPopup('<b>' + esc(e.n) + '</b>' + (cfg.canView ? '<br><a href="' + cfg.show.replace(/\/0$/, '/' + e.id) + '">Ver ficha</a>' : ''));
+            var html = '<b>' + esc(e.n) + '</b>' + (cfg.canView ? '<br><a href="' + cfg.show.replace(/\/0$/, '/' + e.id) + '">Ver ficha</a>' : '');
+            // tocar un elemento mientras se marca: la ruta pasa por ese poste / la caja se pone ahí; si no, se ve su nombre
+            layer.on('click', function (ev) {
+                if (state.pick && e.g === 'Point') { state.pick(e.c[0], e.c[1]); return; }
+                if (state.pick) { state.pick(ev.latlng.lat, ev.latlng.lng); return; }
+                L.popup().setLatLng(ev.latlng).setContent(html).openOn(map);
+            });
             netLayer.addLayer(layer);
         }
     }
@@ -175,7 +181,8 @@
                 : 'Toque el mapa donde está, o use el GPS.';
             document.getElementById('ed-save').disabled = !state.pos;
         }
-        map.on('click', function (ev) { place(ev.latlng.lat, ev.latlng.lng, null, 'mapa'); });
+        state.pick = function (lat, lng) { place(lat, lng, null, 'mapa'); };
+        map.on('click', function (ev) { state.pick(ev.latlng.lat, ev.latlng.lng); });
         var h = '<div class="ed-h"><span class="ed-ico" style="background:' + t.color + '">' + (ABBR[key] || '?') + '</span><b>' + esc(t.label) + '</b>' +
             '<button class="ed-btn ghost" id="ed-back">Cambiar</button></div>';
         h += '<div class="ed-row"><button class="ed-btn" id="ed-gps">📍 Usar mi GPS</button></div><p class="ed-stat" id="ed-where"></p>';
@@ -289,6 +296,7 @@
             state.snapped.push(!!pole);
             redraw();
         }
+        state.pick = add;
         map.on('click', function (ev) { add(ev.latlng.lat, ev.latlng.lng); });
         var h = '<div class="ed-h"><span class="ed-ico" style="background:' + colorOf('cable') + '">〰</span><b>' + conf.fibers + ' hilos · ' + esc(cfg.cableTypes[conf.type] || '') + '</b></div>';
         h += '<p class="ed-note">Toque el mapa en cada poste o cambio de dirección, desde el inicio hasta el final. ' + (conf.snap ? 'Cerca de un poste, el punto se engancha a él (verde).' : '') + '</p>';
@@ -313,6 +321,7 @@
 
     function cableForm(conf) {
         map.off('click');
+        state.pick = null;
         var m = 0;
         for (var i = 1; i < state.pts.length; i++) { m += dist(state.pts[i - 1], state.pts[i]); }
         var h = '<div class="ed-h"><span class="ed-ico" style="background:' + colorOf('cable') + '">〰</span><b>Fibra de ' + conf.fibers + ' hilos · ' + Math.round(m) + ' m</b></div>';

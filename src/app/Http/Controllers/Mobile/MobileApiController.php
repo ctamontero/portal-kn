@@ -388,7 +388,7 @@ class MobileApiController extends Controller
             // 2.23 · contraseña temporal: la app pide cambiarla antes de seguir
             'must_change_password' => (bool) $user->must_change_password,
             // 2.25 · registro y documentación de la red FTTH (se abren dentro de la app)
-            'ftth' => ['view' => $user->hasPermission('ftth.view'), 'register' => $user->hasPermission('ftth.manage') || $user->hasPermission('ftth.register')],
+            'ftth_network' => ['view' => $user->hasPermission('ftth.view'), 'register' => $user->hasPermission('ftth.manage') || $user->hasPermission('ftth.register')],
             'config' => [
                 'server_time' => now()->toIso8601String(),
                 'step_reminder_minutes' => (int) config('portalkn.orders.reminder_minutes', 5),
