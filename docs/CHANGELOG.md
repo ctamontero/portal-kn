@@ -361,3 +361,15 @@
 - **Volantes del portal anterior en la app**, con su PDF (`legacy` en `GET /payslips` y `GET /payslips/legacy/{id}/pdf`).
 - **Aprobar combustible:** permiso nuevo `fleet.approve_fuel` para secretaría y encargado/a (supervisión); la gerencia y el
   superusuario ya lo tenían. El mantenimiento lo sigue aprobando la gerencia. Nadie aprueba lo que registró.
+
+## 2.25.0 (02/12/2026) · Registro y documentación de la red FTTH
+- **Registrar en la red** (web y app Kamsys Agents 1.10.0): se elige el icono (central, OLT, ODF, mufa, caja de distribución,
+  NAP, splitter, poste, reserva, registro, cliente…) y se marca con el GPS del teléfono o tocando el mapa; foto en el mismo paso.
+  **Fibra:** tipo de cable y hilos, ruta tocando el mapa o con puntos GPS, que se **engancha sola a los postes** (12 m);
+  opción de crear un poste en cada punto. El inicio y el final se unen solos a la caja/ODF/central (25 m).
+- **Hilos** de cada cable con su código de colores (TIA-598, tubos de 12): estado (libre, en uso, reservado, dañado) y destino.
+- **Empalmes** en centrales, ODF, mufas, cajas y NAP: bandeja, hilo que entra → hilo que sale, tipo y pérdida (dB).
+- **Fotos** de cada elemento. **Despliegues** (proyectos) para agrupar lo que se monta en una zona.
+- **Documentación de la red**: por despliegue o toda la red, resumen (metros de cable, km de fibra, hilos, puertos, empalmes,
+  postes, fotos), mapa, **diagrama** (de la central al cliente, descargable en SVG), **lista de materiales** e imprimible a PDF.
+- Permiso nuevo **ftth.register** (técnicos, encargado/a, gerencia): registrar sin poder editar ni borrar.
