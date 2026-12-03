@@ -20,7 +20,11 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.25.1',
+    'version' => '2.26.0',
+
+    // 2.26 · Dirección https del portal (Tailscale). Los navegadores solo dan la ubicación en https: si el portal se abre por
+    // http, el editor de la red ofrece abrirse aquí. Vacío = no se ofrece.
+    'secure_url' => rtrim((string) env('PORTALKN_SECURE_URL', 'https://sicf-stg.tail2a78d5.ts.net/portal'), '/'),
 
     /* Órdenes de campo: minutos sin marcar el siguiente paso antes de avisar al técnico. */
     'orders' => [

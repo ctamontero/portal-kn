@@ -358,12 +358,12 @@ class FtthService
             'types' => collect(FtthElement::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'color' => FtthElement::COLORS[$key]])->values(),
             'elements' => FtthElement::query()
                 ->withCount(['ports as used_ports_count' => fn ($q) => $q->where('status', 'active')])
-                ->get(['id', 'ftth_layer_id', 'type', 'code', 'name', 'geometry_type', 'geometry', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter', 'length_m'])
+                ->get(['id', 'ftth_layer_id', 'type', 'code', 'name', 'geometry_type', 'geometry', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter', 'length_m', 'created_by'])
                 ->map(fn (FtthElement $e) => [
                     'id' => $e->id, 'l' => $e->ftth_layer_id, 't' => $e->type, 'n' => $e->label(), 's' => $e->status,
                     'g' => $e->geometry_type, 'c' => $e->geometry, 'k' => $e->color,
                     'p' => $e->total_ports ? [$e->usedPorts(), $e->total_ports, $e->reserved_ports, $e->portState()] : null,
-                    'sp' => $e->splitter, 'm' => $e->length_m,
+                    'sp' => $e->splitter, 'm' => $e->length_m, 'cd' => $e->code, 'cb' => $e->created_by,
                 ])->values(),
         ];
     }

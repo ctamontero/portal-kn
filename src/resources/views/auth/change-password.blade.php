@@ -15,7 +15,16 @@
             <input id="password" name="password" type="password" required autocomplete="new-password"></div>
         <div class="field"><label for="password_confirmation">Repita la nueva contraseña</label>
             <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password"></div>
+        <label class="small" style="display:flex;gap:6px;align-items:center;margin:-4px 0 12px;cursor:pointer">
+            <input type="checkbox" id="show-passwords" style="width:auto;margin:0"> Mostrar contraseñas
+        </label>
         <button class="btn" type="submit">Guardar</button>
     </form>
 </div>
+<script>
+    document.getElementById('show-passwords').addEventListener('change', function () {
+        var t = this.checked ? 'text' : 'password';
+        ['current_password', 'password', 'password_confirmation'].forEach(function (id) { document.getElementById(id).type = t; });
+    });
+</script>
 @endsection

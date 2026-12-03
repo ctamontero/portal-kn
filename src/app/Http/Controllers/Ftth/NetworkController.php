@@ -47,13 +47,36 @@ class NetworkController extends Controller
                 'projects' => FtthProject::where('status', '<>', 'done')->orderBy('name')->get(['id', 'code', 'name'])
                     ->map(fn ($p) => ['id' => $p->id, 'label' => $p->label()])->values(),
                 'app' => (bool) $request->session()->get('kamsys_app'),
+                // 2.26 · caja de herramientas: popup, mover, quitar, modo grabar
+                'me' => $request->user()->id, 'manage' => $request->user()->hasPermission('ftth.manage'),
+                'element' => route('ftth.register.element', 0), 'batch' => route('ftth.register.batch'),
+                'secureUrl' => config('portalkn.secure_url') ? config('portalkn.secure_url').'/ftth/registrar' : null,
             ],
         ]);
     }
 
     public function register(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $data = $request->validate($this->registerRules());
+        try {
+            $e = $this->network->register($request->user(), $data);
+        } catch (AccessControlException $ex) {
+            return response()->json(['message' => $ex->getMessage()], 422);
+        }
+
+        return response()->json([
+            'id' => $e->id, 'label' => $e->label(), 'type' => $e->type, 'url' => route('ftth.elements.show', $e),
+            'length_m' => $e->length_m, 'poles' => count($e->poles ?? []),
+            'from' => $e->fromElement?->label(), 'to' => $e->toElement?->label(),
+            'element' => $this->compact($e),
+            'message' => $e->typeLabel().' '.$e->label().' registrado'.($e->isCable() ? ': '.$e->length_m.' m'.($e->poles ? ', '.count($e->poles).' postes' : '') : '').'.',
+        ], 201);
+    }
+
+    /** @return array<string, mixed> */
+    private function registerRules(): array
+    {
+        return [
             'type' => ['required', Rule::in(array_merge(FtthElement::UNIT_TYPES, ['cable']))],
             'project_id' => ['nullable', 'integer', 'exists:ftth_projects,id'],
             'code' => ['nullable', 'string', 'max:80'],
@@ -70,6 +93,7 @@ class NetworkController extends Controller
             'points.*.*' => ['numeric'],
             'snap' => ['nullable', 'boolean'],
             'create_poles' => ['nullable', 'boolean'],
+            'snap_m' => ['nullable', 'numeric', 'min:1', 'max:25'],
             'total_ports' => ['nullable', 'integer', 'min:0', 'max:256'],
             'reserved_ports' => ['nullable', 'integer', 'min:0', 'max:256'],
             'splitter' => ['nullable', 'string', 'max:40'],
@@ -81,21 +105,100 @@ class NetworkController extends Controller
             'slack_m' => ['nullable', 'integer', 'min:0', 'max:5000'],
             'splice_capacity' => ['nullable', 'integer', 'min:0', 'max:1000'],
             'mounting' => ['nullable', Rule::in(array_keys(FtthElement::MOUNTINGS))],
+        ];
+    }
+
+    /** Elemento en el formato compacto del mapa. */
+    private function compact(FtthElement $e): array
+    {
+        return ['id' => $e->id, 'l' => $e->ftth_layer_id, 't' => $e->type, 'n' => $e->label(), 'cd' => $e->code, 's' => $e->status, 'g' => $e->geometry_type,
+            'c' => $e->geometry, 'k' => $e->color, 'p' => $e->total_ports ? [0, $e->total_ports, $e->reserved_ports, 'ok'] : null,
+            'sp' => $e->splitter, 'm' => $e->length_m, 'cb' => $e->created_by];
+    }
+
+    /* ------------------------------------------------------------------ 2.26 · popup: ver, editar, mover, quitar */
+
+    public function element(Request $request, FtthElement $element): JsonResponse
+    {
+        $e = $element->loadCount(['photos', 'strands']);
+
+        return response()->json([
+            'id' => $e->id, 'type' => $e->type, 'type_label' => $e->typeLabel(), 'label' => $e->label(), 'geometry' => $e->geometry_type,
+            'url' => $request->user()->hasPermission('ftth.view') ? route('ftth.elements.show', $e) : null,
+            'can_edit' => $this->network->canEdit($request->user(), $e),
+            'fields' => $e->only(FtthNetwork::EDITABLE),
+            'length_m' => $e->length_m, 'latitude' => $e->latitude, 'longitude' => $e->longitude,
+            'photos' => $e->photos_count, 'strands' => $e->strands_count,
+            'created_by' => $e->creator?->name, 'created_at' => $e->created_at?->format('d/m/Y H:i'),
+        ]);
+    }
+
+    public function updateElement(Request $request, FtthElement $element): JsonResponse
+    {
+        $rules = array_intersect_key($this->registerRules(), array_flip(FtthNetwork::EDITABLE));
+        $rules['ftth_project_id'] = ['nullable', 'integer', 'exists:ftth_projects,id'];
+        $data = $request->validate($rules);
+        try {
+            $e = $this->network->updateProps($request->user(), $element, $data);
+        } catch (AccessControlException $ex) {
+            return response()->json(['message' => $ex->getMessage()], 422);
+        }
+
+        return response()->json(['element' => $this->compact($e), 'message' => $e->typeLabel().' '.$e->label().' actualizado.']);
+    }
+
+    public function moveElement(Request $request, FtthElement $element): JsonResponse
+    {
+        $data = $request->validate([
+            'latitude' => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
+            'points' => ['nullable', 'array', 'min:2', 'max:2000'],
+            'points.*' => ['array', 'size:2'],
+            'points.*.*' => ['numeric'],
         ]);
         try {
-            $e = $this->network->register($request->user(), $data);
+            $e = $this->network->move($request->user(), $element, isset($data['latitude']) ? (float) $data['latitude'] : null,
+                isset($data['longitude']) ? (float) $data['longitude'] : null, $data['points'] ?? null);
+        } catch (AccessControlException $ex) {
+            return response()->json(['message' => $ex->getMessage()], 422);
+        }
+
+        return response()->json(['element' => $this->compact($e), 'message' => $e->typeLabel().' '.$e->label().' movido.']);
+    }
+
+    public function destroyElement(Request $request, FtthElement $element): JsonResponse
+    {
+        $label = $element->typeLabel().' '.$element->label();
+        try {
+            $this->network->remove($request->user(), $element);
+        } catch (AccessControlException $ex) {
+            return response()->json(['message' => $ex->getMessage()], 422);
+        }
+
+        return response()->json(['message' => $label.' eliminado.']);
+    }
+
+    /** Modo grabar: todo lo marcado en el recorrido, de una vez (todo o nada). */
+    public function registerBatch(Request $request): JsonResponse
+    {
+        $request->validate(['items' => ['required', 'array', 'min:1', 'max:500']]);
+        $items = [];
+        foreach (array_values((array) $request->input('items')) as $i => $item) {
+            $v = \Illuminate\Support\Facades\Validator::make(is_array($item) ? $item : [], $this->registerRules());
+            if ($v->fails()) {
+                return response()->json(['message' => '#'.($i + 1).': '.$v->errors()->first()], 422);
+            }
+            $items[] = $v->validated();
+        }
+        try {
+            $saved = $this->network->registerMany($request->user(), $items);
         } catch (AccessControlException $ex) {
             return response()->json(['message' => $ex->getMessage()], 422);
         }
 
         return response()->json([
-            'id' => $e->id, 'label' => $e->label(), 'type' => $e->type, 'url' => route('ftth.elements.show', $e),
-            'length_m' => $e->length_m, 'poles' => count($e->poles ?? []),
-            'from' => $e->fromElement?->label(), 'to' => $e->toElement?->label(),
-            'element' => ['id' => $e->id, 'l' => $e->ftth_layer_id, 't' => $e->type, 'n' => $e->label(), 's' => $e->status, 'g' => $e->geometry_type,
-                'c' => $e->geometry, 'k' => $e->color, 'p' => $e->total_ports ? [0, $e->total_ports, $e->reserved_ports, 'ok'] : null,
-                'sp' => $e->splitter, 'm' => $e->length_m],
-            'message' => $e->typeLabel().' '.$e->label().' registrado'.($e->isCable() ? ': '.$e->length_m.' m'.($e->poles ? ', '.count($e->poles).' postes' : '') : '').'.',
+            'elements' => array_map(fn (FtthElement $e) => $this->compact($e), $saved),
+            'message' => count($saved).' elemento(s) guardado(s).',
         ], 201);
     }
 

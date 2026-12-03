@@ -24,10 +24,18 @@
             <div class="field">
                 <label for="password">Contraseña</label>
                 <input id="password" name="password" type="password" required autocomplete="current-password" maxlength="255">
+                <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:6px;font-weight:400;cursor:pointer">
+                    <input type="checkbox" id="show-password" style="width:auto;margin:0"> Mostrar contraseña
+                </label>
             </div>
             <button class="btn" type="submit" style="width:100%;justify-content:center">Entrar</button>
             <p class="muted small" style="margin-top:18px">¿Olvidó su contraseña? Solicite el restablecimiento a la administración.</p>
         </form>
     </div>
 </div>
+<script>
+    document.getElementById('show-password').addEventListener('change', function () {
+        document.getElementById('password').type = this.checked ? 'text' : 'password';
+    });
+</script>
 @endsection

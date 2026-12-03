@@ -295,6 +295,11 @@ class FtthElement extends Model
 
     /* ---------------- 2.25 · documentación de la red ---------------- */
 
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
     public function project(): BelongsTo
     {
         return $this->belongsTo(FtthProject::class, 'ftth_project_id');

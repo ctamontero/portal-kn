@@ -61,7 +61,7 @@ class FtthNetwork
                 throw new AccessControlException('Indique cuántos hilos tiene la fibra.');
             }
             [$geometry, $poles] = $this->snapRoute($by, (array) ($data['points'] ?? []), (bool) ($data['snap'] ?? true),
-                (bool) ($data['create_poles'] ?? false), $project);
+                (bool) ($data['create_poles'] ?? false), $project, isset($data['snap_m']) && is_numeric($data['snap_m']) ? (float) $data['snap_m'] : null);
             $fields['geometry'] = json_encode($geometry);
         } else {
             if (! isset($data['latitude'], $data['longitude']) || ! is_numeric($data['latitude']) || ! is_numeric($data['longitude'])) {
@@ -101,8 +101,9 @@ class FtthNetwork
      *
      * @return array{0: list<array{0: float, 1: float}>, 1: list<int>}
      */
-    public function snapRoute(User $by, array $points, bool $snap, bool $createPoles, ?FtthProject $project = null): array
+    public function snapRoute(User $by, array $points, bool $snap, bool $createPoles, ?FtthProject $project = null, ?float $snapM = null): array
     {
+        $snapM = $snapM !== null ? max(1.0, min(25.0, $snapM)) : (float) self::SNAP_M;
         $pts = [];
         foreach ($points as $p) {
             if (is_array($p) && isset($p[0], $p[1]) && is_numeric($p[0]) && is_numeric($p[1])) {
@@ -122,7 +123,7 @@ class FtthNetwork
         [$startBox, $endBox] = $createPoles ? $this->ends([$pts[0], $pts[count($pts) - 1]]) : [null, null];
         $last = count($pts) - 1;
         foreach ($pts as $i => [$lat, $lng]) {
-            $pole = $snap ? $this->nearest($candidates, $lat, $lng, self::SNAP_M) : null;
+            $pole = $snap ? $this->nearest($candidates, $lat, $lng, $snapM) : null;
             if (! $pole && $createPoles && ! ($i === 0 && $startBox) && ! ($i === $last && $endBox)) {
                 $pole = $this->ftth->saveElement($by, ['type' => 'poste', 'status' => 'active', 'latitude' => $lat, 'longitude' => $lng]);
                 $pole->forceFill(['ftth_project_id' => $project?->id, 'captured_with' => 'mapa'])->save();
@@ -175,6 +176,151 @@ class FtthNetwork
         }
 
         return $best;
+    }
+
+    /* ------------------------------------------------------------------ 2.26 · editar, mover y quitar desde el editor */
+
+    /** ftth.manage: todo; ftth.register: solo lo que esa persona registró. */
+    public function canEdit(User $user, FtthElement $element): bool
+    {
+        return $user->hasPermission('ftth.manage')
+            || ($user->hasPermission('ftth.register') && $element->created_by !== null && (int) $element->created_by === (int) $user->id);
+    }
+
+    /** Campos que se pueden cambiar desde el popup del editor. */
+    public const EDITABLE = ['code', 'name', 'status', 'notes', 'address', 'total_ports', 'reserved_ports', 'splitter', 'network_level',
+        'brand', 'model', 'cable_type', 'fiber_count', 'slack_m', 'splice_capacity', 'mounting', 'ftth_project_id'];
+
+    /** Cambia los datos (no la ubicación) conservando todo lo demás. */
+    public function updateProps(User $by, FtthElement $element, array $changes): FtthElement
+    {
+        $this->authorizeEdit($by, $element);
+        $data = $this->baseData($element);
+        foreach (self::EDITABLE as $f) {
+            if (array_key_exists($f, $changes)) {
+                $data[$f] = $changes[$f];
+            }
+        }
+        if (! $element->isCable()) {
+            foreach (['cable_type', 'fiber_count'] as $f) {
+                unset($data[$f]);
+            }
+        } elseif (empty($data['fiber_count'])) {
+            throw new AccessControlException('Indique cuántos hilos tiene la fibra.');
+        }
+
+        return DB::transaction(function () use ($by, $element, $data) {
+            $saved = $this->ftth->saveElement($by, $data, $element);
+            if ($saved->isCable()) {
+                $this->ensureStrands($saved);
+            }
+
+            return $saved->fresh();
+        });
+    }
+
+    /**
+     * Mueve un punto (lat/lng) o cambia la ruta de una fibra (points). Si el punto es un poste, las fibras que pasan por él se
+     * mueven con él.
+     */
+    public function move(User $by, FtthElement $element, ?float $lat, ?float $lng, ?array $points = null): FtthElement
+    {
+        $this->authorizeEdit($by, $element);
+        $data = $this->baseData($element);
+        if ($element->geometry_type === 'Point') {
+            if ($lat === null || $lng === null) {
+                throw new AccessControlException('Indique la nueva ubicación.');
+            }
+            $data['geometry'] = json_encode([$lat, $lng]);
+        } elseif ($element->geometry_type === 'LineString') {
+            $pts = array_values(array_filter((array) $points, fn ($p) => is_array($p) && isset($p[0], $p[1]) && is_numeric($p[0]) && is_numeric($p[1])));
+            if (count($pts) < 2) {
+                throw new AccessControlException('La ruta necesita al menos dos puntos.');
+            }
+            $data['geometry'] = json_encode(array_map(fn ($p) => [(float) $p[0], (float) $p[1]], $pts));
+        } else {
+            throw new AccessControlException('Las zonas se cambian desde el mapa FTTH.');
+        }
+        $old = $element->geometry;
+
+        return DB::transaction(function () use ($by, $element, $data, $old) {
+            $saved = $this->ftth->saveElement($by, $data, $element);
+            if ($saved->type === 'poste' && is_array($old)) {
+                $this->dragCables($by, $saved, $old);
+            }
+            if ($saved->isCable()) {
+                [$from, $to] = $this->ends($saved->geometry);
+                $saved->forceFill(['from_element_id' => $from?->id, 'to_element_id' => $to?->id])->save();
+            }
+
+            return $saved->fresh();
+        });
+    }
+
+    /** Quita el elemento (las fotos, hilos y empalmes se van con él). */
+    public function remove(User $by, FtthElement $element): void
+    {
+        $this->authorizeEdit($by, $element);
+        $this->ftth->deleteElement($by, $element);
+    }
+
+    /**
+     * Registra varios a la vez (modo grabar): todos o ninguno.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<FtthElement>
+     */
+    public function registerMany(User $by, array $items): array
+    {
+        return DB::transaction(function () use ($by, $items) {
+            $out = [];
+            foreach (array_values($items) as $i => $item) {
+                try {
+                    $out[] = $this->register($by, $item);
+                } catch (AccessControlException $e) {
+                    $what = trim((string) ($item['code'] ?? '')) ?: (FtthElement::TYPES[$item['type'] ?? ''] ?? 'Elemento');
+                    throw new AccessControlException('#'.($i + 1).' ('.$what.'): '.$e->getMessage());
+                }
+            }
+
+            return $out;
+        });
+    }
+
+    private function authorizeEdit(User $by, FtthElement $element): void
+    {
+        if (! $this->canEdit($by, $element)) {
+            throw new AccessControlException('Solo puede cambiar o quitar lo que usted registró.');
+        }
+    }
+
+    /** Lo que saveElement() necesita para no perder nada al guardar. */
+    private function baseData(FtthElement $element): array
+    {
+        return $element->only(array_merge(['type', 'code', 'name', 'status', 'ftth_layer_id', 'color', 'total_ports', 'reserved_ports',
+            'splitter', 'service_radius_m', 'address', 'notes'], FtthElement::TECH));
+    }
+
+    /** Las fibras que pasan por el poste siguen al poste. */
+    private function dragCables(User $by, FtthElement $pole, array $old): void
+    {
+        $cables = FtthElement::where('type', 'cable')->whereNotNull('poles')->get()
+            ->filter(fn (FtthElement $c) => in_array($pole->id, (array) $c->poles, false));
+        foreach ($cables as $c) {
+            $geo = $c->geometry;
+            $changed = false;
+            foreach ($geo as $k => $p) {
+                if (abs((float) $p[0] - (float) $old[0]) < 5e-7 && abs((float) $p[1] - (float) $old[1]) < 5e-7) {
+                    $geo[$k] = [(float) $pole->latitude, (float) $pole->longitude];
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                $data = $this->baseData($c);
+                $data['geometry'] = json_encode($geo);
+                $this->ftth->saveElement($by, $data, $c);
+            }
+        }
     }
 
     /** Caja, ODF, central o cliente más cercano (≤ END_M) al inicio y al final de la ruta. @return array{0: ?FtthElement, 1: ?FtthElement} */

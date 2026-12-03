@@ -190,4 +190,68 @@ class FtthNetworkTest extends TestCase
         $this->get($url)->assertForbidden();
         $this->get(str_replace('ftth.register', 'ftth.docs', $url))->assertForbidden();
     }
+
+    /** 2.26 · Caja de herramientas: popup de datos, mover, eliminar (el técnico solo lo suyo) y modo grabar (lote). */
+    public function test_toolbox_edits_moves_and_deletes_with_ownership_and_batch_from_recording(): void
+    {
+        $boss = $this->userWithRoles('gerente');
+        $tech = $this->tech();
+        $other = $this->tech();
+
+        $this->actingAs($tech);
+        $pole = $this->reg(['type' => 'poste', 'code' => 'p-1', 'latitude' => 18.4510, 'longitude' => -69.6800])->assertCreated()
+            ->assertJsonPath('element.cb', $tech->id)->json('id');
+        $pole2 = $this->reg(['type' => 'poste', 'code' => 'p-2', 'latitude' => 18.4520, 'longitude' => -69.6800])->json('id');
+        // la fibra se engancha al poste más cercano con la distancia elegida (2–5 m): a ~3,3 m con 2 m no, con 4 m sí
+        $far = $this->reg(['type' => 'cable', 'fiber_count' => 12, 'points' => [[18.45103, -69.6800], [18.4520, -69.6800]], 'snap' => true, 'snap_m' => 2])
+            ->assertCreated()->json('id');
+        $this->assertSame([$pole2], FtthElement::find($far)->poles);
+        $cable = $this->reg(['type' => 'cable', 'fiber_count' => 12, 'points' => [[18.45103, -69.6800], [18.4520, -69.6800]], 'snap' => true, 'snap_m' => 4])
+            ->assertCreated()->json('id');
+        $this->assertSame([$pole, $pole2], FtthElement::find($cable)->poles);
+
+        // popup: datos y propiedades
+        $this->getJson(route('ftth.register.element', $pole))->assertOk()->assertJsonPath('can_edit', true)->assertJsonPath('fields.code', 'P-1');
+        $this->putJson(route('ftth.register.update', $pole), ['code' => 'p-1a', 'name' => 'Esquina Duarte', 'mounting' => 'poste', 'brand' => 'Postes RD'])
+            ->assertOk()->assertJsonPath('element.cd', 'P-1A');
+        $p = FtthElement::find($pole);
+        $this->assertSame(['P-1A', 'Esquina Duarte', 'Postes RD'], [$p->code, $p->name, $p->brand]);
+        $this->putJson(route('ftth.register.update', $cable), ['fiber_count' => 24, 'name' => 'Troncal'])->assertOk();
+        $this->assertSame(24, FtthStrand::where('cable_id', $cable)->count());
+
+        // mover el poste arrastra la fibra que pasa por él
+        $this->putJson(route('ftth.register.move', $pole), ['latitude' => 18.4511, 'longitude' => -69.6801])->assertOk();
+        $this->assertEqualsWithDelta(18.4511, FtthElement::find($cable)->geometry[0][0], 1e-6);
+        $this->putJson(route('ftth.register.move', $cable), ['points' => [[18.4511, -69.6801], [18.4515, -69.6805], [18.4520, -69.6800]]])->assertOk();
+        $this->assertCount(3, FtthElement::find($cable)->geometry);
+
+        // otro técnico ve, pero no cambia ni borra lo ajeno
+        $this->actingAs($other);
+        $this->getJson(route('ftth.register.element', $pole))->assertOk()->assertJsonPath('can_edit', false);
+        $this->putJson(route('ftth.register.update', $pole), ['name' => 'x'])->assertStatus(422);
+        $this->putJson(route('ftth.register.move', $pole), ['latitude' => 18.46, 'longitude' => -69.69])->assertStatus(422);
+        $this->deleteJson(route('ftth.register.destroy', $pole))->assertStatus(422);
+        $this->assertNotNull(FtthElement::find($pole));
+
+        // la gerencia sí; el dueño también
+        $this->actingAs($boss)->deleteJson(route('ftth.register.destroy', $far))->assertOk();
+        $this->actingAs($tech)->deleteJson(route('ftth.register.destroy', $cable))->assertOk();
+        $this->assertNull(FtthElement::find($cable));
+        $this->assertSame(0, FtthStrand::where('cable_id', $cable)->count());
+
+        // modo grabar: postes con autonumeración y la fibra por ellos, todo o nada
+        $items = [
+            ['type' => 'poste', 'code' => 'R-001', 'latitude' => 18.4600, 'longitude' => -69.6900, 'accuracy' => 5, 'captured_with' => 'gps'],
+            ['type' => 'poste', 'code' => 'R-002', 'latitude' => 18.4605, 'longitude' => -69.6900, 'accuracy' => 4, 'captured_with' => 'gps'],
+            ['type' => 'cable', 'code' => 'F-R1', 'fiber_count' => 12, 'points' => [[18.4600, -69.6900], [18.4605, -69.6900]], 'snap' => true, 'snap_m' => 5, 'captured_with' => 'gps'],
+        ];
+        $this->postJson(route('ftth.register.batch'), ['items' => $items])->assertCreated()->assertJsonCount(3, 'elements');
+        $f = FtthElement::where('code', 'F-R1')->firstOrFail();
+        $this->assertCount(2, $f->poles);
+        $this->assertSame('gps', $f->captured_with);
+        $items[0]['code'] = 'R-009';
+        $items[2]['code'] = 'F-R2';
+        $this->postJson(route('ftth.register.batch'), ['items' => $items])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'R-002'));
+        $this->assertNull(FtthElement::where('code', 'R-009')->first());
+    }
 }

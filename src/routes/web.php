@@ -200,6 +200,12 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/registrar', [$n, 'editor'])->name('register');
             Route::get('/registrar/red', [$m, 'data'])->name('register.data');
             Route::post('/registrar', [$n, 'register'])->middleware('throttle:120,1,ftth-register')->name('register.store');
+            // 2.26 · editor: popup, mover, quitar (ftth.register solo lo suyo) y modo grabar
+            Route::post('/registrar/lote', [$n, 'registerBatch'])->middleware('throttle:30,1,ftth-register-batch')->name('register.batch');
+            Route::get('/registrar/elementos/{element}', [$n, 'element'])->whereNumber('element')->name('register.element');
+            Route::put('/registrar/elementos/{element}', [$n, 'updateElement'])->whereNumber('element')->name('register.update');
+            Route::put('/registrar/elementos/{element}/mover', [$n, 'moveElement'])->whereNumber('element')->name('register.move');
+            Route::delete('/registrar/elementos/{element}', [$n, 'destroyElement'])->whereNumber('element')->name('register.destroy');
             Route::post('/elementos/{element}/fotos', [$n, 'storePhoto'])->whereNumber('element')->middleware('throttle:60,1,ftth-photo')->name('photos.store');
         });
         Route::middleware('permission:ftth.manage')->group(function () use ($n) {

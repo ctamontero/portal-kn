@@ -378,3 +378,20 @@
 - **Cierre diario:** los montos se aceptan como se escriben («40, 700», «40,700», «RD$ 2,000.00», «1.234,50»); antes «40, 700» impedía guardar y
   enviar por WhatsApp. El total en pantalla también los lee bien.
 - **Mensajes de error en español** en todo el portal (antes salía «validation.numeric»).
+
+## 2.26.0 (02/12/2026) · Editor de la red con caja de herramientas y modo grabar
+- **Registrar en la red, nuevo modo de trabajo:** el mapa ocupa toda la pantalla y una **caja de herramientas** flotante tiene los
+  iconos de los elementos FTTH y cinco acciones: **Colocar** (icono + clic en el mapa; cada clic coloca otro), **Seleccionar**
+  (datos y acciones del elemento), **Editar** (popup con datos y propiedades, y foto), **Cambiar** (arrastrar a su lugar; en la fibra,
+  mover sus puntos) y **Eliminar** (con confirmación). Al colocar: «Editar» y «Deshacer» en el aviso.
+- **Autonumeración programable** por tipo (prefijo, próximo número, incremento y dígitos: P-001, P-002…); salta los códigos que ya existen.
+- **Fibra:** al elegirla, menú con tipo, hilos y **«Colocar en el poste más cercano»** con distancia de enganche de 2 a 5 m;
+  luego clics punto a punto, «Terminar» y guardar. Al mover un poste, las fibras que pasan por él se mueven con él.
+- Los técnicos (ftth.register) **editan, mueven y eliminan solo lo que ellos registraron**; la gerencia (ftth.manage), todo.
+- **Modo grabar (app Kamsys Agents):** «⏺ Grabar» enciende el GPS y traza el recorrido; se elige el elemento (p. ej. poste) y cada
+  «Colocar aquí» lo marca en la posición GPS con la autonumeración. Pausa, quitar el último y seguirme. Al detener: **guardar en el
+  portal** (todo o nada, y opcionalmente una fibra por los elementos o por el recorrido) y **exportar a KMZ, KML o CSV**.
+  La grabación sobrevive si se cierra la página.
+- **«Usar mi ubicación» en la PC:** los navegadores solo dan la ubicación en https. Si el portal se abre por http, el editor lo avisa y
+  ofrece la dirección segura de Tailscale (`PORTALKN_SECURE_URL`, por omisión https://sicf-stg.tail2a78d5.ts.net/portal).
+- **«Mostrar contraseña»** en el inicio de sesión y en el cambio de contraseña.
