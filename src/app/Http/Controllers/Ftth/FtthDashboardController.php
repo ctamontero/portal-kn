@@ -34,7 +34,7 @@ class FtthDashboardController extends Controller
             'types' => collect(FtthElement::TYPES)->map(fn ($l, $k) => ['label' => $l, 'color' => FtthElement::COLORS[$k] ?? '#607d8b'])->all(),
             'statuses' => FtthElement::STATUSES,
             'urls' => [
-                'data' => route('ftth.dashboard.data'), 'home' => route('home'), 'portal' => route('home'), 'logout' => route('logout'),
+                'data' => route('ftth.dashboard.data'), 'home' => route('dashboard'), 'portal' => route('dashboard'), 'logout' => route('logout'),
                 'editor' => $canRegister ? route('ftth.register', ['embed' => 1]) : null,
                 'element' => $canRegister ? route('ftth.register.element', 0) : null,
                 'show' => $canView ? route('ftth.elements.show', 0) : null,

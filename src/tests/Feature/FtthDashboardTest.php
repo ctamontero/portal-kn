@@ -111,6 +111,7 @@ class FtthDashboardTest extends TestCase
         $this->assertStringNotContainsString('ts.net', (string) $this->withServerVariables($ts)->post('/login', [])->headers->get('Location'));
         $this->withServerVariables($ts)->getJson('/api/mobile/v1/profile')->assertStatus(401);             // la API, nunca
         $this->withServerVariables($ts)->withHeader('User-Agent', 'Mozilla/5.0 KamsysAgents/1.11.0')->get('/login')->assertOk();
+        $this->flushHeaders();
         config(['portalkn.force_https' => 'todos']);
         $this->withServerVariables($lan)->get('/login')->assertRedirect('https://sicf-stg.tail2a78d5.ts.net/portal/login');
 
