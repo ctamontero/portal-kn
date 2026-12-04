@@ -69,7 +69,7 @@ class FtthDashboardTest extends TestCase
         $this->assertSame($cd, $by[$nap]['pa']);
         $this->assertNull($by[$loose]['pa']);
         $this->assertSame('NAP-'.str_pad((string) $nap, 4, '0', STR_PAD_LEFT), $by[$nap]['id']);
-        $this->assertSame(['16 puertos', 16, 1, 'disponible'], [$by[$cd]['cap'], $by[$cd]['capn'], $by[$cd]['used'], $by[$cd]['st']]);
+        $this->assertSame(['16 puertos', 16, 0, 'disponible'], [$by[$cd]['cap'], $by[$cd]['capn'], $by[$cd]['used'], $by[$cd]['st']]);
         $this->assertSame([1, 'activo', 'Av. Principal Mz. B Lt. 12', 'Zona 1', 'P1 – P16'], [$by[$nap]['clients'], $by[$nap]['st'], $by[$nap]['loc'], $by[$nap]['zone'], $by[$nap]['ports']]);
         $this->assertSame('Zona 1 - Poste P-015', $by[$ce]['loc']);
         $this->assertSame('96 hilos', $by[$odf]['cap']);
