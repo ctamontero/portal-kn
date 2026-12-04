@@ -75,7 +75,7 @@ KML;
         $office = $this->userWithRoles('secretaria');
         $manager = $this->userWithRoles('gerente');
 
-        $this->actingAs($tech)->get(route('ftth.map'))->assertForbidden();
+        $this->actingAs($tech)->get(route('ftth.map'))->assertOk();   // 2.28 · el técnico ve el mapa
         $this->actingAs($office)->get(route('ftth.map'))->assertOk()->assertSee('Mapa FTTH')->assertSee('vendor/leaflet/leaflet.js', false);
         $this->actingAs($office)->get(route('ftth.elements.create'))->assertForbidden();
         $this->actingAs($office)->get(route('ftth.settings'))->assertForbidden();
@@ -300,7 +300,7 @@ KML;
 
         // App: ver y cambiar la NAP del cliente
         $token = $this->postJson('/api/mobile/v1/login', ['username' => $tech->username, 'password' => self::PASSWORD, 'device_name' => 'A15'])
-            ->assertCreated()->assertJsonPath('ftth', false)->json('token');
+            ->assertCreated()->assertJsonPath('ftth', true)->json('token');
         $api = fn () => $this->withHeaders(['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json']);
         $api()->getJson("/api/mobile/v1/orders/{$order->id}/ftth")->assertOk()
             ->assertJsonPath('data.connection.port', 2)->assertJsonPath('data.connection.nap.code', 'NAP-T')

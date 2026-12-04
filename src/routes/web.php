@@ -201,8 +201,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/documentacion/despliegues', [$n, 'docs'])->name('docs.manage');
             Route::get('/documentacion/{project}', [$n, 'project'])->where('project', 'red|[0-9]+')->name('docs.project');
             Route::get('/documentacion/{project}/diagrama.svg', [$n, 'diagramSvg'])->where('project', 'red|[0-9]+')->name('docs.diagram');
-            Route::get('/fotos/{photo}', [$n, 'photo'])->whereNumber('photo')->name('photos.show');
         });
+        Route::get('/fotos/{photo}', [$n, 'photo'])->whereNumber('photo')->middleware('permission:ftth.view|ftth.dashboard')->name('photos.show');
         // registro en campo: también técnicos con ftth.register (solo agregar, sin editar ni borrar)
         Route::middleware('permission:ftth.manage|ftth.register')->group(function () use ($n, $m) {
             Route::get('/registrar', [$n, 'editor'])->name('register');
