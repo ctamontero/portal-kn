@@ -310,7 +310,7 @@ KML;
             ->assertJsonPath('data.connection.nap.code', 'NAP-U')->assertJsonPath('data.connection.port', 4);
         $this->assertSame(1, FtthPort::active()->where('work_order_id', $order->id)->count());
         $api()->postJson("/api/mobile/v1/orders/{$order->id}/ftth", ['element_id' => $nap->id, 'port' => 1])->assertStatus(409);
-        $api()->getJson('/api/mobile/v1/ftth/feasibility?lat=18.45&lng=-69.6')->assertForbidden();
+        $api()->getJson('/api/mobile/v1/ftth/feasibility?lat=18.45&lng=-69.6')->assertOk();   // 2.28 · el técnico ve el mapa FTTH
 
         // Cerrada: ya no hay red en la app
         $order->forceFill(['status' => 'completed', 'completed_at' => now()])->save();
