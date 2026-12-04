@@ -77,7 +77,8 @@ class FtthNetworkTest extends TestCase
         // la app ve qué puede hacer
         $token = $this->postJson('/api/mobile/v1/login', ['username' => $tech->username, 'password' => self::PASSWORD, 'device_name' => 'A15'])->json('token');
         $this->withHeaders(['Authorization' => 'Bearer '.$token])->getJson('/api/mobile/v1/me')
-            ->assertJsonPath('ftth_network.register', true)->assertJsonPath('ftth_network.view', false)->assertJsonPath('ftth', false);
+            ->assertJsonPath('ftth_network.register', false)->assertJsonPath('ftth_network.dashboard', false)->assertJsonPath('ftth_network.view', false)
+            ->assertJsonPath('ftth', true)->assertJsonPath('ftth_network.map', true)->assertJsonPath('ftth_network.survey', true);
     }
 
     public function test_fiber_route_snaps_to_poles_finds_its_ends_and_gets_colored_strands(): void
@@ -168,27 +169,32 @@ class FtthNetworkTest extends TestCase
         $this->put(route('ftth.projects.update', $p), ['name' => 'Boca Chica Norte', 'status' => 'done', 'started_on' => '2026-12-01', 'finished_on' => '2026-11-01'])
             ->assertSessionHasErrors('finished_on');
 
-        // el técnico registra pero no ve la documentación; la secretaría (solo ver) sí la ve
+        // 2.28 · la documentación es solo de la gerencia
         $this->actingAs($this->tech())->get(route('ftth.docs.manage'))->assertForbidden();
-        $this->actingAs($this->userWithRoles('secretaria'))->get(route('ftth.docs.project', $p->id))->assertOk()->assertDontSee('Editar despliegue');
+        $this->actingAs($this->userWithRoles('secretaria'))->get(route('ftth.docs.project', $p->id))->assertForbidden();
     }
 
-    public function test_app_opens_the_editor_with_a_one_time_link(): void
+    public function test_app_opens_portal_pages_with_a_one_time_link(): void
     {
         $tech = $this->tech();
         $token = $this->postJson('/api/mobile/v1/login', ['username' => $tech->username, 'password' => self::PASSWORD, 'device_name' => 'A15'])->json('token');
         $h = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
-        $url = $this->withHeaders($h)->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.register'])->assertOk()->json('url');
+        $url = $this->withHeaders($h)->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.map'])->assertOk()->json('url');
+        // 2.28 · el técnico no abre el dashboard ni el registro de la red
         $this->withHeaders($h)->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.docs'])->assertForbidden();
+        $this->withHeaders($h)->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.register'])->assertForbidden();
+        $this->withHeaders($h)->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.dashboard'])->assertForbidden();
 
         $this->flushHeaders();
-        $this->get($url)->assertRedirect(route('ftth.register'));
+        $this->get($url)->assertRedirect(route('ftth.map'))->assertCookie('kn_app');
         $this->assertAuthenticatedAs($tech);
-        $this->get(route('ftth.register'))->assertOk()->assertDontSee('‹ Mapa');
+        // dentro de la app: sin el menú del portal, y con el mapeo y la carpeta a mano
+        $this->get(route('ftth.map'))->assertOk()->assertSee('class="in-app"', false)
+            ->assertSee('Mapeo de elementos FTTH')->assertSee('Elementos y Recorridos FTTH');
         // el enlace sirve una sola vez, y alterado no sirve
         auth()->logout();
         $this->get($url)->assertForbidden();
-        $this->get(str_replace('ftth.register', 'ftth.docs', $url))->assertForbidden();
+        $this->get(str_replace('ftth.map', 'ftth.docs', $url))->assertForbidden();
     }
 
     /** 2.26 · Caja de herramientas: popup de datos, mover, eliminar (el técnico solo lo suyo) y modo grabar (lote). */

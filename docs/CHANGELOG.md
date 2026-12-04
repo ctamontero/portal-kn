@@ -415,3 +415,15 @@
     «Colocar aquí», la numeración, pausa y quitar el último.
   - Botón **Exportar** al lado de Grabar: el recorrido o la red que se ve en el mapa, en **KMZ, KML, CSV o PDF**.
   - Si la página no puede usar el GPS (http en un navegador), se explica en pantalla en vez de no hacer nada.
+
+## 2.28.0 (04/12/2026) · Mapeo de elementos FTTH y carpeta «Elementos y Recorridos FTTH»
+- **Dashboard FTTH solo para superusuarios y gerencia** (permiso nuevo `ftth.dashboard`), en la web y en la app (donde reemplaza
+  «Registrar en la red» y «Documentación de la red»). La documentación de despliegues también queda solo para la gerencia.
+- **Los técnicos ven el Mapa FTTH** (se les agrega `ftth.view`) y tienen el permiso nuevo `ftth.survey`.
+- **Mapeo de elementos FTTH** (solo en la app, desde Mapa FTTH): «Grabar recorrido», «Pausar recorrido» y «Finalizar recorrido»;
+  barra con mangas, cajas NAP, postes, cajas de distribución, splitters, reservas, registros, ODF y clientes; «Colocar aquí» con
+  autonumeración. Al finalizar se pone nombre y notas y se **guarda en el servidor** con sus archivos **KMZ, KML, CSV y PDF**.
+- **Carpeta «Elementos y Recorridos FTTH»** (en Mapa FTTH, en el menú y en Documentos del dashboard): lista de recorridos con técnico,
+  fecha, duración, distancia y elementos; descarga de los cuatro archivos (también desde la app), vista en el mapa, **Agregar a la red**
+  (gerencia, una sola vez) y eliminar (el dueño o la gerencia).
+- Las páginas del portal abiertas desde la app se ven sin el menú lateral del portal, y el teléfono no se desvía a https.

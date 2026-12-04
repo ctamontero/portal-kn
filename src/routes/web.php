@@ -190,12 +190,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         $n = \App\Http\Controllers\Ftth\NetworkController::class;
         // 2.27 · Dashboard FTTH (documentación + registro en la red)
         $d = \App\Http\Controllers\Ftth\FtthDashboardController::class;
-        Route::middleware('permission:ftth.view|ftth.manage|ftth.register')->group(function () use ($d) {
+        // 2.28 · solo superusuarios y gerencia (ftth.dashboard); los técnicos usan Mapa FTTH y el mapeo
+        Route::middleware('permission:ftth.dashboard')->group(function () use ($d) {
             Route::get('/dashboard', [$d, 'index'])->name('dashboard');
             Route::get('/dashboard/datos', [$d, 'data'])->middleware('throttle:60,1,ftth-dashboard')->name('dashboard.data');
         });
-        // 2.25 · documentación de la red (2.27: la portada es el Dashboard FTTH; los despliegues se gestionan aquí)
-        Route::middleware('permission:ftth.view')->group(function () use ($n) {
+        // 2.25 · documentación de la red (2.27: la portada es el Dashboard FTTH; 2.28: solo gerencia)
+        Route::middleware('permission:ftth.dashboard')->group(function () use ($n) {
             Route::get('/documentacion', fn () => redirect()->route('ftth.dashboard'))->name('docs');
             Route::get('/documentacion/despliegues', [$n, 'docs'])->name('docs.manage');
             Route::get('/documentacion/{project}', [$n, 'project'])->where('project', 'red|[0-9]+')->name('docs.project');
@@ -224,6 +225,19 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/despliegues/{project}', [$n, 'updateProject'])->whereNumber('project')->name('projects.update');
             Route::put('/despliegues/{project}/elementos', [$n, 'assign'])->whereNumber('project')->name('projects.assign');
         });
+        // 2.28 · «Elementos y Recorridos FTTH» (carpeta de Mapa FTTH) y «Mapeo de elementos FTTH» (app)
+        $sv = \App\Http\Controllers\Ftth\FtthSurveyController::class;
+        Route::middleware('permission:ftth.view|ftth.survey|ftth.dashboard')->group(function () use ($sv) {
+            Route::get('/recorridos', [$sv, 'index'])->name('surveys.index');
+            Route::get('/recorridos/{survey}', [$sv, 'show'])->whereNumber('survey')->name('surveys.show');
+            Route::get('/recorridos/{survey}/{format}', [$sv, 'download'])->whereNumber('survey')->whereIn('format', ['kmz', 'kml', 'csv', 'pdf'])->name('surveys.download');
+            Route::delete('/recorridos/{survey}', [$sv, 'destroy'])->whereNumber('survey')->name('surveys.destroy');
+        });
+        Route::middleware('permission:ftth.survey')->group(function () use ($sv) {
+            Route::get('/mapeo', [$sv, 'mapeo'])->name('surveys.mapeo');
+            Route::post('/recorridos', [$sv, 'store'])->middleware('throttle:20,1,ftth-survey')->name('surveys.store');
+        });
+        Route::post('/recorridos/{survey}/red', [$sv, 'import'])->whereNumber('survey')->middleware('permission:ftth.manage')->name('surveys.import');
         Route::middleware('permission:ftth.view')->group(function () use ($m) {
             Route::get('/', [$m, 'map'])->name('map');
             Route::get('/datos', [$m, 'data'])->name('data');

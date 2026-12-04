@@ -752,6 +752,7 @@
             h += '<div class="card"><h3>' + esc((p.code ? p.code + ' · ' : '') + p.name) + '</h3><p>' + esc(p.zone || 'Sin zona') + ' · ' + esc(p.status) + ' · ' + p.elements + ' elemento(s)</p>' +
                 '<div class="acts"><a class="btn pri" href="' + p.url + '">Ver documentación</a><a class="btn" href="' + p.diagram + '">Diagrama (SVG)</a></div></div>';
         });
+        if (cfg.urls.surveys) { h += '<div class="card"><h3>📁 Elementos y Recorridos FTTH</h3><p>Recorridos grabados en campo con la app: ruta GPS y elementos, con archivos KMZ, KML, CSV y PDF.</p><div class="acts"><a class="btn pri" href="' + cfg.urls.surveys + '">Abrir carpeta</a></div></div>'; }
         if (cfg.urls.dossier) { h += '<div class="card"><h3>Expediente técnico (INDOTEL)</h3><p>Datos de la red para el expediente y su descarga.</p><div class="acts"><a class="btn pri" href="' + cfg.urls.dossier + '">Abrir expediente</a></div></div>'; }
         if (!cfg.urls.project) { h += '<div class="empty">No tiene acceso a la documentación de la red.</div>'; }
         return h + '</div></section>';

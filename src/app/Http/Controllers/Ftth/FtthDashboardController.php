@@ -43,6 +43,7 @@ class FtthDashboardController extends Controller
                 'diagram' => $canView ? route('ftth.docs.diagram', 'red') : null,
                 'map' => $canView ? route('ftth.map') : null,
                 'dossier' => $u->hasPermission('ftth.import') ? route('ftth.dossier') : null,
+                'surveys' => route('ftth.surveys.index'),
             ],
             'projects' => $canView ? $this->dashboard->projects()->map(fn (FtthProject $p) => ['id' => $p->id, 'code' => $p->code, 'name' => $p->name,
                 'zone' => $p->zone, 'status' => $p->statusLabel(), 'elements' => $p->elements_count,

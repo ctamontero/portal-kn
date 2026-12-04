@@ -85,10 +85,13 @@ class FtthDashboardTest extends TestCase
         $this->putJson(route('ftth.register.update', $loose), ['parent_id' => $loose])->assertStatus(422);
 
         // el técnico (solo registra) entra; quien no tiene nada de FTTH, no
-        $this->actingAs($this->tech())->get(route('ftth.dashboard'))->assertOk();
-        $this->actingAs($this->tech())->getJson(route('ftth.dashboard.data'))->assertOk();
+        // 2.28 · solo superusuarios y gerencia; el técnico ve el Mapa FTTH (sin el dashboard en el menú)
+        $this->actingAs($this->tech())->get(route('ftth.dashboard'))->assertForbidden();
+        $this->actingAs($this->tech())->getJson(route('ftth.dashboard.data'))->assertForbidden();
+        $this->actingAs($this->tech())->get(route('ftth.map'))->assertOk()->assertDontSee('Dashboard FTTH')->assertDontSee('Mapeo de elementos FTTH');
         $this->actingAs($this->userWithRoles())->get(route('ftth.dashboard'))->assertForbidden();
-        $this->actingAs($this->userWithRoles('asistente'))->get(route('ftth.dashboard'))->assertOk();   // solo ver
+        $this->actingAs($this->userWithRoles('asistente'))->get(route('ftth.dashboard'))->assertForbidden();
+        $this->actingAs($this->userWithRoles('superusuario'))->get(route('ftth.dashboard'))->assertOk();
         // el editor dentro del dashboard (sección «Mapa de red») no repite el enlace de regreso
         $this->actingAs($boss)->get(route('ftth.register', ['embed' => 1]))->assertOk()->assertDontSee('‹ Dashboard')->assertSee('ftth-export.js', false);
         $this->get(route('ftth.register'))->assertOk()->assertSee('‹ Dashboard');

@@ -6,6 +6,11 @@
     <p class="muted">Red de fibra: OLT, NAP, mufas, rutas y zonas de cobertura.
         @foreach (['nap' => 'NAP', 'cable' => 'rutas', 'cobertura' => 'zonas'] as $t => $l)@if ($counts[$t] ?? 0) {{ $counts[$t] }} {{ $l }} ·@endif @endforeach</p></div>
 <div style="display:flex;gap:8px;flex-wrap:wrap">
+    {{-- 2.28 · el mapeo con GPS es solo en la app; la carpeta se ve en la app y en la web --}}
+    @if (session('kamsys_app') && auth()->user()->hasPermission('ftth.survey'))
+        <a class="btn" href="{{ route('ftth.surveys.mapeo') }}" style="background:#c62828">⏺ Mapeo de elementos FTTH</a>
+    @endif
+    <a class="btn" href="{{ route('ftth.surveys.index') }}">📁 Elementos y Recorridos FTTH</a>
     <a class="btn ghost" href="{{ route('ftth.elements.index') }}">Elementos</a>
     @if (auth()->user()->hasPermission('ftth.import'))<a class="btn ghost" href="{{ route('ftth.settings') }}">Importar y ajustes</a>
         <a class="btn ghost" href="{{ route('ftth.dossier') }}">Expediente INDOTEL</a>@endif

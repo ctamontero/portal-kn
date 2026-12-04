@@ -53,7 +53,7 @@ class TailnetHttps
         if ($request->is('api/*', 'api', 'm/*', 'up', 'salud', 'health') || $request->expectsJson() || $request->ajax()) {
             return null;
         }
-        if (str_contains((string) $request->userAgent(), 'KamsysAgents') || str_contains((string) $request->userAgent(), 'okhttp')) {
+        if (str_contains((string) $request->userAgent(), 'KamsysAgents') || str_contains((string) $request->userAgent(), 'okhttp') || $request->cookies->has('kn_app')) {
             return null;
         }
         if ($mode === 'tailscale' && ! IpUtils::checkIp((string) $request->ip(), self::TAILSCALE)) {

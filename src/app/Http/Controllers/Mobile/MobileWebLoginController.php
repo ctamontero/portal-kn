@@ -20,7 +20,14 @@ use Illuminate\Support\Str;
 class MobileWebLoginController extends Controller
 {
     /** Destino → [ruta, permiso]. */
-    public const PAGES = ['ftth.register' => ['ftth.register', ['ftth.manage', 'ftth.register']], 'ftth.docs' => ['ftth.dashboard', ['ftth.view']]];
+    public const PAGES = [
+        'ftth.register' => ['ftth.register', ['ftth.dashboard']],      // app 1.11
+        'ftth.docs' => ['ftth.dashboard', ['ftth.dashboard']],         // app 1.11
+        'ftth.dashboard' => ['ftth.dashboard', ['ftth.dashboard']],
+        'ftth.map' => ['ftth.map', ['ftth.view']],
+        'ftth.surveys' => ['ftth.surveys.index', ['ftth.view', 'ftth.survey']],
+        'ftth.mapeo' => ['ftth.surveys.mapeo', ['ftth.survey']],
+    ];
 
     private static function allowed(User $user, array $page): bool
     {
@@ -61,6 +68,7 @@ class MobileWebLoginController extends Controller
         }
         $request->session()->put('kamsys_app', true);
 
-        return redirect()->route($page[0]);
+        // 2.28 · marca del teléfono: el portal no lo desvía a https (la sesión de la app vive en la dirección que ella usa)
+        return redirect()->route($page[0])->withCookie(cookie('kn_app', '1', 60 * 24 * 365, null, null, false, true));
     }
 }
