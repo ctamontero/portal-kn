@@ -96,7 +96,7 @@ class NetworkController extends Controller
             'snap' => ['nullable', 'boolean'],
             'create_poles' => ['nullable', 'boolean'],
             'snap_m' => ['nullable', 'numeric', 'min:1', 'max:25'],
-            'total_ports' => ['nullable', 'integer', 'min:0', 'max:256'],
+            'total_ports' => ['nullable', 'integer', 'min:0', 'max:4096'],
             'reserved_ports' => ['nullable', 'integer', 'min:0', 'max:256'],
             'splitter' => ['nullable', 'string', 'max:40'],
             'network_level' => ['nullable', Rule::in(array_keys(FtthElement::LEVELS))],

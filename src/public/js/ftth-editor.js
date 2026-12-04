@@ -422,7 +422,7 @@
         } else {
             h += '<div><label>Montaje</label><select id="e-mounting"' + dis + '><option value="">—</option>' + opts(cfg.mountings, f.mounting) + '</select></div>';
             if (t.ports || f.total_ports) {
-                h += '<div><label>Puertos</label><input id="e-total_ports" type="number" min="0" max="256" value="' + esc(f.total_ports) + '"' + dis + '></div>';
+                h += '<div><label>Puertos</label><input id="e-total_ports" type="number" min="0" max="4096" value="' + esc(f.total_ports) + '"' + dis + '></div>';
                 h += '<div><label>Puertos de reserva</label><input id="e-reserved_ports" type="number" min="0" max="256" value="' + esc(f.reserved_ports) + '"' + dis + '></div>';
                 h += '<div><label>Splitter</label><input id="e-splitter" maxlength="40" placeholder="1x16" value="' + esc(f.splitter) + '"' + dis + '></div>';
             }
