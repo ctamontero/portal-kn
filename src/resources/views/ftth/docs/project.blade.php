@@ -15,7 +15,7 @@
     <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
         @if ($canManage)<a class="btn" href="{{ route('ftth.register') }}">+ Registrar</a>@endif
         <button class="btn ghost" type="button" onclick="window.print()">Imprimir / PDF</button>
-        <a class="btn ghost" href="{{ route('ftth.docs') }}">Volver</a>
+        <a class="btn ghost" href="{{ route('ftth.dashboard') }}#documentos">Volver</a>
     </div>
 </div>
 

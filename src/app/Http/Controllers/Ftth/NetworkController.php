@@ -33,7 +33,7 @@ class NetworkController extends Controller
     {
         $s = FtthSetting::current();
         $types = collect(FtthElement::UNIT_TYPES)->map(fn ($t) => ['key' => $t, 'label' => FtthElement::TYPES[$t], 'color' => FtthElement::COLORS[$t],
-            'ports' => in_array($t, ['nap', 'distribucion', 'odf', 'olt', 'splitter'], true), 'splices' => in_array($t, FtthElement::SPLICE_POINTS, true)])->values();
+            'ports' => in_array($t, ['nap', 'distribucion', 'odf', 'olt', 'splitter', 'equipo'], true), 'splices' => in_array($t, FtthElement::SPLICE_POINTS, true)])->values();
 
         return view('ftth.editor', [
             'config' => [
@@ -51,6 +51,8 @@ class NetworkController extends Controller
                 'me' => $request->user()->id, 'manage' => $request->user()->hasPermission('ftth.manage'),
                 'element' => route('ftth.register.element', 0), 'batch' => route('ftth.register.batch'),
                 'secureUrl' => config('portalkn.secure_url') ? config('portalkn.secure_url').'/ftth/registrar' : null,
+                // 2.27 · dentro del Dashboard FTTH (sección «Mapa de red») no se repite la barra de arriba
+                'embed' => $request->boolean('embed'), 'dashboard' => route('ftth.dashboard'),
             ],
         ]);
     }
@@ -137,6 +139,7 @@ class NetworkController extends Controller
     {
         $rules = array_intersect_key($this->registerRules(), array_flip(FtthNetwork::EDITABLE));
         $rules['ftth_project_id'] = ['nullable', 'integer', 'exists:ftth_projects,id'];
+        $rules['parent_id'] = ['nullable', 'integer', 'exists:ftth_elements,id', Rule::notIn([$element->id])];
         $data = $request->validate($rules);
         try {
             $e = $this->network->updateProps($request->user(), $element, $data);

@@ -20,7 +20,7 @@ use Illuminate\Support\Str;
 class MobileWebLoginController extends Controller
 {
     /** Destino → [ruta, permiso]. */
-    public const PAGES = ['ftth.register' => ['ftth.register', ['ftth.manage', 'ftth.register']], 'ftth.docs' => ['ftth.docs', ['ftth.view']]];
+    public const PAGES = ['ftth.register' => ['ftth.register', ['ftth.manage', 'ftth.register']], 'ftth.docs' => ['ftth.dashboard', ['ftth.view']]];
 
     private static function allowed(User $user, array $page): bool
     {

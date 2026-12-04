@@ -321,13 +321,13 @@
 
     /* ---------------- clics ---------------- */
     map.on('click', function (ev) {
-        if (rec.on) { return; }
+        if (recOpen) { return; }
         if (routeEdit) { return; }
         if (mode === 'place' && tool === 'cable' && fiber) { addVertex(ev.latlng.lat, ev.latlng.lng, false); return; }
         if (mode === 'place' && tool && tool !== 'cable') { placeUnit(tool, ev.latlng.lat, ev.latlng.lng, null, 'mapa'); }
     });
     function onElementClick(e, latlng) {
-        if (rec.on) { return; }
+        if (recOpen) { return; }
         if (routeEdit) { return; }
         if (mode === 'place') {
             if (tool === 'cable' && fiber) {
@@ -641,11 +641,14 @@
     }
     function stopFiber() { fiber = null; if (!routeEdit) { draft.clearLayers(); } }
 
-    /* ================= modo grabar (GPS) ================= */
+    /* ================= modo grabar (GPS) =================
+     * «Grabar» (arriba) cambia a «Grabando»; debajo aparece la barra con los iconos de los elementos, «Colocar aquí»,
+     * pausa y lo que lleva el recorrido. Tocar «Grabando» detiene y ofrece guardar y exportar. */
     var rec = store('ed-rec') || { on: false, items: [], track: [] };
     rec.on = false;   // al abrir la página nunca está grabando; se ofrece continuar
     var recType = store('ed-rec-type') || 'poste';
     var fix = null, follow = true, watchId = null, pollTimer = null, tickTimer = null, meMarker = null, meCircle = null, trackLine = null;
+    var recOpen = false;
 
     function saveRec() { store('ed-rec', { items: rec.items, track: rec.track, started: rec.started, elapsed: rec.elapsed || 0, saved: rec.saved || false }); }
     function recDraw() {
@@ -677,15 +680,12 @@
     function startGps() {
         stopGps();
         if (hasBridge) {
-            var loop = function () {
-                getGps(function (g) { if (g) { onFix(g); } pollTimer = setTimeout(loop, 3000); });
-            };
+            var loop = function () { getGps(function (g) { if (g) { onFix(g); } if (rec.on) { pollTimer = setTimeout(loop, 3000); } }); };
             loop();
         } else if (window.isSecureContext && navigator.geolocation) {
             watchId = navigator.geolocation.watchPosition(function (p) { onFix({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }); },
-                function (e) { toast(e.code === 1 ? 'El navegador no tiene permiso de ubicación.' : 'El GPS no responde.', true); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
-        } else {
-            toast(NO_HTTPS, true, 9000);
+                function (e) { toast(e.code === 1 ? 'El navegador no tiene permiso de ubicación: permítalo en el candado de la barra de direcciones.' : 'El GPS no responde.', true, 8000); },
+                { enableHighAccuracy: true, maximumAge: 2000, timeout: 30000 });
         }
     }
     function stopGps() {
@@ -697,72 +697,93 @@
     function elapsed() { return (rec.elapsed || 0) + (rec.on && rec.resumedAt ? Date.now() - rec.resumedAt : 0); }
     function clock(ms) { var s = Math.floor(ms / 1000), m = Math.floor(s / 60), hh = Math.floor(m / 60); return (hh ? hh + ':' : '') + ('0' + (m % 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2); }
     function recStat() {
-        var s = $('rec-stat');
-        if (!s) { return; }
-        s.innerHTML = clock(elapsed()) + ' · ' + Math.round(lengthOf(rec.track)) + ' m · ' + rec.items.length + ' elem.' +
-            (fix ? ' · GPS ±' + (fix.acc === null || fix.acc === undefined ? '?' : fix.acc) + ' m' : ' · esperando GPS…');
-        var n = $('rec-next');
-        if (n) { var code = peekCode(recType); n.textContent = code || 'sin código'; }
+        var s = $('rb-stat');
+        if (s) {
+            s.innerHTML = (rec.on ? '' : '⏸ En pausa · ') + clock(elapsed()) + ' · ' + Math.round(lengthOf(rec.track)) + ' m · <b>' + rec.items.length + '</b> elemento(s)' +
+                (fix ? ' · GPS ±' + (fix.acc === null || fix.acc === undefined ? '?' : fix.acc) + ' m' : (rec.on ? ' · esperando GPS…' : ''));
+        }
+        var n = $('rb-next');
+        if (n) { n.textContent = peekCode(recType) || 'sin código'; }
+        var b = $('ed-rec-btn');
+        b.className = 'top-btn' + (recOpen ? ' on' + (rec.on ? '' : ' paused') : '');
+        $('ed-rec-txt').textContent = recOpen ? (rec.on ? 'Grabando ' + clock(elapsed()) : 'En pausa') : 'Grabar';
+        b.title = recOpen ? 'Tocar para detener la grabación' : 'Recorrer con el GPS y marcar elementos';
+    }
+
+    function noGpsHere() {
+        var h = '<div class="ed-h"><b>El GPS no está disponible aquí</b><button class="x" id="ng-x">×</button></div>';
+        h += '<p>Esta página se abrió por <b>http</b>, y los navegadores solo entregan la ubicación en páginas seguras (<b>https</b>).</p>';
+        if (cfg.secureUrl) { h += '<div class="ed-row"><a class="ed-btn" href="' + cfg.secureUrl + '">Abrir la versión segura</a></div><p class="ed-note">El equipo debe estar conectado a Tailscale.</p>'; }
+        h += '<p class="ed-note">En el teléfono, use la app <b>Kamsys Agents</b> → Registrar en la red: allí el GPS funciona siempre.</p>';
+        sheet(h);
+        $('ng-x').onclick = closeSheet;
     }
 
     $('ed-rec-btn').onclick = function () {
-        if (!hasBridge && !window.isSecureContext) { toast(NO_HTTPS, true, 9000); return; }
-        if ($('rec').className === 'open') { return; }
+        if (recOpen) { recStop(); return; }
+        if (!hasBridge && !window.isSecureContext) { noGpsHere(); return; }
         if (fiber && fiber.pts.length && !confirm('¿Descartar la fibra que está marcando?')) { return; }
-        stopFiber(); stopRouteEdit(false); closeSheet();
+        stopFiber(); stopRouteEdit(false); closeSheet(); closeExport();
         if (rec.items.length || rec.track.length) {
             if (rec.saved) { rec = { on: false, items: [], track: [] }; saveRec(); }
-            else if (!confirm('Hay una grabación sin guardar (' + rec.items.length + ' elementos). ¿Continuarla?\n(Cancelar = verla para guardar o exportar)')) { recPanel(); recStop(); return; }
+            else if (!confirm('Hay una grabación sin guardar (' + rec.items.length + ' elementos). ¿Continuarla?\n(Cancelar = verla para guardar o exportar)')) { recBar(); recStop(); return; }
         }
-        recPanel();
+        recBar();
         recResume();
+        toast('⏺ Grabando: camine el recorrido y toque «Colocar aquí» en cada elemento.', false, 4000);
     };
-    function recPanel() {
+    function recBar() {
+        recOpen = true;
         $('tb').style.display = 'none';
-        var h = '<div class="rec-top"><span class="rec-dot" id="rec-dot"></span><span id="rec-stat" style="flex:1"></span>' +
-            '<label class="ed-sw" style="margin:0"><input type="checkbox" id="rec-follow"' + (follow ? ' checked' : '') + '> Seguirme</label></div>';
-        h += '<div class="rec-types" id="rec-types">';
+        var h = '<div class="rb-stat"><span class="s" id="rb-stat"></span>' +
+            '<label><input type="checkbox" id="rb-follow"' + (follow ? ' checked' : '') + '> Seguirme</label>' +
+            '<button id="rb-pause">⏸ Pausa</button></div>';
+        h += '<div class="rb-types" id="rb-types">';
         cfg.types.forEach(function (t) {
-            h += '<div class="tb-ico' + (recType === t.key ? ' on' : '') + '" data-t="' + t.key + '" title="' + esc(t.label) + '" style="background:' + t.color + '">' + (ABBR[t.key] || '?') + '</div>';
+            h += '<div class="rb-type' + (recType === t.key ? ' on' : '') + '" data-t="' + t.key + '"><div class="tb-ico" style="background:' + t.color + '">' + (ABBR[t.key] || '?') +
+                '</div>' + esc(t.label.split(/[ (\/]/)[0]) + '</div>';
         });
-        h += '</div><div class="tb-num" style="margin:2px 0 6px"><span id="rec-tlabel"></span> № <b id="rec-next"></b><button id="rec-num">Numeración</button></div>';
-        h += '<div class="ed-row" style="margin:0"><button class="ed-btn green rec-place" id="rec-place">📍 Colocar aquí</button></div>';
-        h += '<div class="ed-row" style="margin:8px 0 0"><button class="ed-btn ghost" id="rec-undo">↶ Quitar último</button><button class="ed-btn ghost" id="rec-pause">⏸ Pausa</button><button class="ed-btn red" id="rec-stop">■ Detener</button></div>';
-        var r = $('rec');
+        h += '</div><div class="rb-act"><span class="num"><span id="rb-tlabel"></span><br>№ <b id="rb-next"></b> <button id="rb-num" class="ed-chip" style="padding:2px 7px;font-size:11px">⚙</button></span>' +
+            '<button class="ed-btn green place" id="rb-place">📍 Colocar aquí</button><button class="ed-btn ghost" id="rb-undo" title="Quitar el último">↶</button></div>';
+        var r = $('recbar');
         r.innerHTML = h;
         r.className = 'open';
-        function label() { $('rec-tlabel').textContent = typeOf(recType).label; }
+        function label() { $('rb-tlabel').textContent = typeOf(recType).label; }
         label();
-        r.querySelectorAll('#rec-types .tb-ico').forEach(function (b) {
+        r.querySelectorAll('.rb-type').forEach(function (b) {
             b.onclick = function () {
                 recType = b.getAttribute('data-t'); store('ed-rec-type', recType);
-                r.querySelectorAll('#rec-types .tb-ico').forEach(function (x) { x.classList.toggle('on', x === b); });
+                r.querySelectorAll('.rb-type').forEach(function (x) { x.classList.toggle('on', x === b); });
                 label(); recStat();
             };
         });
-        $('rec-follow').onchange = function () { follow = this.checked; };
-        $('rec-num').onclick = function () { numberingForm(recType, recStat); };
-        $('rec-place').onclick = recPlace;
-        $('rec-undo').onclick = function () {
+        var on = r.querySelector('.rb-type.on');
+        if (on) { on.scrollIntoView({ inline: 'center', block: 'nearest' }); }
+        $('rb-follow').onchange = function () { follow = this.checked; };
+        $('rb-num').onclick = function () { numberingForm(recType, recStat); };
+        $('rb-place').onclick = recPlace;
+        $('rb-undo').onclick = function () {
             var it = rec.items[rec.items.length - 1];
             if (!it || !confirm('¿Quitar ' + (it.code || typeOf(it.type).label) + '?')) { return; }
             rec.items.pop();
             if (it.code) { var c = numConf(it.type); c.next = Number(c.next) - (Number(c.step) || 1); store('ed-num', numbering); }
             saveRec(); recDraw(); recStat();
         };
-        $('rec-pause').onclick = function () { if (rec.on) { recPause(); } else { recResume(); } };
-        $('rec-stop').onclick = recStop;
+        $('rb-pause').onclick = function () { if (rec.on) { recPause(); } else { recResume(); } };
+        place();
+        map.invalidateSize();
         recStat();
     }
     function recResume() {
         rec.on = true;
         rec.started = rec.started || Date.now();
         rec.resumedAt = Date.now();
-        if ($('rec-dot')) { $('rec-dot').className = 'rec-dot'; $('rec-pause').textContent = '⏸ Pausa'; $('rec-place').disabled = false; }
+        if ($('rb-pause')) { $('rb-pause').textContent = '⏸ Pausa'; $('rb-place').disabled = false; }
         recDraw();
         startGps();
         clearInterval(tickTimer);
         tickTimer = setInterval(recStat, 1000);
+        recStat();
     }
     function recPause() {
         rec.elapsed = elapsed();
@@ -771,11 +792,11 @@
         stopGps();
         clearInterval(tickTimer);
         saveRec();
-        if ($('rec-dot')) { $('rec-dot').className = 'rec-dot paused'; $('rec-pause').textContent = '▶ Seguir'; }
+        if ($('rb-pause')) { $('rb-pause').textContent = '▶ Seguir'; }
         recStat();
     }
     function recPlace() {
-        var b = $('rec-place');
+        var b = $('rb-place');
         function put(g) {
             var code = useCode(recType);
             rec.items.push({ type: recType, code: code, lat: g.lat, lng: g.lng, acc: g.acc, t: Date.now() });
@@ -792,6 +813,7 @@
     }
     function recStop() {
         if (rec.on) { recPause(); }
+        closeExport();
         var c = fiberConf();
         var h = '<div class="ed-h"><b>Grabación detenida</b><button class="x" id="s-x" title="Seguir grabando">×</button></div>';
         h += '<p class="ed-stat">' + rec.items.length + ' elemento(s) · recorrido de ' + Math.round(lengthOf(rec.track)) + ' m · ' + clock(elapsed()) + '</p>';
@@ -806,17 +828,16 @@
             h += '<p class="ed-note">La fibra se engancha a los postes a menos de ' + (Number(c.snapM) || 5) + ' m.</p></div>';
             h += '<div class="ed-row"><button class="ed-btn green" id="s-save">Guardar en el portal</button></div>';
         }
-        h += '<p class="ed-note">Exportar (elementos y recorrido):</p><div class="ed-row"><button class="ed-btn ghost" id="s-kmz">KMZ</button><button class="ed-btn ghost" id="s-kml">KML</button><button class="ed-btn ghost" id="s-csv">CSV</button></div>';
+        h += '<p class="ed-note">Exportar el recorrido (elementos y ruta GPS):</p><div class="ed-row"><button class="ed-btn ghost" data-x="kmz">KMZ</button>' +
+            '<button class="ed-btn ghost" data-x="kml">KML</button><button class="ed-btn ghost" data-x="csv">CSV</button><button class="ed-btn ghost" data-x="pdf">PDF</button></div>';
         h += '<div class="ed-row"><button class="ed-btn ghost" id="s-more">⏺ Seguir grabando</button><button class="ed-btn red" id="s-end">' + (rec.saved ? 'Terminar' : 'Descartar') + '</button></div>';
         sheet(h);
-        $('s-x').onclick = $('s-more').onclick = function () { closeSheet(); if (!rec.saved) { recResume(); } else { rec = { on: false, items: [], track: [] }; saveRec(); recPanel(); recResume(); } };
+        $('sheet').querySelectorAll('[data-x]').forEach(function (b) { b.onclick = function () { exportRec(b.getAttribute('data-x')); }; });
+        $('s-x').onclick = $('s-more').onclick = function () { closeSheet(); if (rec.saved) { rec = { on: false, items: [], track: [] }; saveRec(); recDraw(); } recResume(); };
         $('s-end').onclick = function () {
             if (!rec.saved && rec.items.length && !confirm('¿Descartar la grabación sin guardarla?')) { return; }
             recClose();
         };
-        $('s-kmz').onclick = function () { exportRec('kmz'); };
-        $('s-kml').onclick = function () { exportRec('kml'); };
-        $('s-csv').onclick = function () { exportRec('csv'); };
         if (rec.saved) { return; }
         $('s-fiber').onchange = function () { $('s-fbox').style.display = this.checked ? 'block' : 'none'; };
         $('s-save').onclick = function () {
@@ -852,11 +873,14 @@
         stopGps(); clearInterval(tickTimer);
         rec = { on: false, items: [], track: [] }; saveRec();
         fix = null; meMarker = null; meCircle = null; trackLine = null;
+        recOpen = false;
         recLayer.clearLayers();
         closeSheet();
-        $('rec').className = ''; $('rec').innerHTML = '';
+        $('recbar').className = ''; $('recbar').innerHTML = '';
         $('tb').style.display = '';
+        map.invalidateSize();
         renderToolbox();
+        recStat();
     }
     /** Douglas-Peucker sencillo (metros aproximados) para que la fibra no lleve cientos de puntos del GPS. */
     function simplify(pts, tol) {
@@ -878,95 +902,105 @@
         return out;
     }
 
-    /* ---------------- exportar: KML, KMZ (zip), CSV ---------------- */
-    function xml(s) { return String(s === null || s === undefined ? '' : s).replace(/[<>&"']/g, function (c) { return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' }[c]; }); }
-    function kmlColor(hex) { var h = (hex || '#888888').replace('#', ''); return 'ff' + h.substr(4, 2) + h.substr(2, 2) + h.substr(0, 2); }
-    function stamp(t) { var d = new Date(t || Date.now()); function p(n) { return ('0' + n).slice(-2); } return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
-    function buildKml(name) {
-        var types = {};
-        rec.items.forEach(function (it) { types[it.type] = true; });
-        var k = '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2">\n<Document>\n<name>' + xml(name) + '</name>\n';
-        Object.keys(types).forEach(function (t) {
-            k += '<Style id="t-' + t + '"><IconStyle><color>' + kmlColor(colorOf(t)) + '</color><scale>0.9</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle><LabelStyle><scale>0.8</scale></LabelStyle></Style>\n';
-        });
-        k += '<Style id="recorrido"><LineStyle><color>ff4417ff</color><width>3</width></LineStyle></Style>\n';
-        k += '<Folder><name>Elementos</name>\n';
-        rec.items.forEach(function (it) {
-            k += '<Placemark><name>' + xml(it.code || typeOf(it.type).label) + '</name><description>' + xml(typeOf(it.type).label + (it.acc ? ' · GPS ±' + it.acc + ' m' : '') + ' · ' + stamp(it.t)) +
-                '</description><styleUrl>#t-' + it.type + '</styleUrl><ExtendedData><Data name="tipo"><value>' + xml(it.type) + '</value></Data><Data name="precision_m"><value>' + xml(it.acc) + '</value></Data></ExtendedData>' +
-                '<Point><coordinates>' + it.lng.toFixed(7) + ',' + it.lat.toFixed(7) + ',0</coordinates></Point></Placemark>\n';
-        });
-        k += '</Folder>\n';
-        if (rec.track.length > 1) {
-            k += '<Placemark><name>Recorrido GPS</name><description>' + Math.round(lengthOf(rec.track)) + ' m</description><styleUrl>#recorrido</styleUrl><LineString><tessellate>1</tessellate><coordinates>' +
-                rec.track.map(function (p) { return p[1].toFixed(7) + ',' + p[0].toFixed(7) + ',0'; }).join(' ') + '</coordinates></LineString></Placemark>\n';
-        }
-        return k + '</Document>\n</kml>\n';
+    /* ================= exportar: KMZ, KML, CSV, PDF (botón de arriba y al detener) ================= */
+    function stamp(t) { var d = new Date(t || Date.now()); function p(n) { return ('0' + n).slice(-2); } return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+    /** Lo que se exporta, en un formato común: puntos y líneas con lat/lng. */
+    function recDoc() {
+        return {
+            title: 'Recorrido GPS', name: 'recorrido-' + FtthExport.stamp(new Date(rec.started || Date.now())),
+            points: rec.items.map(function (it) {
+                return { name: it.code || typeOf(it.type).label, type: it.type, label: typeOf(it.type).label, lat: it.lat, lng: it.lng, acc: it.acc, t: it.t, color: colorOf(it.type) };
+            }),
+            lines: rec.track.length > 1 ? [{ name: 'Recorrido GPS', coords: rec.track.map(function (p) { return [p[0], p[1]]; }), color: '#ff1744', m: Math.round(lengthOf(rec.track)) }] : [],
+            info: [['Fecha', stamp(rec.started)], ['Duración', clock(elapsed())], ['Distancia', Math.round(lengthOf(rec.track)) + ' m'], ['Elementos', String(rec.items.length)]]
+        };
     }
-    function buildCsv() {
-        var rows = [['codigo', 'tipo', 'latitud', 'longitud', 'precision_m', 'fecha']];
-        rec.items.forEach(function (it) { rows.push([it.code || '', typeOf(it.type).label, it.lat.toFixed(7), it.lng.toFixed(7), it.acc === null || it.acc === undefined ? '' : it.acc, stamp(it.t)]); });
-        return '﻿' + rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n') + '\r\n';
-    }
-    var CRC = (function () { var t = [], c, n, k; for (n = 0; n < 256; n++) { c = n; for (k = 0; k < 8; k++) { c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; } t[n] = c >>> 0; } return t; })();
-    function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) { c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); } return (c ^ 0xFFFFFFFF) >>> 0; }
-    /** Zip sin compresión (suficiente para KMZ). */
-    function zip(files) {
-        var enc = new TextEncoder(), parts = [], central = [], offset = 0, d = new Date();
-        var time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
-        var date = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
-        files.forEach(function (f) {
-            var name = enc.encode(f.name), data = typeof f.data === 'string' ? enc.encode(f.data) : f.data, crc = crc32(data);
-            var h = new DataView(new ArrayBuffer(30));
-            h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
-            h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
-            h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
-            parts.push(new Uint8Array(h.buffer), name, data);
-            var c = new DataView(new ArrayBuffer(46));
-            c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
-            c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
-            c.setUint16(28, name.length, true); c.setUint16(30, 0, true); c.setUint16(32, 0, true); c.setUint16(34, 0, true); c.setUint16(36, 0, true);
-            c.setUint32(38, 0, true); c.setUint32(42, offset, true);
-            central.push(new Uint8Array(c.buffer), name);
-            offset += 30 + name.length + data.length;
-        });
-        var csize = central.reduce(function (s, p) { return s + p.length; }, 0);
-        var e = new DataView(new ArrayBuffer(22));
-        e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
-        e.setUint32(12, csize, true); e.setUint32(16, offset, true);
-        var all = parts.concat(central, [new Uint8Array(e.buffer)]);
-        var out = new Uint8Array(all.reduce(function (s, p) { return s + p.length; }, 0)), pos = 0;
-        all.forEach(function (p) { out.set(p, pos); pos += p.length; });
-        return out;
-    }
-    function b64(bytes) { var s = ''; for (var i = 0; i < bytes.length; i += 0x8000) { s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); } return btoa(s); }
-    function download(name, mime, bytes) {
-        if (window.KamsysAgent) {
-            if (typeof window.KamsysAgent.saveFile !== 'function' && typeof window.KamsysAgent.saveFile !== 'object') {
-                toast('Actualice Kamsys Agents para exportar archivos desde la app.', true, 8000); return;
+    function netDoc() {
+        var b = map.getBounds(), pts = [], lines = [];
+        Object.keys(elems).forEach(function (id) {
+            var e = elems[id];
+            if (e.g === 'Point' && b.contains(e.c)) {
+                pts.push({ name: e.cd || e.n || typeOf(e.t).label, type: e.t, label: typeOf(e.t).label, lat: e.c[0], lng: e.c[1], acc: null, t: null, color: colorOf(e.t) });
+            } else if (e.g === 'LineString' && e.c.some(function (c) { return b.contains(c); })) {
+                lines.push({ name: e.n || 'Fibra', coords: e.c, color: e.k || colorOf('cable'), m: e.m });
             }
-            window.KamsysAgent.saveFile(name, mime, b64(bytes));
-            return;
+        });
+        return { title: 'Red FTTH (vista del mapa)', name: 'red-ftth-' + FtthExport.stamp(), points: pts, lines: lines,
+            info: [['Fecha', stamp()], ['Elementos', String(pts.length)], ['Fibras', lines.length + ' (' + Math.round(lines.reduce(function (s, l) { return s + (l.m || lengthOf(l.coords)); }, 0)) + ' m)']] };
+    }
+    function exportDoc(d, kind) {
+        var kdoc = { name: d.title, points: d.points.map(function (p) {
+            return { name: p.name, desc: p.label + (p.acc ? ' · GPS ±' + p.acc + ' m' : '') + (p.t ? ' · ' + stamp(p.t) : ''), lat: p.lat, lng: p.lng, color: p.color,
+                folder: p.label, data: { tipo: p.type, precision_m: p.acc } };
+        }), lines: d.lines.map(function (l) { return { name: l.name, desc: (l.m || Math.round(lengthOf(l.coords))) + ' m', coords: l.coords, color: l.color, width: 3 }; }) };
+        var bytes;
+        if (kind === 'kml') { bytes = FtthExport.kml(kdoc); }
+        if (kind === 'kmz') { bytes = FtthExport.kmz(kdoc); }
+        if (kind === 'csv') {
+            var rows = [['codigo', 'tipo', 'latitud', 'longitud', 'precision_m', 'fecha']];
+            d.points.forEach(function (p) { rows.push([p.name, p.label, p.lat.toFixed(7), p.lng.toFixed(7), p.acc === null || p.acc === undefined ? '' : p.acc, p.t ? stamp(p.t) : '']); });
+            bytes = FtthExport.csv(rows);
         }
-        var url = URL.createObjectURL(new Blob([bytes], { type: mime }));
-        var a = document.createElement('a');
-        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        if (kind === 'pdf') {
+            var pdf = FtthExport.pdf({ footer: 'Kamsys Network · Portal KN · ' + d.title });
+            pdf.rect(0, 0, pdf.W, 64, { fill: '#0b2545' });
+            pdf.text(pdf.M, 18, d.title, { size: 18, bold: true, color: '#ffffff' });
+            pdf.text(pdf.M, 42, 'Kamsys Network · Documentación de la red FTTH', { size: 9, color: '#9ecbff' });
+            var y = 78;
+            d.info.forEach(function (r, i) {
+                var x = pdf.M + (i % 4) * 130;
+                pdf.text(x, y, r[0], { size: 7.5, color: '#6b7280' });
+                pdf.text(x, y + 10, r[1], { size: 11, bold: true });
+            });
+            FtthExport.sketch(pdf, { x: pdf.M, y: 112, w: pdf.W - 2 * pdf.M, h: 330 }, d.lines, d.points);
+            pdf.y = 456;
+            pdf.text(pdf.M, pdf.y, 'Elementos', { size: 12, bold: true, color: '#0b2545' });
+            pdf.y += 18;
+            pdf.table([{ t: '#', w: 26, align: 'right' }, { t: 'Código', w: 100 }, { t: 'Tipo', w: 120 }, { t: 'Latitud', w: 72, align: 'right' }, { t: 'Longitud', w: 72, align: 'right' },
+                { t: '± m', w: 34, align: 'right' }, { t: 'Fecha', w: 99 }],
+            d.points.map(function (p, i) { return [String(i + 1), p.name, p.label, p.lat.toFixed(6), p.lng.toFixed(6), p.acc === null || p.acc === undefined ? '' : String(p.acc), p.t ? stamp(p.t) : '']; }));
+            bytes = pdf.bytes();
+        }
+        var err = FtthExport.download(d.name + '.' + kind, FtthExport.MIME[kind], bytes);
+        toast(err ? esc(err) : (kind.toUpperCase() + ' listo: ' + esc(d.name) + '.' + kind), !!err, err ? 8000 : 3000);
     }
     function exportRec(kind) {
         if (!rec.items.length && rec.track.length < 2) { toast('No hay nada que exportar.', true); return; }
-        var d = new Date(rec.started || Date.now());
-        var base = 'recorrido-' + d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2) + ('0' + d.getDate()).slice(-2) + '-' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2);
-        var enc = new TextEncoder();
-        if (kind === 'kml') { download(base + '.kml', 'application/vnd.google-earth.kml+xml', enc.encode(buildKml(base))); }
-        if (kind === 'kmz') { download(base + '.kmz', 'application/vnd.google-earth.kmz', zip([{ name: 'doc.kml', data: buildKml(base) }])); }
-        if (kind === 'csv') { download(base + '.csv', 'text/csv', enc.encode(buildCsv())); }
+        exportDoc(recDoc(), kind);
     }
+    function closeExport() { $('exp-menu').className = ''; }
+    $('ed-exp-btn').onclick = function (ev) {
+        ev.stopPropagation();
+        var m = $('exp-menu');
+        if (m.className === 'open') { closeExport(); return; }
+        var hasRec = rec.items.length > 0 || rec.track.length > 1;
+        var h = '<p>¿Qué desea exportar?</p>';
+        h += '<label><input type="radio" name="exp-what" value="rec"' + (hasRec ? ' checked' : ' disabled') + '> Recorrido GPS' + (hasRec ? ' (' + rec.items.length + ' elem.)' : ' (no hay)') + '</label>';
+        h += '<label><input type="radio" name="exp-what" value="net"' + (hasRec ? '' : ' checked') + '> La red que se ve en el mapa</label>';
+        h += '<div class="exp-grid"><button data-x="kmz">KMZ<small>Google Earth</small></button><button data-x="kml">KML<small>Google Earth / QGIS</small></button>' +
+            '<button data-x="csv">CSV<small>Excel</small></button><button data-x="pdf">PDF<small>Para imprimir</small></button></div>';
+        m.innerHTML = h;
+        m.style.top = ($('ed-top').offsetHeight + 4) + 'px';
+        m.className = 'open';
+        m.querySelectorAll('[data-x]').forEach(function (b) {
+            b.onclick = function () {
+                var what = (m.querySelector('input[name=exp-what]:checked') || {}).value;
+                closeExport();
+                if (what === 'rec') { exportRec(b.getAttribute('data-x')); return; }
+                var d = netDoc();
+                if (!d.points.length && !d.lines.length) { toast('No hay elementos en esta parte del mapa: acerque o mueva el mapa.', true); return; }
+                exportDoc(d, b.getAttribute('data-x'));
+            };
+        });
+    };
+    document.addEventListener('click', function (ev) { var m = $('exp-menu'); if (m.className === 'open' && !m.contains(ev.target)) { closeExport(); } });
+
     // para las pruebas automáticas
-    window.__ftthEditor = { map: map, zip: zip, crc32: crc32, buildKml: buildKml, buildCsv: buildCsv, rec: function () { return rec; }, simplify: simplify };
+    window.__ftthEditor = { map: map, rec: function () { return rec; }, simplify: simplify, recDoc: recDoc, netDoc: netDoc };
 
     /* ---------------- inicio ---------------- */
     renderToolbox();
+    recStat();
     loadNet().catch(function () { toast('No se pudo cargar la red. Revise la conexión.', true); }).then(function () {
         var saved = store('ed-rec');
         if (saved && !saved.saved && saved.items && saved.items.length) {

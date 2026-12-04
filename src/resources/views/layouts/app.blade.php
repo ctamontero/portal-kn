@@ -32,12 +32,12 @@
             @if ($me->hasPermission('orders.own'))
                 <a href="{{ route('orders.mine') }}" @class(['on' => request()->routeIs('orders.mine')])>Mis órdenes</a>
             @endif
-            @if ($me->hasPermission('ftth.view'))
-                <a href="{{ route('ftth.map') }}" @class(['on' => request()->routeIs('ftth.*') && ! request()->routeIs('ftth.docs*', 'ftth.register*')])>Mapa FTTH</a>
-                <a href="{{ route('ftth.docs') }}" @class(['on' => request()->routeIs('ftth.docs*')])>Documentación de la red</a>
+            @if ($me->hasPermission('ftth.view') || $me->hasPermission('ftth.manage') || $me->hasPermission('ftth.register'))
+                {{-- 2.27 · «Documentación de la red» y «Registrar en la red» se unieron en el Dashboard FTTH --}}
+                <a href="{{ route('ftth.dashboard') }}" @class(['on' => request()->routeIs('ftth.dashboard*', 'ftth.docs*', 'ftth.register*')])>Dashboard FTTH</a>
             @endif
-            @if ($me->hasPermission('ftth.manage') || $me->hasPermission('ftth.register'))
-                <a href="{{ route('ftth.register') }}" @class(['on' => request()->routeIs('ftth.register*')])>Registrar en la red</a>
+            @if ($me->hasPermission('ftth.view'))
+                <a href="{{ route('ftth.map') }}" @class(['on' => request()->routeIs('ftth.*') && ! request()->routeIs('ftth.dashboard*', 'ftth.docs*', 'ftth.register*')])>Mapa FTTH</a>
             @endif
             {{-- 2.20 · oculto por ahora (PORTALKN_SITE_REQUESTS_MENU=true para mostrarlo); la pantalla sigue en /sitio/solicitudes --}}
             @if ($me->hasPermission('site.requests') && config('portalkn.site_requests_menu'))

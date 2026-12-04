@@ -637,6 +637,14 @@ do_update() {
   refresh_pool
   refresh_snippet
   verify
+  publish_https
+}
+
+# 2.27 · /portal por https dentro de Tailscale (no toca Nginx ni el SICF; si falla, el portal sigue por http)
+publish_https() {
+  step "HTTPS por Tailscale (solo /portal)"
+  install -m 750 "$PKG_DIR/deploy/tailscale-https.sh" "$APP_DIR/deploy/tailscale-https.sh" 2>/dev/null || true
+  bash "$PKG_DIR/deploy/tailscale-https.sh" || warn "No se pudo publicar por https: el portal sigue por http. Pruebe: sudo portalkn https"
 }
 
 do_uninstall() {

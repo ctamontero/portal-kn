@@ -15,7 +15,27 @@
     #ed-top a { color: #cfe3ff; text-decoration: none; font-size: 14px; white-space: nowrap; }
     #ed-top b { font-size: 15px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #ed-top select { max-width: 38vw; padding: 6px; border-radius: 8px; border: 0; font-size: 13px; }
-    #ed-rec-btn { border: 0; border-radius: 16px; padding: 6px 11px; font-size: 13px; font-weight: 700; background: #c62828; color: #fff; cursor: pointer; white-space: nowrap; }
+    .top-btn { border: 0; border-radius: 16px; padding: 7px 11px; font-size: 13px; font-weight: 700; background: #c62828; color: #fff; cursor: pointer; white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 6px; }
+    #ed-exp-btn { background: #1e88e5; }
+    @media (max-width: 520px) {
+        #ed-top { gap: 6px; padding: 7px 6px; }
+        #ed-top b { display: none; }
+        #ed-top select { max-width: 28vw; flex: 1; }
+        #ed-exp-btn .lbl { display: none; }
+        .top-btn { padding: 7px 9px; }
+    }
+    #ed-rec-btn .dot { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+    #ed-rec-btn.on { background: #fff; color: #c62828; box-shadow: 0 0 0 2px #ff5252; }
+    #ed-rec-btn.on .dot { background: #e53935; animation: blink 1s infinite; }
+    #ed-rec-btn.paused .dot { animation: none; background: #9e9e9e; }
+    #exp-menu { position: absolute; right: 8px; z-index: 1004; background: #fff; border-radius: 12px; box-shadow: 0 6px 22px rgba(0,0,0,.3); padding: 8px; width: 250px; display: none; }
+    #exp-menu.open { display: block; }
+    #exp-menu p { margin: 2px 4px 6px; font-size: 12px; color: #6b7280; }
+    #exp-menu label { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 4px; }
+    #exp-menu .exp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    #exp-menu .exp-grid button { border: 1px solid #cfd6e3; background: #f7f9fc; border-radius: 9px; padding: 9px 4px; font-weight: 700; font-size: 13px; cursor: pointer; }
+    #exp-menu .exp-grid button small { display: block; font-weight: 400; color: #6b7280; font-size: 10px; }
     #ed-secure { display: none; background: #fff3cd; color: #6b4e00; font-size: 13px; padding: 7px 10px; z-index: 1001; }
     #ed-secure a { color: #0b4f9c; font-weight: 600; }
     #ed-map { flex: 1; min-height: 120px; }
@@ -102,39 +122,48 @@
     #toast.err { background: #b71c1c; }
     #toast a, #toast button { color: #90caf9; background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; margin-left: 8px; text-decoration: underline; }
 
-    /* modo grabar */
-    #rec { position: absolute; left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 1000; background: #fff; border-radius: 14px;
-        box-shadow: 0 3px 16px rgba(0,0,0,.3); padding: 10px; display: none; max-width: 560px; margin: 0 auto; }
-    #rec.open { display: block; }
-    .rec-top { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
-    .rec-dot { width: 11px; height: 11px; border-radius: 50%; background: #c62828; animation: blink 1s infinite; }
-    .rec-dot.paused { animation: none; background: #9e9e9e; }
+    /* modo grabar: barra debajo de la de arriba */
     @keyframes blink { 50% { opacity: .2; } }
-    .rec-types { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0 4px; }
-    .rec-types .tb-ico { flex: none; margin: 0; }
-    .rec-place { font-size: 17px; padding: 14px; }
+    #recbar { display: none; background: #fff; border-bottom: 3px solid #e53935; padding: 6px 8px 8px; z-index: 1001; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+    #recbar.open { display: block; }
+    .rb-stat { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; flex-wrap: wrap; color: #b71c1c; }
+    .rb-stat span.s { color: #1d2433; flex: 1; min-width: 160px; }
+    .rb-stat label { display: flex; gap: 5px; align-items: center; font-weight: 500; color: #374151; }
+    .rb-stat button { border: 1px solid #cfd6e3; background: #fff; border-radius: 8px; padding: 4px 9px; font-size: 12px; cursor: pointer; }
+    .rb-types { display: flex; gap: 8px; overflow-x: auto; padding: 8px 2px 6px; scrollbar-width: thin; }
+    .rb-type { flex: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: #374151; cursor: pointer; width: 54px; }
+    .rb-type .tb-ico { margin: 0; }
+    .rb-type.on .tb-ico { outline: 3px solid #e53935; outline-offset: 2px; }
+    .rb-type.on { color: #b71c1c; font-weight: 700; }
+    .rb-act { display: flex; gap: 8px; align-items: center; }
+    .rb-act .num { font-size: 12px; white-space: nowrap; }
+    .rb-act .num b { font-family: ui-monospace, monospace; font-size: 13px; }
+    .rb-act .place { flex: 1; font-size: 16px; padding: 12px; }
 </style>
 </head>
 <body>
 <div id="ed">
     <div id="ed-top">
-        @if (! $config['app'] && $config['canView'])<a href="{{ route('ftth.map') }}">‹ Mapa</a>@endif
-        <b>Registrar en la red</b>
+        @if (! $config['app'] && ! $config['embed'])<a href="{{ $config['dashboard'] }}">‹ Dashboard</a>@endif
+        <b>Mapa de red</b>
         <select id="ed-project" aria-label="Despliegue">
             <option value="">Sin despliegue</option>
             @foreach ($config['projects'] as $p)<option value="{{ $p['id'] }}">{{ $p['label'] }}</option>@endforeach
         </select>
-        <button type="button" id="ed-rec-btn" title="Recorrer con el GPS y marcar elementos">⏺ Grabar</button>
+        <button type="button" id="ed-rec-btn" class="top-btn" title="Recorrer con el GPS y marcar elementos"><span class="dot"></span><span id="ed-rec-txt">Grabar</span></button>
+        <button type="button" id="ed-exp-btn" class="top-btn" title="Exportar a KMZ, KML, CSV o PDF">⤓<span class="lbl"> Exportar</span></button>
     </div>
+    <div id="recbar"></div>
     <div id="ed-secure"></div>
     <div id="ed-map"></div>
 </div>
 <div id="tb"></div>
 <div id="sheet"></div>
-<div id="rec"></div>
+<div id="exp-menu"></div>
 <div id="toast"></div>
-<script type="application/json" id="ed-config">@json($config + ['csrf' => csrf_token(), 'docs' => route('ftth.docs')])</script>
+<script type="application/json" id="ed-config">@json($config + ['csrf' => csrf_token(), 'docs' => route('ftth.dashboard')])</script>
 <script src="{{ asset('vendor/leaflet/leaflet.js') }}?v=1.9.4"></script>
+<script src="{{ asset('js/ftth-export.js') }}?v={{ config('portalkn.version') }}"></script>
 <script src="{{ asset('js/ftth-editor.js') }}?v={{ config('portalkn.version') }}"></script>
 </body>
 </html>

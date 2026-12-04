@@ -7,6 +7,7 @@
 #                               # copia aparte. No toca el portal en uso, sus datos ni el SICF.
 #    sudo portalkn aplicar      # publica exactamente lo verificado (respaldo, migraciones, pruebas)
 #    sudo portalkn estado       # qué versión está instalada, cuál se verificó y cuál hay en GitHub
+#    sudo portalkn https        # publica /portal por https en Tailscale (https://<servidor>.<tailnet>.ts.net/portal)
 #
 #  Opcional:  sudo portalkn verificar <rama|commit>   (por defecto: main)
 # =============================================================================
@@ -168,6 +169,7 @@ case "${1:-estado}" in
   verificar) shift || true; cmd_verificar "${1:-main}" ;;
   aplicar) cmd_aplicar ;;
   estado) cmd_estado ;;
-  -h|--help|ayuda) sed -n '2,13p' "$0" ;;
-  *) die "Uso: sudo portalkn {llave|verificar [rama]|aplicar|estado}" ;;
+  https) shift || true; f="${APP_DIR}/deploy/tailscale-https.sh"; [[ -f $f ]] || die "Falta ${f}: aplique la versión 2.27 o superior."; bash "$f" "$@" ;;
+  -h|--help|ayuda) sed -n '2,14p' "$0" ;;
+  *) die "Uso: sudo portalkn {llave|verificar [rama]|aplicar|estado|https}" ;;
 esac

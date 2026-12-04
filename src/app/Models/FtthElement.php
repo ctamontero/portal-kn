@@ -13,14 +13,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class FtthElement extends Model
 {
     public const TYPES = [
-        'central' => 'Central / nodo', 'olt' => 'OLT', 'odf' => 'ODF (distribuidor de fibra)',
+        'central' => 'Central / nodo', 'rack' => 'Rack', 'olt' => 'OLT', 'equipo' => 'Servidor / equipo core', 'odf' => 'ODF (distribuidor de fibra)',
         'nap' => 'Caja NAP', 'distribucion' => 'Caja de distribución', 'mufa' => 'Mufa / caja de empalme', 'splitter' => 'Splitter',
         'poste' => 'Poste', 'reserva' => 'Reserva de cable (coca)', 'registro' => 'Registro / cámara', 'cliente' => 'Cliente (ONT)',
         'cable' => 'Ruta de fibra', 'cobertura' => 'Zona de cobertura', 'otro' => 'Otro',
     ];
 
     /** 2.25 · Tipos «de unidad» (un punto en el mapa): se marcan con GPS o con un clic. */
-    public const UNIT_TYPES = ['central', 'olt', 'odf', 'mufa', 'distribucion', 'nap', 'splitter', 'poste', 'reserva', 'registro', 'cliente', 'otro'];
+    public const UNIT_TYPES = ['central', 'rack', 'olt', 'equipo', 'odf', 'mufa', 'distribucion', 'nap', 'splitter', 'poste', 'reserva', 'registro', 'cliente', 'otro'];
 
     /** 2.25 · Donde se hacen empalmes y se reparten hilos. */
     public const SPLICE_POINTS = ['central', 'odf', 'olt', 'mufa', 'distribucion', 'nap', 'splitter'];
@@ -53,7 +53,7 @@ class FtthElement extends Model
     public const STATUSES = ['active' => 'En servicio', 'planned' => 'Proyectado', 'retired' => 'Retirado'];
 
     public const COLORS = [
-        'central' => '#4a148c', 'olt' => '#6a1b9a', 'odf' => '#283593', 'nap' => '#1e88e5', 'distribucion' => '#3949ab', 'mufa' => '#f4511e',
+        'central' => '#4a148c', 'rack' => '#37474f', 'olt' => '#6a1b9a', 'equipo' => '#0d47a1', 'odf' => '#283593', 'nap' => '#1e88e5', 'distribucion' => '#3949ab', 'mufa' => '#f4511e',
         'splitter' => '#00897b', 'poste' => '#757575', 'reserva' => '#ff8f00', 'registro' => '#455a64', 'cliente' => '#2e7d32',
         'cable' => '#e53935', 'cobertura' => '#43a047', 'otro' => '#5d4037',
     ];

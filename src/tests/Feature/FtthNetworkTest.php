@@ -153,7 +153,7 @@ class FtthNetworkTest extends TestCase
             'points' => [[18.45, -69.60], [18.452, -69.60]]])->assertCreated();
         $loose = $this->reg(['type' => 'poste', 'code' => 'P-SUELTO', 'latitude' => 18.46, 'longitude' => -69.61])->json('id');
 
-        $this->get(route('ftth.docs'))->assertOk()->assertSee('Documentación de la red')->assertSee('Boca Chica Norte')->assertSee('1 elemento(s) de la red no están');
+        $this->get(route('ftth.docs.manage'))->assertOk()->assertSee('Documentación de la red')->assertSee('Boca Chica Norte')->assertSee('1 elemento(s) de la red no están');
         $this->get(route('ftth.docs.project', $p->id))->assertOk()
             ->assertSee('Materiales')->assertSee('Caja NAP')->assertSee('Furukawa NAP16')->assertSee('Cable de fibra ADSS')
             ->assertSee('<svg', false)->assertSee('CEN-1')->assertSee('F-10 · 12h')->assertSee('doc-map', false)
@@ -169,7 +169,7 @@ class FtthNetworkTest extends TestCase
             ->assertSessionHasErrors('finished_on');
 
         // el técnico registra pero no ve la documentación; la secretaría (solo ver) sí la ve
-        $this->actingAs($this->tech())->get(route('ftth.docs'))->assertForbidden();
+        $this->actingAs($this->tech())->get(route('ftth.docs.manage'))->assertForbidden();
         $this->actingAs($this->userWithRoles('secretaria'))->get(route('ftth.docs.project', $p->id))->assertOk()->assertDontSee('Editar despliegue');
     }
 

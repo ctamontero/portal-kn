@@ -189,7 +189,7 @@ class FtthNetwork
 
     /** Campos que se pueden cambiar desde el popup del editor. */
     public const EDITABLE = ['code', 'name', 'status', 'notes', 'address', 'total_ports', 'reserved_ports', 'splitter', 'network_level',
-        'brand', 'model', 'cable_type', 'fiber_count', 'slack_m', 'splice_capacity', 'mounting', 'ftth_project_id'];
+        'brand', 'model', 'cable_type', 'fiber_count', 'slack_m', 'splice_capacity', 'mounting', 'ftth_project_id', 'parent_id'];
 
     /** Cambia los datos (no la ubicación) conservando todo lo demás. */
     public function updateProps(User $by, FtthElement $element, array $changes): FtthElement

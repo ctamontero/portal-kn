@@ -395,3 +395,23 @@
 - **«Usar mi ubicación» en la PC:** los navegadores solo dan la ubicación en https. Si el portal se abre por http, el editor lo avisa y
   ofrece la dirección segura de Tailscale (`PORTALKN_SECURE_URL`, por omisión https://sicf-stg.tail2a78d5.ts.net/portal).
 - **«Mostrar contraseña»** en el inicio de sesión y en el cambio de contraseña.
+
+## 2.27.0 (03/12/2026) · Dashboard FTTH, HTTPS por Tailscale y modo grabar visible
+- **HTTPS dentro de Tailscale:** al instalar, el portal se publica en `https://<servidor>.<tailnet>.ts.net/portal` con
+  `tailscale serve` (solo la ruta `/portal`: el SICF no se toca ni queda expuesto). Quien entra por la IP de Tailscale con http pasa
+  solo a https; la red local sigue igual (`PORTALKN_FORCE_HTTPS=todos` cuando todas las PC tengan Tailscale). La API y la app no se
+  desvían. Comando: `sudo portalkn https` (y `sudo portalkn https --quitar`). Requisito: MagicDNS y «HTTPS Certificates» activados
+  en la consola de Tailscale.
+- **Dashboard FTTH** (une «Documentación de la red» y «Registrar en la red»): menú lateral (Resumen, Oficina, Rack principal,
+  Servidores, ODF/FDP, Cajas de empalme, Cajas de distribución, NAPs, Clientes finales, Mapa de red, Documentos, Reportes), filtros por
+  zona, nodo, estado y tipo, buscador, tarjetas con los totales, **esquema de la red** (Oficina → Rack → ODF → caja de empalme → caja de
+  distribución → NAP → clientes) con Agregar, Editar, Exportar y **Ver ruta**, **detalle del activo**, **inventario** con capacidad, uso y
+  estado (Activo, En uso ≥ 80 %, Disponible, Pendiente), y mapa de **cobertura** por zonas con clientes.
+- La jerarquía sale de lo registrado: «pertenece a» (se puede fijar al editar), las fibras entre elementos (si una fibra vieja no
+  guardó sus extremos, se buscan a menos de 25 m) y la cercanía para rack y equipos. Tipos nuevos: **Rack** y **Servidor / equipo core**.
+- Exportar desde el dashboard a **KMZ, KML, CSV y PDF** (reporte con totales, inventario y croquis).
+- **Mapa de red** (el editor) queda dentro del dashboard. En la app:
+  - **«Grabar» cambia a «Grabando»** (con el tiempo); tocarlo detiene. Debajo aparece la **barra con los iconos de los elementos**,
+    «Colocar aquí», la numeración, pausa y quitar el último.
+  - Botón **Exportar** al lado de Grabar: el recorrido o la red que se ve en el mapa, en **KMZ, KML, CSV o PDF**.
+  - Si la página no puede usar el GPS (http en un navegador), se explica en pantalla en vez de no hacer nada.

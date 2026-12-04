@@ -188,9 +188,16 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('ftth')->name('ftth.')->group(function () {
         $m = \App\Http\Controllers\Ftth\FtthController::class;
         $n = \App\Http\Controllers\Ftth\NetworkController::class;
-        // 2.25 · documentación de la red
+        // 2.27 · Dashboard FTTH (documentación + registro en la red)
+        $d = \App\Http\Controllers\Ftth\FtthDashboardController::class;
+        Route::middleware('permission:ftth.view|ftth.manage|ftth.register')->group(function () use ($d) {
+            Route::get('/dashboard', [$d, 'index'])->name('dashboard');
+            Route::get('/dashboard/datos', [$d, 'data'])->middleware('throttle:60,1,ftth-dashboard')->name('dashboard.data');
+        });
+        // 2.25 · documentación de la red (2.27: la portada es el Dashboard FTTH; los despliegues se gestionan aquí)
         Route::middleware('permission:ftth.view')->group(function () use ($n) {
-            Route::get('/documentacion', [$n, 'docs'])->name('docs');
+            Route::get('/documentacion', fn () => redirect()->route('ftth.dashboard'))->name('docs');
+            Route::get('/documentacion/despliegues', [$n, 'docs'])->name('docs.manage');
             Route::get('/documentacion/{project}', [$n, 'project'])->where('project', 'red|[0-9]+')->name('docs.project');
             Route::get('/documentacion/{project}/diagrama.svg', [$n, 'diagramSvg'])->where('project', 'red|[0-9]+')->name('docs.diagram');
             Route::get('/fotos/{photo}', [$n, 'photo'])->whereNumber('photo')->name('photos.show');

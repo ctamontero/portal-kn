@@ -20,11 +20,14 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.26.0',
+    'version' => '2.27.0',
 
     // 2.26 · Dirección https del portal (Tailscale). Los navegadores solo dan la ubicación en https: si el portal se abre por
     // http, el editor de la red ofrece abrirse aquí. Vacío = no se ofrece.
     'secure_url' => rtrim((string) env('PORTALKN_SECURE_URL', 'https://sicf-stg.tail2a78d5.ts.net/portal'), '/'),
+    // 2.27 · Enviar a la dirección https a quien entra por http: «no», «tailscale» (solo quien entra por una IP de Tailscale
+    // 100.64.0.0/10) o «todos». Lo pone «sudo portalkn https» cuando la publicación por https funciona.
+    'force_https' => strtolower((string) env('PORTALKN_FORCE_HTTPS', 'no')),
 
     /* Órdenes de campo: minutos sin marcar el siguiente paso antes de avisar al técnico. */
     'orders' => [
