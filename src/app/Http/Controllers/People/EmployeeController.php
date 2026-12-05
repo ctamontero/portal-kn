@@ -95,6 +95,14 @@ class EmployeeController extends Controller
         return back()->with($r['status'] === 'ok' ? 'status' : 'warning', $r['message']);
     }
 
+    /** 2.28.2 · Enlazar ya esta ficha, diciendo por qué no se pudo si es el caso. */
+    public function linkSicfOne(Employee $employee, \App\Domain\People\SicfEmployeeLinker $linker): RedirectResponse
+    {
+        $r = $linker->linkNow($employee);
+
+        return back()->with($r['linked'] ? 'status' : 'warning', $r['message']);
+    }
+
     public function status(Request $request, Employee $employee): RedirectResponse
     {
         $data = $request->validate([

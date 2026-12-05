@@ -344,6 +344,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/empleados/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
             Route::put('/empleados/{employee}/estado', [EmployeeController::class, 'status'])->name('employees.status');
             Route::post('/empleados/enlazar-sicf', [EmployeeController::class, 'linkSicf'])->name('employees.sicf-link');
+            Route::post('/empleados/{employee}/enlazar-sicf', [EmployeeController::class, 'linkSicfOne'])->name('employees.sicf-link-one');
             Route::put('/empleados/{employee}/usuario', [EmployeeController::class, 'linkUser'])->middleware('permission:users.manage')->name('employees.user');
         });
     });

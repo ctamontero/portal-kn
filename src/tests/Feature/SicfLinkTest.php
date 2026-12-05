@@ -44,6 +44,25 @@ class SicfLinkTest extends TestCase
         Http::assertSent(fn ($r) => $r->hasHeader('X-KN-Signature') && str_contains($r->url(), 'api/portal/v1/employees'));
     }
 
+    public function test_enlazar_ahora_enlaza_al_instante_o_dice_por_que_no(): void
+    {
+        $admin = $this->userWithRoles('superusuario');
+        $nuevo = Employee::factory()->create(['document_number' => '00115961708', 'status' => 'active']);
+        $doble = Employee::factory()->create(['document_number' => '40211112222']);
+        $data = [['id' => 13, 'document_number' => '402-1111222-2'], ['id' => 14, 'document_number' => '40211112222']];
+        Http::fake(function () use (&$data) {
+            return Http::response(['success' => true, 'data' => $data]);
+        });
+
+        $this->actingAs($admin)->post(route('people.employees.sicf-link-one', $nuevo))->assertSessionHas('warning', fn ($m) => str_contains($m, 'no tiene ningún empleado con la cédula'));
+        $this->post(route('people.employees.sicf-link-one', $doble))->assertSessionHas('warning', fn ($m) => str_contains($m, 'aparece 2 veces'));
+        $this->assertNull($nuevo->fresh()->sicf_employee_id);
+
+        $data[] = ['id' => 77, 'document_number' => '001-1596170-8']; // ya creado en el SICF
+        $this->post(route('people.employees.sicf-link-one', $nuevo))->assertSessionHas('status', fn ($m) => str_contains($m, 'n.º 77'));
+        $this->assertSame(77, $nuevo->fresh()->sicf_employee_id);
+    }
+
     public function test_payslips_link_the_employee_on_first_visit(): void
     {
         $e = Employee::factory()->create(['document_number' => '00112345678']);
