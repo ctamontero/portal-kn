@@ -440,3 +440,12 @@
   - la cédula está repetida en el SICF;
   - ese empleado del SICF ya está enlazado con otra ficha.
 - Antes el botón corría el enlace general y solo mostraba los totales («Fichas enlazadas: 0»).
+
+## 2.29.0 (05/12/2026) · Comprobantes de pago de todos los empleados
+- **Personal → Empleados → Comprobantes de pago** (también en el menú y en la ficha de cada empleado): los volantes de todos los
+  empleados, de la nómina (SICF, en vivo) y del portal anterior; cada uno se ve y se **imprime** con el formato de la empresa
+  (datos del empleado, ingresos, descuentos, neto y firmas).
+- **Imprimir todos los de un período** de una vez (uno por página, con el total neto).
+- Permiso nuevo `payroll.payslips` («Ver e imprimir los comprobantes de pago de todos los empleados»): lo tienen los superusuarios;
+  **no está en ningún rol por omisión**: se asigna al rol Gerente o a un gerente en particular (Administración → Roles / Usuarios).
+- Cada consulta o impresión de volantes ajenos queda en la auditoría.

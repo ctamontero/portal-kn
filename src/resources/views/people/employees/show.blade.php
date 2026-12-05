@@ -7,7 +7,10 @@
         <p class="muted"><span class="mono">{{ $employee->code }}</span> · {{ $employee->position_title ?? 'Sin puesto' }}{{ $employee->department ? ' · '.$employee->department : '' }}
             · <span @class(['badge', 'ok' => $employee->status === 'active', 'bad' => $employee->status === 'terminated', 'off' => in_array($employee->status, ['inactive', 'suspended'])])>{{ $employee->statusLabel() }}</span>
             @if ($employee->legacy_employee_id) · <span class="badge">Migrado del portal anterior</span>@endif</p></div>
-    <a class="btn ghost" href="{{ route('people.employees.index') }}">Volver</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        @can('payroll.payslips')<a class="btn" href="{{ route('people.payslips.employee', $employee) }}">Comprobantes de pago</a>@endcan
+        <a class="btn ghost" href="{{ route('people.employees.index') }}">Volver</a>
+    </div>
 </div>
 
 <div class="grid g2" style="align-items:start">

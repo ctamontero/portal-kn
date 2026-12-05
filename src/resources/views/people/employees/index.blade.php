@@ -4,9 +4,12 @@
 @php($tabs = ['active' => 'Activos', 'suspended' => 'Suspendidos', 'inactive' => 'Inactivos', 'terminated' => 'Desvinculados', 'todos' => 'Todos'])
 <div class="head">
     <div><h1>Empleados</h1><p class="muted">Ficha operativa. Salario, banco y nómina se manejan en el SICF.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+    @can('payroll.payslips')<a class="btn ghost" href="{{ route('people.payslips.index') }}">Comprobantes de pago</a>@endcan
     @can('employees.manage')<div style="display:flex;gap:8px">
         <form method="post" action="{{ route('people.employees.sicf-link') }}">@csrf<button class="btn ghost" type="submit">Enlazar con el SICF</button></form>
         <a class="btn" href="{{ route('people.employees.create') }}">Nuevo empleado</a></div>@endcan
+    </div>
 </div>
 <div class="tabs">
     @foreach ($tabs as $value => $label)

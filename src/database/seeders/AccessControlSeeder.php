@@ -30,6 +30,8 @@ class AccessControlSeeder extends Seeder
         'employees.view' => ['personal', 'Ver empleados (ficha operativa)'],
         'employees.manage' => ['personal', 'Registrar y editar empleados, cambiar su estado'],
         'employees.view_personal' => ['personal', 'Ver y editar datos personales (cédula, teléfono, correo, dirección)'],
+        // 2.29 · no va en ningún rol por omisión: los superusuarios lo tienen; a la gerencia se le asigna en Administración → Roles
+        'payroll.payslips' => ['personal', 'Ver e imprimir los comprobantes de pago (volantes) de todos los empleados'],
         // Fase 3
         'orders.view' => ['ordenes', 'Ver todas las órdenes de trabajo'],
         'orders.manage' => ['ordenes', 'Asignar, posponer, cancelar y completar órdenes; sincronizar con DomISP'],

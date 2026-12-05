@@ -67,11 +67,14 @@
             @endif
             </details>
         @endif
-        @if ($me->hasPermission('employees.view') || $me->hasPermission('leave.approve') || $me->hasPermission('attendance.view') || $me->hasPermission('performance.view'))
+        @if ($me->hasPermission('employees.view') || $me->hasPermission('leave.approve') || $me->hasPermission('attendance.view') || $me->hasPermission('performance.view') || $me->hasPermission('payroll.payslips'))
             <details class="menu-grupo" data-grupo="personal">
             <summary class="menu-seccion">Personal</summary>
             @if ($me->hasPermission('employees.view'))
                 <a href="{{ route('people.employees.index') }}" @class(['on' => request()->routeIs('people.employees.*')])>Empleados</a>
+            @endif
+            @if ($me->hasPermission('payroll.payslips'))
+                <a href="{{ route('people.payslips.index') }}" @class(['on' => request()->routeIs('people.payslips.*')]) style="padding-left:22px">Comprobantes de pago</a>
             @endif
             @if ($me->hasPermission('leave.approve'))
                 @php($pendingLeave = \App\Models\LeaveRequest::where('status', 'pending')->count())

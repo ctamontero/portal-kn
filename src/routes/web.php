@@ -334,6 +334,15 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // Fase 2 · Personal
     Route::prefix('personal')->name('people.')->group(function () {
+        // 2.29 · comprobantes de pago de todos los empleados (superusuarios y gerencia con el permiso)
+        Route::middleware(['permission:payroll.payslips', 'throttle:60,1,payroll-payslips'])->group(function () {
+            $ps = \App\Http\Controllers\People\EmployeePayslipController::class;
+            Route::get('/comprobantes', [$ps, 'index'])->name('payslips.index');
+            Route::get('/comprobantes/imprimir', [$ps, 'batch'])->name('payslips.batch');
+            Route::get('/empleados/{employee}/comprobantes', [$ps, 'employee'])->whereNumber('employee')->name('payslips.employee');
+            Route::get('/empleados/{employee}/comprobantes/{payslip}', [$ps, 'show'])->whereNumber(['employee', 'payslip'])->name('payslips.show');
+            Route::get('/empleados/{employee}/comprobantes/anterior/{entry}', [$ps, 'legacy'])->whereNumber(['employee', 'entry'])->name('payslips.legacy');
+        });
         Route::middleware('permission:employees.view')->group(function () {
             Route::get('/empleados', [EmployeeController::class, 'index'])->name('employees.index');
             Route::get('/empleados/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('employees.show');
