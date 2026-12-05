@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Log;
  */
 class SicfEmployeeLinker
 {
+    /** @var array<string, list<int>> cédulas del SICF de la última consulta (para explicar por qué no se enlazó) */
+    private array $lastDirectory = [];
+
     public function __construct(private readonly SicfClient $sicf, private readonly EmployeeService $employees)
     {
     }
@@ -48,6 +51,7 @@ class SicfEmployeeLinker
                 $byDocument[$doc][] = (int) $row['id'];
             }
         }
+        $this->lastDirectory = $byDocument;
         $linked = 0;
         $query = Employee::query()->whereNull('sicf_employee_id')->whereNotNull('document_number');
         if ($document) {
@@ -64,7 +68,47 @@ class SicfEmployeeLinker
         $pending = Employee::where('status', 'active')->whereNull('sicf_employee_id')->count();
 
         return ['status' => 'ok', 'linked' => $linked, 'pending' => $pending,
-            'message' => "Fichas enlazadas con el SICF: {$linked}. Activas sin enlazar: {$pending}."];
+            'message' => "Fichas enlazadas con el SICF: {$linked}. Activas sin enlazar: {$pending}."
+                .($pending > 0 ? ' Las que siguen sin enlazar no tienen un empleado con su cédula en el SICF (o está repetido o ya enlazado): ábralas y toque «Enlazar ahora» para ver el motivo.' : '')];
+    }
+
+    /**
+     * 2.28.2 · «Enlazar ahora» desde la ficha: consulta el SICF en el momento y, si no puede enlazar,
+     * dice exactamente por qué (no existe en el SICF, cédula repetida, ya enlazado a otra ficha o
+     * conexión). Sin la espera de 10 minutos del enlace al abrir los volantes.
+     *
+     * @return array{linked: bool, message: string}
+     */
+    public function linkNow(Employee $employee): array
+    {
+        if ($employee->sicf_employee_id) {
+            return ['linked' => true, 'message' => "Ya estaba enlazada con el empleado n.º {$employee->sicf_employee_id} del SICF."];
+        }
+        if (! $employee->document_number) {
+            return ['linked' => false, 'message' => 'La ficha no tiene cédula: agréguela y vuelva a tocar «Enlazar ahora».'];
+        }
+
+        $r = $this->linkAll($employee->document_number);
+        if ($r['status'] !== 'ok') {
+            return ['linked' => false, 'message' => $r['message']];
+        }
+        if ($employee->refresh()->sicf_employee_id) {
+            return ['linked' => true, 'message' => "Ficha enlazada con el empleado n.º {$employee->sicf_employee_id} del SICF: ya puede ver sus volantes."];
+        }
+
+        $ids = array_values(array_unique($this->lastDirectory[$employee->document_number] ?? []));
+        $cedula = $employee->formattedDocument() ?: $employee->document_number;
+        if ($ids === []) {
+            return ['linked' => false, 'message' => "El SICF no tiene ningún empleado con la cédula {$cedula}. Créelo primero en el SICF "
+                .'(Nómina › Empleados › Nuevo empleado, con esa misma cédula, su salario y su fecha de ingreso) y vuelva a tocar «Enlazar ahora»: se enlaza al instante.'];
+        }
+        if (count($ids) > 1) {
+            return ['linked' => false, 'message' => "La cédula {$cedula} aparece ".count($ids).' veces en el SICF (empleados n.º '.implode(', ', $ids).'). Deje una sola en el SICF y vuelva a intentarlo.'];
+        }
+        $other = Employee::where('sicf_employee_id', $ids[0])->first();
+
+        return ['linked' => false, 'message' => "El empleado n.º {$ids[0]} del SICF ya está enlazado con la ficha de "
+            .($other?->fullName() ?? 'otra persona').'. Revise cuál de las dos fichas es la correcta.'];
     }
 
     /** Intenta enlazar una ficha (como mucho una vez cada 10 minutos). */

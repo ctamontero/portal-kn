@@ -433,3 +433,10 @@
 - **App:** al finalizar un recorrido (Mapeo de elementos FTTH) la ventana para nombrarlo y **guardarlo** quedaba reducida a una franja y
   no se veía el botón. El navegador interno de la app calcula mal la altura «vh»: el mapeo, el editor, el dashboard y el Mapa FTTH ya no
   dependen de ella.
+
+## 2.28.2 (05/12/2026) · «Enlazar ahora» con el SICF al instante y con el motivo
+- En la ficha del empleado, **«Enlazar ahora»** consulta el SICF en el momento solo para esa ficha. Si no puede enlazar, dice por qué:
+  - el SICF no tiene un empleado con esa cédula: hay que crearlo primero en el SICF, en Nómina › Empleados;
+  - la cédula está repetida en el SICF;
+  - ese empleado del SICF ya está enlazado con otra ficha.
+- Antes el botón corría el enlace general y solo mostraba los totales («Fichas enlazadas: 0»).

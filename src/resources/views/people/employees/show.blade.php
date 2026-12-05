@@ -104,10 +104,10 @@
                 <p style="margin:0"><span class="badge ok">Enlazado</span> Empleado n.º {{ $employee->sicf_employee_id }} en el SICF
                     desde {{ $employee->sicf_linked_at?->format('d/m/Y H:i') }}.</p>
             @else
-                <p class="muted" style="margin:0">Pendiente. Se enlaza solo (cada día y cuando abre sus volantes) cuando el SICF reconoce la cédula
-                    {{ $personal && $employee->formattedDocument() ? $employee->formattedDocument() : '' }} en su registro de nómina.
+                <p class="muted" style="margin:0">Pendiente. Se enlaza cuando el SICF tiene un empleado con la cédula
+                    {{ $personal && $employee->formattedDocument() ? $employee->formattedDocument() : '' }} en Nómina › Empleados. Si es nuevo, créelo primero en el SICF y toque «Enlazar ahora» (también se enlaza solo cada día y al abrir sus volantes).
                     @if ($personal && ! $employee->document_number)<br><b>Falta la cédula:</b> sin ella no se puede enlazar.@endif</p>
-                @can('employees.manage')<form method="post" action="{{ route('people.employees.sicf-link') }}" style="margin-top:8px">@csrf<button class="btn ghost sm" type="submit">Enlazar ahora</button></form>@endcan
+                @can('employees.manage')<form method="post" action="{{ route('people.employees.sicf-link-one', $employee) }}" style="margin-top:8px">@csrf<button class="btn ghost sm" type="submit">Enlazar ahora</button></form>@endcan
             @endif
         </div>
     </div>
