@@ -6,6 +6,8 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Registrar en la red · Portal KN</title>
 <link rel="icon" href="{{ asset('favicon.ico') }}">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ asset('img/icon-192.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
 <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}?v=1.9.4">
 <style>
     * { box-sizing: border-box; }
@@ -72,7 +74,7 @@
     @media (max-width: 640px) {
         #tb { left: 6px; right: 6px; top: auto; bottom: calc(6px + env(safe-area-inset-bottom)); width: auto; }
         .tb-icons { grid-template-columns: repeat(7, 1fr); }
-        #sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 72vh; border-radius: 16px 16px 0 0;
+        #sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: calc(100% - 70px); border-radius: 16px 16px 0 0;
             padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
     }
     .ed-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 10px; padding: 10px 13px; font-size: 14px;

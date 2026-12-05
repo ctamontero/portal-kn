@@ -6,6 +6,8 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Mapeo de elementos FTTH · Portal KN</title>
 <link rel="icon" href="{{ asset('favicon.ico') }}">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ asset('img/icon-192.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
 <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}?v=1.9.4">
 <style>
     * { box-sizing: border-box; }
@@ -44,7 +46,7 @@
     .chip { border: 1px solid #cfd6e3; background: #fff; border-radius: 8px; padding: 2px 7px; font-size: 11px; cursor: pointer; }
     #map { flex: 1; min-height: 120px; }
     #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1500; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -6px 26px rgba(0,0,0,.3);
-        padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); max-height: 86vh; overflow: auto; display: none; }
+        padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); max-height: calc(100% - 50px); overflow: auto; display: none; }
     #sheet.open { display: block; }
     #shade { position: fixed; inset: 0; background: rgba(0,0,0,.35); z-index: 1400; display: none; }
     #shade.open { display: block; }

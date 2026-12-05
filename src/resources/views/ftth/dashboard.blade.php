@@ -6,6 +6,8 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Dashboard FTTH · Portal KN</title>
 <link rel="icon" href="{{ asset('favicon.ico') }}">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ asset('img/icon-192.png') }}">
+<link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
 <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}?v=1.9.4">
 <style>
     @font-face { font-family: Inter; src: url('{{ asset('fonts/inter-400.woff') }}') format('woff'); font-weight: 400; font-display: swap; }
@@ -202,7 +204,7 @@
     /* ventana (editar) */
     #modal { position: fixed; inset: 0; background: rgba(8,20,45,.45); z-index: 1500; display: none; align-items: center; justify-content: center; padding: 14px; }
     #modal.open { display: flex; }
-    #modal .box { background: #fff; border-radius: 10px; width: 560px; max-width: 100%; max-height: 92vh; overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+    #modal .box { background: #fff; border-radius: 10px; width: 560px; max-width: 100%; max-height: calc(100% - 24px); overflow: auto; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
     #modal .box .ph { position: sticky; top: 0; z-index: 1; }
     #modal .body { padding: 14px; }
     .f { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

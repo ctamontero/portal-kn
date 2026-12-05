@@ -427,3 +427,9 @@
   fecha, duración, distancia y elementos; descarga de los cuatro archivos (también desde la app), vista en el mapa, **Agregar a la red**
   (gerencia, una sola vez) y eliminar (el dueño o la gerencia).
 - Las páginas del portal abiertas desde la app se ven sin el menú lateral del portal, y el teléfono no se desvía a https.
+
+## 2.28.1 (04/12/2026) · Ícono K-AGNT y ventanas en la app
+- Ícono nuevo (K-AGNT) en la pestaña del navegador, al guardar el portal en la pantalla de inicio del teléfono y en todas las páginas.
+- **App:** al finalizar un recorrido (Mapeo de elementos FTTH) la ventana para nombrarlo y **guardarlo** quedaba reducida a una franja y
+  no se veía el botón. El navegador interno de la app calcula mal la altura «vh»: el mapeo, el editor, el dashboard y el Mapa FTTH ya no
+  dependen de ella.
