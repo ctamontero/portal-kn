@@ -147,6 +147,8 @@
                     refresh();
                     if (f.el.g === 'Point') { map.setView(f.el.c, 18); } else { map.fitBounds(f.lyr.getBounds(), { maxZoom: 18 }); }
                     f.lyr.openPopup();
+                } else if (cfg.near) {
+                    nearby(cfg.near);
                 } else if (items.length && !sessionStorage.getItem('ftth-view')) {
                     var b = group.getBounds();
                     if (b.isValid()) { map.fitBounds(b, { maxZoom: 16 }); }
@@ -160,7 +162,7 @@
     // Recordar la vista durante la sesión
     try {
         var saved = JSON.parse(sessionStorage.getItem('ftth-view') || 'null');
-        if (saved && !cfg.focus) { map.setView(saved.c, saved.z); }
+        if (saved && !cfg.focus && !cfg.near) { map.setView(saved.c, saved.z); }
     } catch (e) { /* sin almacenamiento */ }
     map.on('moveend', function () {
         try { sessionStorage.setItem('ftth-view', JSON.stringify({ c: map.getCenter(), z: map.getZoom() })); } catch (e) { /* nada */ }
@@ -208,6 +210,41 @@
             })
             .catch(function () { out.textContent = 'No se pudo consultar.'; });
     }
+    /* ---------------- 2.31 · NAP cerca del técnico (?cerca=lat,lng) ---------------- */
+    var nearLayer = L.layerGroup().addTo(map);
+    function nearby(p) {
+        var out = document.getElementById('ftth-near-result');
+        var ll = [p.lat, p.lng];
+        map.setView(ll, 17);
+        L.circle(ll, { radius: p.radius, color: '#173d91', weight: 1, fillOpacity: 0.06 }).addTo(nearLayer);
+        L.circleMarker(ll, { radius: 9, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 }).addTo(nearLayer).bindTooltip('Usted está aquí');
+        fetch(cfg.nearUrl + '?lat=' + p.lat + '&lng=' + p.lng + '&radio=' + p.radius, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+            .then(function (res) {
+                var j = res.j;
+                if (!res.ok) { out.innerHTML = '<span class="badge bad">' + esc(j.message || 'Error') + '</span>'; return; }
+                if (!j.naps.length) { out.textContent = 'No hay cajas NAP registradas a ' + j.radius_m + ' m de este punto.'; return; }
+                var h = '<p style="margin:0 0 6px"><strong>' + j.naps.length + '</strong> caja(s) · <strong>' + j.free_total + '</strong> puerto(s) libre(s)</p>' +
+                    '<table><tr><th>NAP</th><th>Distancia</th><th>Libres</th><th></th></tr>';
+                var bounds = [ll];
+                j.naps.forEach(function (n) {
+                    var color = { ok: '#2e7d32', few: '#f9a825', full: '#c62828' }[n.state] || '#90a4ae';
+                    var nl = [n.latitude, n.longitude];
+                    bounds.push(nl);
+                    L.polyline([ll, nl], { color: color, weight: 2, dashArray: '4 6' }).addTo(nearLayer)
+                        .bindTooltip(esc(n.label) + ' · ' + n.distance_m + ' m · ' + n.free_ports + '/' + (n.total_ports || '—') + ' libres');
+                    L.circleMarker(nl, { radius: 12, color: color, weight: 3, fill: false }).addTo(nearLayer);
+                    h += '<tr><td><a href="' + showUrl(n.id) + '">' + esc(n.label) + '</a>' + (n.status !== 'active' ? ' <span class="badge off">fuera de servicio</span>' : '') +
+                        (n.splitter ? '<div class="muted">' + esc(n.splitter) + '</div>' : '') + '</td><td>' + n.distance_m + ' m</td>' +
+                        '<td><span class="badge ' + ({ ok: 'ok', few: 'warn', full: 'bad' }[n.state] || 'off') + '">' + n.free_ports + '/' + (n.total_ports || '—') + '</span></td>' +
+                        '<td><a href="' + esc(n.directions_url) + '" target="_blank" rel="noopener">Cómo llegar</a></td></tr>';
+                });
+                out.innerHTML = h + '</table>';
+                map.fitBounds(bounds, { padding: [30, 30], maxZoom: 18 });
+            })
+            .catch(function () { out.textContent = 'No se pudo consultar.'; });
+    }
+
     var feasFound = document.getElementById('ftth-feas-found');
     document.getElementById('ftth-feas-form').addEventListener('submit', function (ev) {
         ev.preventDefault();

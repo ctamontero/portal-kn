@@ -30,11 +30,36 @@ class FtthController extends Controller
 
     public function map(Request $request): View
     {
+        // 2.31 · ?cerca=lat,lng[&radio=300]: el mapa abre en ese punto con las NAP a ese radio
+        $near = null;
+        if (preg_match('/^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$/', (string) $request->query('cerca'), $m)
+            && abs((float) $m[1]) <= 90 && abs((float) $m[2]) <= 180) {
+            $near = ['lat' => (float) $m[1], 'lng' => (float) $m[2], 'radius' => max(50, min(1000, $request->integer('radio') ?: 300))];
+        }
+
         return view('ftth.map', [
             'settings' => FtthSetting::current(),
             'canManage' => $request->user()->hasPermission('ftth.manage'),
             'counts' => FtthElement::query()->selectRaw('type, count(*) n')->groupBy('type')->pluck('n', 'type'),
             'focus' => $request->integer('elemento') ?: null,
+            'near' => $near,
+        ]);
+    }
+
+    /** 2.31 · NAP a un radio de un punto (por defecto 300 m), con distancia y puertos libres. */
+    public function near(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'], 'lng' => ['required', 'numeric', 'between:-180,180'],
+            'radio' => ['nullable', 'integer', 'between:50,1000'],
+        ]);
+        $radius = (int) ($data['radio'] ?? 300);
+        $naps = $this->ftth->nearbyNaps((float) $data['lat'], (float) $data['lng'], $radius, 40);
+
+        return response()->json([
+            'latitude' => (float) $data['lat'], 'longitude' => (float) $data['lng'], 'radius_m' => $radius,
+            'naps' => $naps->map(fn ($n) => $this->ftth->napRow($n))->all(),
+            'free_total' => $naps->sum(fn ($n) => $n->status === 'active' ? $n->freePorts() : 0),
         ]);
     }
 

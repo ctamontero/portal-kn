@@ -19,6 +19,13 @@
 <div class="ftth-wrap">
     <div id="ftth-map" class="ftth-map"></div>
     <aside class="ftth-panel">
+        @if ($near)
+        <div class="card" id="ftth-near-card">
+            <h2>Cajas NAP a {{ $near['radius'] }} m</h2>
+            <p class="muted small" style="margin:0 0 6px">Desde la ubicación enviada ({{ number_format($near['lat'], 5) }}, {{ number_format($near['lng'], 5) }}).</p>
+            <div id="ftth-near-result" class="small">Buscando…</div>
+        </div>
+        @endif
         <div class="card">
             <h2>Factibilidad</h2>
             <form id="ftth-feas-form" style="display:flex;gap:6px">
@@ -70,6 +77,7 @@
     'data' => route('ftth.data'), 'feasibility' => route('ftth.feasibility'),
     'show' => route('ftth.elements.show', 0), 'create' => $canManage ? route('ftth.elements.create') : null,
     'center' => [$settings->center_lat, $settings->center_lng], 'zoom' => $settings->zoom, 'focus' => $focus,
+    'near' => $near, 'nearUrl' => route('ftth.near'),
 ];
 @endphp
 <script id="ftth-config" type="application/json">{!! json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) !!}</script>

@@ -48,11 +48,17 @@ class MobileWebLoginController extends Controller
         if (! $page || ! self::allowed($user, $page)) {
             return response()->json(['message' => 'No tiene acceso a esa parte del portal.'], 403);
         }
+        // 2.31 · el Mapa FTTH puede abrir en un punto con las NAP cercanas (botón «Ubicación» del lanzador Kamsys MDM)
+        $extra = [];
+        if ($to === 'ftth.map' && $request->filled(['lat', 'lng'])) {
+            $p = $request->validate(['lat' => ['numeric', 'between:-90,90'], 'lng' => ['numeric', 'between:-180,180'], 'radio' => ['nullable', 'integer', 'between:50,1000']]);
+            $extra = ['cerca' => round((float) $p['lat'], 6).','.round((float) $p['lng'], 6), 'radio' => (int) ($p['radio'] ?? 300)];
+        }
         $nonce = Str::random(40);
         Cache::put('web-login:'.$nonce, $user->id, now()->addMinutes(2));
-        $audit->record('mobile.web_link', $user, $user, null, ['to' => $to]);
+        $audit->record('mobile.web_link', $user, $user, null, ['to' => $to] + $extra);
 
-        return response()->json(['url' => URL::temporarySignedRoute('mobile.web-login', now()->addMinutes(2), ['n' => $nonce, 'to' => $to])]);
+        return response()->json(['url' => URL::temporarySignedRoute('mobile.web-login', now()->addMinutes(2), ['n' => $nonce, 'to' => $to] + $extra)]);
     }
 
     public function enter(Request $request): RedirectResponse
@@ -69,6 +75,8 @@ class MobileWebLoginController extends Controller
         $request->session()->put('kamsys_app', true);
 
         // 2.28 · marca del teléfono: el portal no lo desvía a https (la sesión de la app vive en la dirección que ella usa)
-        return redirect()->route($page[0])->withCookie(cookie('kn_app', '1', 60 * 24 * 365, null, null, false, true));
+        $params = $page[0] === 'ftth.map' && $request->query('cerca') ? ['cerca' => (string) $request->query('cerca'), 'radio' => $request->integer('radio') ?: 300] : [];
+
+        return redirect()->route($page[0], $params)->withCookie(cookie('kn_app', '1', 60 * 24 * 365, null, null, false, true));
     }
 }

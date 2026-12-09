@@ -246,6 +246,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/', [$m, 'map'])->name('map');
             Route::get('/datos', [$m, 'data'])->name('data');
             Route::get('/factibilidad', [$m, 'feasibility'])->middleware('throttle:60,1,ftth-feasibility')->name('feasibility');
+            // 2.31 · NAP cerca de un punto (botón «Ubicación» del lanzador Kamsys MDM → Mapa FTTH de la app)
+            Route::get('/cerca', [$m, 'near'])->middleware('throttle:60,1,ftth-near')->name('near');
             Route::get('/elementos', [$m, 'index'])->name('elements.index');
             Route::get('/elementos/{element}', [$m, 'show'])->whereNumber('element')->name('elements.show');
         });

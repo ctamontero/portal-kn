@@ -260,4 +260,36 @@ class FtthNetworkTest extends TestCase
         $this->postJson(route('ftth.register.batch'), ['items' => $items])->assertStatus(422)->assertJsonPath('message', fn ($m) => str_contains($m, 'R-002'));
         $this->assertNull(FtthElement::where('code', 'R-009')->first());
     }
+
+    /** 2.31 · Botón «Ubicación» del lanzador Kamsys MDM: el Mapa FTTH abre en el punto con las NAP a 300 m. */
+    public function test_map_opens_at_the_sent_location_with_naps_within_300_m(): void
+    {
+        $tech = $this->tech();
+        $gerente = $this->userWithRoles('gerente');
+        $svc = app(\App\Domain\Ftth\FtthService::class);
+        $near = $svc->saveElement($gerente, ['type' => 'nap', 'code' => 'NAP-CERCA', 'status' => 'active', 'latitude' => 18.4500, 'longitude' => -69.6000, 'total_ports' => 8, 'reserved_ports' => 0]);
+        $mid = $svc->saveElement($gerente, ['type' => 'nap', 'code' => 'NAP-MEDIA', 'status' => 'active', 'latitude' => 18.4520, 'longitude' => -69.6000, 'total_ports' => 4, 'reserved_ports' => 0]);
+        $svc->saveElement($gerente, ['type' => 'nap', 'code' => 'NAP-LEJOS', 'status' => 'active', 'latitude' => 18.4550, 'longitude' => -69.6000, 'total_ports' => 16, 'reserved_ports' => 0]);
+        $svc->connect($gerente, $mid, 1, 'N9', null, null, null, true);
+
+        // La app pide el enlace con el punto: la sesión web abre el mapa ahí.
+        $token = $this->postJson('/api/mobile/v1/login', ['username' => $tech->username, 'password' => self::PASSWORD, 'device_name' => 'A15'])->json('token');
+        $h = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
+        $url = $this->withHeaders($h)->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.map', 'lat' => 18.45, 'lng' => -69.6])->assertOk()->json('url');
+        $this->withHeaders($h)->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.map', 'lat' => 95, 'lng' => -69.6])->assertStatus(422);
+        $this->flushHeaders();
+        $this->get($url)->assertRedirect(route('ftth.map', ['cerca' => '18.45,-69.6', 'radio' => 300]));
+        $this->get(route('ftth.map', ['cerca' => '18.45,-69.6']))->assertOk()->assertSee('Cajas NAP a 300 m')->assertSee('"near":{"lat":18.45', false);
+        $this->get(route('ftth.map', ['cerca' => 'no es un punto']))->assertOk()->assertDontSee('Cajas NAP a 300 m');
+
+        // Las NAP a 300 m, por cercanía, con distancia y puertos libres.
+        $this->getJson(route('ftth.near', ['lat' => 18.45, 'lng' => -69.6]))->assertOk()
+            ->assertJsonPath('radius_m', 300)->assertJsonCount(2, 'naps')
+            ->assertJsonPath('naps.0.id', $near->id)->assertJsonPath('naps.0.free_ports', 8)
+            ->assertJsonPath('naps.1.id', $mid->id)->assertJsonPath('naps.1.free_ports', 3)->assertJsonPath('free_total', 11);
+        $this->getJson(route('ftth.near', ['lat' => 18.45, 'lng' => -69.6, 'radio' => 1000]))->assertJsonCount(3, 'naps');
+        auth()->logout();
+        $this->getJson(route('ftth.near', ['lat' => 18.45, 'lng' => -69.6]))->assertUnauthorized();
+    }
+
 }
