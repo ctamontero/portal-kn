@@ -42,6 +42,8 @@ class Employee extends Model
             'hire_date' => 'date',
             'termination_date' => 'date',
             'sicf_linked_at' => 'datetime',
+            'punches' => 'boolean',
+            'shift_visible' => 'boolean',
         ];
     }
 

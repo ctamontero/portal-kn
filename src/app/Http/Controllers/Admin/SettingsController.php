@@ -1,0 +1,93 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Domain\Audit\AuditLogger;
+use App\Http\Controllers\Controller;
+use App\Models\AttendanceSetting;
+use App\Models\Employee;
+use App\Models\User;
+use App\Support\Money;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+/**
+ * 2.30 · Administración → Configuraciones: un solo lugar para usuarios, roles y permisos, DomISP, WhatsApp, ponchador,
+ * apertura de turno, sitio público y migración. Cada parte se ve solo con su permiso.
+ */
+class SettingsController extends Controller
+{
+    /** Las secciones de Configuraciones: [ruta, título, descripción, permiso, rutas que la marcan como activa]. */
+    public static function sections(): array
+    {
+        return [
+            ['admin.users.index', 'Usuarios', 'Cuentas, contraseñas, ficha enlazada y teléfonos de cada usuario.', 'users.view', ['admin.users.*']],
+            ['admin.devices.index', 'Teléfonos', 'Teléfonos de la app y su estado.', 'users.view', ['admin.devices.*']],
+            ['admin.roles.index', 'Roles y permisos', 'Qué puede hacer cada rol (gerente, encargado, secretaría, técnico…).', 'roles.view', ['admin.roles.*']],
+            ['integrations.domisp', 'Integración DomISP', 'Llave de la API, sincronización de órdenes y cierres.', 'integrations.manage', ['integrations.domisp*']],
+            ['integrations.whatsapp', 'WhatsApp', 'Envío de mensajes y del cierre diario.', 'integrations.manage', ['integrations.whatsapp*']],
+            ['attendance.settings', 'Ponchador y asistencia', 'Ubicación y radio de la oficina, horarios, feriados, códigos y conexión del ponchador.', 'attendance.manage', ['attendance.settings']],
+            ['admin.settings.shift', 'Apertura de turno', 'Quién poncha, a quién ve la secretaría en el pase de lista y reglas de la apertura.', 'attendance.manage', ['admin.settings.shift*']],
+            ['site.admin.settings', 'Sitio público', 'Página pública de la empresa.', 'site.manage', ['site.admin.*']],
+            ['migration.index', 'Migración', 'Datos del portal anterior.', 'migration.run', ['migration.*']],
+            ['admin.readiness', 'Lista para producción', 'Revisión de lo que falta para operar.', 'migration.run', ['admin.readiness']],
+        ];
+    }
+
+    /** Secciones que este usuario puede abrir. */
+    public static function visibleFor(?User $user): array
+    {
+        return $user ? array_values(array_filter(self::sections(), fn ($s) => $user->hasPermission($s[3]))) : [];
+    }
+
+    public function index(Request $request): View
+    {
+        $sections = self::visibleFor($request->user());
+        abort_if($sections === [], 403);
+
+        return view('admin.settings.index', ['sections' => $sections]);
+    }
+
+    /* ------------------------------------------------------------------ apertura de turno */
+
+    public function shift(): View
+    {
+        return view('admin.settings.shift', [
+            'settings' => AttendanceSetting::current(),
+            'employees' => Employee::where('status', 'active')->with('user:id,employee_id,name,username')->orderBy('first_name')->orderBy('last_name')->get(),
+        ]);
+    }
+
+    public function updateShift(Request $request, AuditLogger $audit): RedirectResponse
+    {
+        Money::normalizeRequest($request, ['shift_petty_default', 'shift_general_default']);
+        $data = $request->validate([
+            'shift_require_all' => ['nullable', 'boolean'], 'shift_require_cash' => ['nullable', 'boolean'],
+            'shift_petty_default' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'shift_general_default' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'employees' => ['nullable', 'array'],
+            'employees.*.punches' => ['nullable', 'boolean'], 'employees.*.shift_visible' => ['nullable', 'boolean'],
+        ]);
+        DB::transaction(function () use ($request, $audit, $data) {
+            $s = AttendanceSetting::current();
+            $new = ['shift_require_all' => (bool) ($data['shift_require_all'] ?? false), 'shift_require_cash' => (bool) ($data['shift_require_cash'] ?? false),
+                'shift_petty_default' => $data['shift_petty_default'] ?? null, 'shift_general_default' => $data['shift_general_default'] ?? null];
+            $before = $s->only(array_keys($new));
+            $s->forceFill($new + ['updated_by' => $request->user()->id])->save();
+            $audit->record('shift.settings', $request->user(), $s, $before, $new);
+            foreach (Employee::where('status', 'active')->get() as $e) {
+                $row = $data['employees'][$e->id] ?? [];
+                $flags = ['punches' => (bool) ($row['punches'] ?? false), 'shift_visible' => (bool) ($row['shift_visible'] ?? false)];
+                if ($e->punches !== $flags['punches'] || $e->shift_visible !== $flags['shift_visible']) {
+                    $old = ['punches' => $e->punches, 'shift_visible' => $e->shift_visible];
+                    $e->forceFill($flags)->save();
+                    $audit->record('shift.employee_settings', $request->user(), $e, $old, $flags);
+                }
+            }
+        });
+
+        return redirect()->route('admin.settings.shift')->with('status', 'Configuración de la apertura de turno guardada.');
+    }
+}

@@ -449,3 +449,16 @@
 - Permiso nuevo `payroll.payslips` («Ver e imprimir los comprobantes de pago de todos los empleados»): lo tienen los superusuarios;
   **no está en ningún rol por omisión**: se asigna al rol Gerente o a un gerente en particular (Administración → Roles / Usuarios).
 - Cada consulta o impresión de volantes ajenos queda en la auditoría.
+
+## 2.30.0 (09/12/2026) · Apertura de turno en un solo paso y Configuraciones
+- **Abrir turno:** todo queda deshabilitado hasta presionar **Abrir turno**. Luego: importar el ponchador (o subir el archivo),
+  **Ponchar** (quien abre poncha su propia entrada con la hora del servidor), pase de lista (presente → el cursor va a la hora de entrada;
+  ausente → la hora se deshabilita), **efectivo en caja chica** y **efectivo en caja general** (montos de apertura).
+  **Confirmar apertura de turno** guarda todo de una vez y lo deja fijo; **Cancelar y salir** sale sin guardar.
+- **Reabrir turno:** solo un superusuario, solo turnos del mes en curso (queda en la auditoría); cancelar un turno reabierto lo deja como estaba.
+- **Administración → Configuraciones:** Usuarios, Teléfonos, Roles y permisos, Integración DomISP, WhatsApp, Ponchador y asistencia,
+  **Apertura de turno** (quién poncha, a quién ve la secretaría, reglas y montos sugeridos), Sitio público, Migración y Lista para
+  producción, con pestañas en cada página.
+- Quien no poncha no recibe avisos de ponche tarde.
+- La app marca dentro de **300 m** de la oficina (antes 100 m; se cambia en Ponchador y asistencia).
+- Versión corregida: la 2.29.0 se mostraba como 2.28.2.

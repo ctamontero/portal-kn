@@ -35,7 +35,7 @@ class LatePunches
         }
         $employee = $mark->employee()->with('user')->first();
         $user = $employee?->user;
-        if (! $user || ! $user->is_active || ! $user->isFieldTechnician()) {
+        if (! $user || ! $user->is_active || ! $user->isFieldTechnician() || $employee->punches === false) {   // 2.30 · quien no poncha no recibe avisos
             return null;
         }
         if (LatePunchWarning::where('employee_id', $employee->id)->whereDate('shift_date', $day)->exists()) {

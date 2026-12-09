@@ -93,7 +93,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/', [$t, 'open'])->name('.open');
         Route::post('/ponchador', [$t, 'pull'])->middleware('throttle:6,1,shift-clock')->name('.pull');
         Route::post('/archivo', [$t, 'import'])->name('.import');
-        Route::post('/asistencia', [$t, 'roll'])->name('.roll');
+        // 2.30 · ponche propio, confirmar (guarda todo y lo deja fijo), cancelar y salir, reabrir (superusuario, mes en curso)
+        Route::post('/ponchar', [$t, 'punch'])->middleware('throttle:10,1,shift-punch')->name('.punch');
+        Route::post('/{shift}/confirmar', [$t, 'confirm'])->whereNumber('shift')->name('.confirm');
+        Route::post('/{shift}/cancelar', [$t, 'cancel'])->whereNumber('shift')->name('.cancel');
+        Route::post('/{shift}/reabrir', [$t, 'reopen'])->whereNumber('shift')->name('.reopen');
     });
 
     // 2.14 · Cierre diario de caja (el SICF lo trae para conciliar)
@@ -401,6 +405,12 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     Route::prefix('admin')->name('admin.')->group(function () {
+        // 2.30 · Configuraciones: todo lo configurable en un solo lugar (cada parte con su permiso)
+        Route::get('/configuraciones', [\App\Http\Controllers\Admin\SettingsController::class, 'index'])->name('settings');
+        Route::middleware('permission:attendance.manage')->group(function () {
+            Route::get('/configuraciones/apertura-de-turno', [\App\Http\Controllers\Admin\SettingsController::class, 'shift'])->name('settings.shift');
+            Route::put('/configuraciones/apertura-de-turno', [\App\Http\Controllers\Admin\SettingsController::class, 'updateShift'])->name('settings.shift.update');
+        });
         Route::middleware('permission:users.view')->group(function () {
             Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');
             Route::get('/usuarios/{user}', [UserController::class, 'edit'])->whereNumber('user')->name('users.edit');

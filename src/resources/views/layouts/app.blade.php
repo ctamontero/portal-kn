@@ -88,26 +88,12 @@
             @endif
             </details>
         @endif
-        @if ($me->hasPermission('users.view') || $me->hasPermission('roles.view') || $me->hasPermission('audit.view') || $me->hasPermission('integrations.manage') || $me->hasPermission('site.manage') || $me->hasPermission('migration.run'))
+        @if ($me->hasPermission('users.view') || $me->hasPermission('roles.view') || $me->hasPermission('audit.view') || $me->hasPermission('integrations.manage') || $me->hasPermission('site.manage') || $me->hasPermission('migration.run') || $me->hasPermission('attendance.manage'))
             <details class="menu-grupo" data-grupo="administracion">
             <summary class="menu-seccion">Administración</summary>
-            @if ($me->hasPermission('users.view'))
-                <a href="{{ route('admin.users.index') }}" @class(['on' => request()->routeIs('admin.users.*')])>Usuarios</a>
-                <a href="{{ route('admin.devices.index') }}" @class(['on' => request()->routeIs('admin.devices.*')])>Teléfonos</a>
-            @endif
-            @if ($me->hasPermission('roles.view'))
-                <a href="{{ route('admin.roles.index') }}" @class(['on' => request()->routeIs('admin.roles.*')])>Roles y permisos</a>
-            @endif
-            @if ($me->hasPermission('integrations.manage'))
-                <a href="{{ route('integrations.domisp') }}" @class(['on' => request()->routeIs('integrations.domisp*')])>Integración DomISP</a>
-                <a href="{{ route('integrations.whatsapp') }}" @class(['on' => request()->routeIs('integrations.whatsapp*')])>WhatsApp</a>
-            @endif
-            @if ($me->hasPermission('site.manage'))
-                <a href="{{ route('site.admin.settings') }}" @class(['on' => request()->routeIs('site.admin.*')])>Sitio público</a>
-            @endif
-            @if ($me->hasPermission('migration.run'))
-                <a href="{{ route('migration.index') }}" @class(['on' => request()->routeIs('migration.*')])>Migración</a>
-                <a href="{{ route('admin.readiness') }}" @class(['on' => request()->routeIs('admin.readiness')])>Lista para producción</a>
+            {{-- 2.30 · Usuarios, roles, DomISP, WhatsApp, ponchador, apertura de turno, sitio público y migración: en Configuraciones --}}
+            @if (\App\Http\Controllers\Admin\SettingsController::visibleFor($me))
+                <a href="{{ route('admin.settings') }}" @class(['on' => request()->routeIs('admin.settings*', ...collect(\App\Http\Controllers\Admin\SettingsController::sections())->pluck(4)->flatten()->all())])>Configuraciones</a>
             @endif
             @if ($me->hasPermission('audit.view'))
                 <a href="{{ route('admin.audit.index') }}" @class(['on' => request()->routeIs('admin.audit.index')])>Auditoría</a>
@@ -184,6 +170,7 @@
         </header>
         <main class="content">
             @include('partials.flash')
+            @include('admin.settings._tabs')
             @yield('content')
         </main>
     </div>
