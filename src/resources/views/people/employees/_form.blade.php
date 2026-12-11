@@ -10,8 +10,16 @@
         <input id="department" name="department" type="text" list="departments" value="{{ old('department', $employee->department) }}" maxlength="120"></div>
     <div class="field"><label for="hire_date">Fecha de ingreso</label>
         <input id="hire_date" name="hire_date" type="date" value="{{ old('hire_date', $employee->hire_date?->toDateString()) }}"></div>
-    <div class="field"><label for="code">Código</label>
-        <input id="code" name="code" type="text" value="{{ old('code', $employee->code) }}" maxlength="30" placeholder="Se asigna solo si lo deja vacío"></div>
+    <div class="field"><label for="code">Código (del SICF)</label>
+        @if (! $employee->exists)
+            <input id="code" type="text" value="" disabled placeholder="Se toma del SICF al registrar (por la cédula)">
+        @elseif ($employee->sicf_employee_id)
+            <input id="code" type="text" value="{{ $employee->code }}" readonly title="Viene del SICF: se cambia allá">
+        @else
+            <input id="code" name="code" type="text" value="{{ old('code', $employee->code) }}" maxlength="30">
+            <span class="muted small">Provisional hasta enlazar la ficha con el SICF.</span>
+        @endif
+    </div>
 </div>
 <datalist id="positions">@foreach ($options['positions'] as $p)<option value="{{ $p }}">@endforeach</datalist>
 <datalist id="departments">@foreach ($options['departments'] as $d)<option value="{{ $d }}">@endforeach</datalist>

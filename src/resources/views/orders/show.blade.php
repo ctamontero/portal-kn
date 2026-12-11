@@ -57,8 +57,10 @@
                         <p class="muted">Tome las fotos del trabajo (equipo, conexión, potencia, instalación terminada).</p>
                         @include('orders._evidence_form')
                         <p class="small" style="margin:14px 0 8px"><b>{{ $order->evidence->count() }}</b> foto(s) guardada(s).</p>
-                        <form method="post" action="{{ route('orders.evidence.confirm', $order) }}" data-step-action data-gps>@csrf @method('PUT')
-                            <button class="btn big" type="submit" @disabled($order->evidence->isEmpty())>Listo, continuar</button></form>
+                        @include('orders._signature', ['signable' => true])
+                        <form method="post" action="{{ route('orders.evidence.confirm', $order) }}" data-step-action data-gps style="margin-top:14px">@csrf @method('PUT')
+                            <button class="btn big" type="submit" @disabled($order->evidence->isEmpty() || ! $order->signatureReady())>Listo, continuar</button>
+                            @if (! $order->signatureReady())<p class="muted small">Falta la firma del cliente (o marcar «Cliente no presente»).</p>@endif</form>
                         @break
                     @case('resolution')
                         <h2>Paso 4 · Qué se hizo</h2>
@@ -152,7 +154,11 @@
             <p style="white-space:pre-line">{{ $order->description ?? 'Sin descripción.' }}</p>
             <table>
                 <tr><th style="width:34%">Abierta</th><td>{{ $order->opened_at?->format('d/m/Y H:i') ?? '—' }}</td></tr>
-                <tr><th>Vence</th><td @style(['color:var(--bad);font-weight:600' => $order->isOverdue()])>{{ $order->due_at?->format('d/m/Y H:i') ?? '—' }} <span class="muted small">(plazo {{ $order->type->slaLabel() }})</span></td></tr>
+                <tr><th>Vence</th><td @style(['color:var(--bad);font-weight:600' => $order->isOverdue()])>{{ $order->due_at?->format('d/m/Y H:i') ?? ($order->isOpen() ? 'Empieza a contar al marcar «En camino»' : '—') }}
+                    <span class="muted small">(plazo {{ $order->type->slaLabel() }})</span>
+                    @if ($order->isOverdue())<div class="flag-overdue">🚩 Vencida</div>@endif
+                    @if ($unstarted)<div class="badge warn">⏰ Sin salir: asignada hace más de {{ $unstartedHours }} h</div>@endif</td></tr>
+                @if ($order->en_route_at)<tr><th>En camino</th><td>{{ $order->en_route_at->format('d/m/Y H:i') }}</td></tr>@endif
                 <tr><th>Técnico</th><td>{{ $order->technician?->fullName() ?? 'Sin asignar' }}</td></tr>
                 @if ($order->started_at)<tr><th>Inicio</th><td>{{ $order->started_at->format('d/m/Y H:i') }}</td></tr>@endif
                 @if ($order->status === 'postponed')<tr><th>Pospuesta hasta</th><td>{{ $order->postponed_until?->format('d/m/Y') }} — {{ $order->postpone_reason }}</td></tr>@endif
@@ -181,6 +187,16 @@
             </div>
             @if ($canManage)
                 <div style="margin-top:12px">@include('orders._evidence_form')</div>
+            @endif
+            @if (! $fieldMode || ! $order->isOpen() || $step !== 'evidence')
+                @include('orders._signature', ['signable' => $canManage])
+            @endif
+            @if ($canManage && $order->awaitsNoSignatureApproval())
+                <form method="post" action="{{ route('orders.approve-no-signature', $order) }}" style="margin-top:8px">@csrf @method('PUT')
+                    <button class="btn sm" type="submit">Aprobar sin firma</button></form>
+            @endif
+            @if ($office)
+                <p style="margin:12px 0 0"><a class="btn ghost sm" href="{{ route('orders.receipt', $order) }}" target="_blank">📄 Constancia de servicio (PDF)</a></p>
             @endif
         </div>
         @endif

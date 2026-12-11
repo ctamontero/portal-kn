@@ -48,6 +48,9 @@ class WorkOrder extends Model
         'postponed_until', 'postpone_reason', 'status_before_postpone', 'evidence_confirmed_at', 'resolution_saved_at',
         'step_at', 'remote_close_state', 'remote_close_error', 'remote_synced_at',
         'remote_payload', 'created_by',
+        // 2.32
+        'en_route_at', 'postponed_at', 'signature_path', 'signer_name', 'signed_at', 'client_absent_reason',
+        'no_signature_approved_at', 'no_signature_approved_by', 'alert_sent_at',
     ];
 
     protected function casts(): array
@@ -57,6 +60,8 @@ class WorkOrder extends Model
             'completed_at' => 'datetime', 'remote_synced_at' => 'datetime', 'postponed_until' => 'date',
             'evidence_confirmed_at' => 'datetime', 'resolution_saved_at' => 'datetime', 'step_at' => 'datetime',
             'remote_payload' => 'array', 'latitude' => 'float', 'longitude' => 'float',
+            'en_route_at' => 'datetime', 'postponed_at' => 'datetime', 'signed_at' => 'datetime',
+            'no_signature_approved_at' => 'datetime', 'alert_sent_at' => 'datetime',
         ];
     }
 
@@ -89,6 +94,42 @@ class WorkOrder extends Model
     public function evidence(): HasMany
     {
         return $this->hasMany(WorkOrderEvidence::class)->orderBy('id');
+    }
+
+    /** 2.32 · ¿Este tipo de orden pide la firma del cliente? */
+    public function needsSignature(): bool
+    {
+        return (bool) ($this->type?->requires_signature ?? true);
+    }
+
+    /**
+     * 2.32 · Estado de la firma: signed (firmó), absent (cliente no presente, por aprobar), approved (sin firma, aprobado
+     * por la oficina), missing (falta) o not_required (el tipo no la pide).
+     */
+    public function signatureState(): string
+    {
+        return match (true) {
+            $this->signature_path !== null => 'signed',
+            $this->client_absent_reason !== null => $this->no_signature_approved_at ? 'approved' : 'absent',
+            ! $this->needsSignature() => 'not_required',
+            default => 'missing',
+        };
+    }
+
+    public function signatureReady(): bool
+    {
+        return in_array($this->signatureState(), ['signed', 'absent', 'approved', 'not_required'], true);
+    }
+
+    /** Sin firma por cliente no presente y todavía sin aprobar por la oficina. */
+    public function awaitsNoSignatureApproval(): bool
+    {
+        return $this->signatureState() === 'absent';
+    }
+
+    public function noSignatureApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'no_signature_approved_by');
     }
 
     public function isOpen(): bool

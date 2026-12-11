@@ -29,6 +29,7 @@ class SettingsController extends Controller
             ['integrations.domisp', 'Integración DomISP', 'Llave de la API, sincronización de órdenes y cierres.', 'integrations.manage', ['integrations.domisp*']],
             ['integrations.whatsapp', 'WhatsApp', 'Envío de mensajes y del cierre diario.', 'integrations.manage', ['integrations.whatsapp*']],
             ['attendance.settings', 'Ponchador y asistencia', 'Ubicación y radio de la oficina, horarios, feriados, códigos y conexión del ponchador.', 'attendance.manage', ['attendance.settings']],
+            ['admin.settings.orders', 'Órdenes y SLA', 'Alerta de órdenes sin salir, recordatorios cada N minutos, horario laboral y firma del cliente por tipo de orden.', 'integrations.manage', ['admin.settings.orders*']],
             ['admin.settings.shift', 'Apertura de turno', 'Quién poncha, a quién ve la secretaría en el pase de lista y reglas de la apertura.', 'attendance.manage', ['admin.settings.shift*']],
             ['site.admin.settings', 'Sitio público', 'Página pública de la empresa.', 'site.manage', ['site.admin.*']],
             ['migration.index', 'Migración', 'Datos del portal anterior.', 'migration.run', ['migration.*']],
@@ -48,6 +49,44 @@ class SettingsController extends Controller
         abort_if($sections === [], 403);
 
         return view('admin.settings.index', ['sections' => $sections]);
+    }
+
+    /* ------------------------------------------------------------------ órdenes y SLA (2.31) */
+
+    public function orders(): View
+    {
+        return view('admin.settings.orders', [
+            'settings' => \App\Models\OrderSetting::current(),
+            'types' => \App\Models\WorkOrderType::orderBy('name')->get(),
+            'schedule' => \App\Models\WorkSchedule::default(),
+        ]);
+    }
+
+    public function updateOrders(Request $request, AuditLogger $audit): RedirectResponse
+    {
+        $data = $request->validate([
+            'unstarted_hours' => ['required', 'integer', 'min:1', 'max:72'],
+            'reminder_minutes' => ['required', 'integer', 'min:1', 'max:120'],
+            'business_hours_only' => ['nullable', 'boolean'],
+            'types' => ['nullable', 'array'], 'types.*.requires_signature' => ['nullable', 'boolean'],
+        ]);
+        DB::transaction(function () use ($request, $audit, $data) {
+            $s = \App\Models\OrderSetting::current();
+            $new = ['unstarted_hours' => (int) $data['unstarted_hours'], 'reminder_minutes' => (int) $data['reminder_minutes'],
+                'business_hours_only' => (bool) ($data['business_hours_only'] ?? false)];
+            $before = $s->only(array_keys($new));
+            $s->forceFill($new)->save();
+            $audit->record('orders.settings', $request->user(), $s, $before, $new);
+            foreach (\App\Models\WorkOrderType::all() as $t) {
+                $sig = (bool) ($data['types'][$t->id]['requires_signature'] ?? false);
+                if ($t->requires_signature !== $sig) {
+                    $t->forceFill(['requires_signature' => $sig])->save();
+                    $audit->record('orders.type_signature', $request->user(), $t, ['requires_signature' => ! $sig], ['requires_signature' => $sig]);
+                }
+            }
+        });
+
+        return redirect()->route('admin.settings.orders')->with('status', 'Configuración de órdenes guardada.');
     }
 
     /* ------------------------------------------------------------------ apertura de turno */

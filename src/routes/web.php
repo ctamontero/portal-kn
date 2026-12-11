@@ -246,7 +246,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/', [$m, 'map'])->name('map');
             Route::get('/datos', [$m, 'data'])->name('data');
             Route::get('/factibilidad', [$m, 'feasibility'])->middleware('throttle:60,1,ftth-feasibility')->name('feasibility');
-            // 2.31 · NAP cerca de un punto (botón «Ubicación» del lanzador Kamsys MDM → Mapa FTTH de la app)
+            // 2.32 · NAP cerca de un punto (botón «Ubicación» del lanzador Kamsys MDM → Mapa FTTH de la app)
             Route::get('/cerca', [$m, 'near'])->middleware('throttle:60,1,ftth-near')->name('near');
             Route::get('/elementos', [$m, 'index'])->name('elements.index');
             Route::get('/elementos/{element}', [$m, 'show'])->whereNumber('element')->name('elements.show');
@@ -377,6 +377,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/', [WorkOrderController::class, 'index'])->middleware('permission:orders.view')->name('index');
         Route::get('/mias', [WorkOrderController::class, 'mine'])->middleware('permission:orders.own')->name('mine');
         Route::post('/sincronizar', [WorkOrderController::class, 'sync'])->middleware('permission:orders.manage')->name('sync');
+        Route::get('/alertas', [WorkOrderController::class, 'alerts'])->middleware('permission:orders.manage')->name('alerts');
         Route::middleware('permission:orders.view|orders.own')->where(['order' => '[0-9]+'])->group(function () {
             Route::get('/{order}', [WorkOrderController::class, 'show'])->name('show');
             Route::get('/{order}/evidencias/{evidence}', [WorkOrderController::class, 'downloadEvidence'])->whereNumber('evidence')->name('evidence.show');
@@ -387,6 +388,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/{order}/evidencias-listas', [WorkOrderController::class, 'confirmEvidence'])->name('evidence.confirm');
             Route::put('/{order}/que-se-hizo', [WorkOrderController::class, 'saveResolution'])->name('resolution');
             Route::put('/{order}/reanudar', [WorkOrderController::class, 'resume'])->name('resume');
+            // 2.32 · firma del cliente
+            Route::post('/{order}/firma', [WorkOrderController::class, 'signature'])->name('signature');
+            Route::put('/{order}/cliente-ausente', [WorkOrderController::class, 'clientAbsent'])->name('client-absent');
+            Route::get('/{order}/firma', [WorkOrderController::class, 'signatureImage'])->name('signature.show');
+            Route::get('/{order}/constancia', [WorkOrderController::class, 'receipt'])->name('receipt');
             // 2.10 · NAP y puerto del cliente
             Route::put('/{order}/ftth', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'connect'])->name('ftth.connect');
             Route::put('/{order}/ftth/liberar', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'release'])->name('ftth.release');
@@ -396,6 +402,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/{order}/notas', [WorkOrderController::class, 'note'])->name('note');
             Route::put('/{order}/cancelar', [WorkOrderController::class, 'cancel'])->name('cancel');
             Route::post('/{order}/cerrar-en-domisp', [WorkOrderController::class, 'retryClose'])->name('retry-close');
+            Route::put('/{order}/aprobar-sin-firma', [WorkOrderController::class, 'approveNoSignature'])->name('approve-no-signature');
         });
     });
 
@@ -412,6 +419,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware('permission:attendance.manage')->group(function () {
             Route::get('/configuraciones/apertura-de-turno', [\App\Http\Controllers\Admin\SettingsController::class, 'shift'])->name('settings.shift');
             Route::put('/configuraciones/apertura-de-turno', [\App\Http\Controllers\Admin\SettingsController::class, 'updateShift'])->name('settings.shift.update');
+        });
+        // 2.32 · Órdenes y SLA: alerta «sin salir», recordatorios, horario laboral y firma del cliente por tipo
+        Route::middleware('permission:integrations.manage')->group(function () {
+            Route::get('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'orders'])->name('settings.orders');
+            Route::put('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'updateOrders'])->name('settings.orders.update');
         });
         Route::middleware('permission:users.view')->group(function () {
             Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');

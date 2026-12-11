@@ -52,7 +52,7 @@ class DomispSyncTest extends TestCase
         $this->assertSame('pending', $o->status);
         $this->assertEqualsWithDelta(18.441, $o->latitude, 0.0001);
         $this->assertEqualsWithDelta(-69.6105, $o->longitude, 0.0001);
-        $this->assertTrue($o->due_at->equalTo($o->opened_at->copy()->addMinutes(1440)), 'Plazo de soporte: 24 h desde que se abrió en DomISP.');
+        $this->assertNull($o->due_at, '2.32 · El plazo empieza a contar cuando el técnico marca «En camino».');
         $this->assertNull(WorkOrder::where('domisp_order_id', 502)->first());
         $this->assertDatabaseHas('work_order_events', ['work_order_id' => $o->id, 'type' => 'imported']);
         Http::assertSent(fn ($r) => $r->hasHeader('X-API-Key', 'clave-domisp-de-prueba') && str_contains($r->url(), 'type=repair'));
@@ -88,7 +88,7 @@ class DomispSyncTest extends TestCase
         $this->assertSame(1, $run->updated);
         $o->refresh();
         $this->assertSame('Calle Duarte 12, Andrés', $o->address);
-        $this->assertTrue($o->due_at->equalTo($due), 'El plazo no cambia al actualizar.');
+        $this->assertEquals($due, $o->due_at, 'El plazo no cambia al actualizar.');
 
         $this->domispData['repair'] = [$this->ticket(['status' => 'closed'])];
         $run = app(DomispSync::class)->run();

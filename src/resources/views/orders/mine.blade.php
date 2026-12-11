@@ -14,6 +14,7 @@
         @if ($o->locationRevealed())<div class="small">{{ $o->address }}</div>@endif
         @if ($o->isOpen() && isset(\App\Models\WorkOrder::STEPS[$o->fieldStep()]))<div class="small" style="margin-top:6px;color:var(--blue);font-weight:600">Siguiente: {{ \App\Models\WorkOrder::STEPS[$o->fieldStep()] }}</div>@endif
         @if ($o->due_at && $o->isOpen())<div class="small muted">Vence {{ $o->due_at->format('d/m H:i') }}</div>@endif
+        @if ($o->status === 'assigned')<div class="small muted">El plazo empieza al marcar «En camino».</div>@endif
     </a>
 @empty
     <div class="card muted">No tiene órdenes asignadas.</div>

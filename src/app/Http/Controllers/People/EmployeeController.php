@@ -57,7 +57,13 @@ class EmployeeController extends Controller
             return back()->withInput()->withErrors(['access' => $e->getMessage()]);
         }
 
-        return redirect()->route('people.employees.show', $employee)->with('status', 'Empleado registrado.');
+        // 2.32 · se enlaza con el SICF en el momento para tomar su código de empleado
+        $r = app(\App\Domain\People\SicfEmployeeLinker::class)->linkNow($employee);
+        $employee->refresh();
+
+        return redirect()->route('people.employees.show', $employee)->with($r['linked'] ? 'status' : 'warning', $r['linked']
+            ? "Empleado registrado con el código {$employee->code} del SICF."
+            : "Empleado registrado con el código provisional {$employee->code}: tomará el código del SICF al enlazarse. {$r['message']}");
     }
 
     public function show(Request $request, Employee $employee): View

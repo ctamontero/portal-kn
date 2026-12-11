@@ -146,6 +146,11 @@ class MobileApiTest extends TestCase
         $this->api($token)->postJson("/api/mobile/v1/orders/{$mine->id}/steps", ['action' => 'evidence_done'])->assertStatus(409);
         $this->api($token)->post("/api/mobile/v1/orders/{$mine->id}/evidence", ['files' => [UploadedFile::fake()->createWithContent('a.jpg', base64_decode(self::JPEG))]])
             ->assertCreated()->assertJsonPath('saved', 1);
+        // 2.32 · firma del cliente desde la app
+        $this->api($token)->postJson("/api/mobile/v1/orders/{$mine->id}/steps", ['action' => 'evidence_done'])->assertStatus(409);
+        $this->api($token)->post("/api/mobile/v1/orders/{$mine->id}/signature", ['signer_name' => 'Juan Gómez',
+            'signature' => UploadedFile::fake()->createWithContent('firma.jpg', base64_decode(self::JPEG))])
+            ->assertOk()->assertJsonPath('data.signature', 'signed')->assertJsonPath('data.signer_name', 'Juan Gómez');
         $this->api($token)->postJson("/api/mobile/v1/orders/{$mine->id}/steps", ['action' => 'evidence_done'])->assertOk();
         $this->api($token)->postJson("/api/mobile/v1/orders/{$mine->id}/steps", ['action' => 'resolution'])->assertStatus(422);
         $this->api($token)->postJson("/api/mobile/v1/orders/{$mine->id}/steps", ['action' => 'resolution', 'resolution' => 'Se cambió el conector.'])->assertOk();

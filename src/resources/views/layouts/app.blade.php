@@ -175,6 +175,9 @@
         </main>
     </div>
 </div>
+@if ($me->hasPermission('orders.manage') && ! request()->routeIs('orders.alerts'))
+    <script src="{{ asset('js/order-alerts.js') }}?v={{ config('portalkn.version') }}" data-url="{{ route('orders.alerts') }}" defer></script>
+@endif
 @if ($tracked)
     @php($trackingConfig = app(\App\Domain\Tracking\LocationTracker::class)->schedule() + ['url' => route('location.store'), 'now' => now()->getTimestamp(), 'utcOffset' => now()->utcOffset()])
     <script id="tracking-config" type="application/json">{!! json_encode($trackingConfig, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) !!}</script>

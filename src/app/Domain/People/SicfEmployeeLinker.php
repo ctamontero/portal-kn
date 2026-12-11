@@ -45,7 +45,11 @@ class SicfEmployeeLinker
         }
 
         $byDocument = [];
+        $codes = [];
         foreach ($response->json('data') as $row) {
+            if (isset($row['id']) && filled($row['code'] ?? null)) {
+                $codes[(int) $row['id']] = mb_strtoupper(trim((string) $row['code']));
+            }
             $doc = Employee::normalizeDocument((string) ($row['document_number'] ?? ''));
             if ($doc && isset($row['id'])) {
                 $byDocument[$doc][] = (int) $row['id'];
@@ -66,9 +70,11 @@ class SicfEmployeeLinker
             $linked++;
         }
         $pending = Employee::where('status', 'active')->whereNull('sicf_employee_id')->count();
+        $recoded = $this->syncCodes($codes, $document);
 
-        return ['status' => 'ok', 'linked' => $linked, 'pending' => $pending,
+        return ['status' => 'ok', 'linked' => $linked, 'pending' => $pending, 'codes' => $recoded,
             'message' => "Fichas enlazadas con el SICF: {$linked}. Activas sin enlazar: {$pending}."
+                .($recoded > 0 ? " Códigos actualizados con los del SICF: {$recoded}." : '')
                 .($pending > 0 ? ' Las que siguen sin enlazar no tienen un empleado con su cédula en el SICF (o está repetido o ya enlazado): ábralas y toque «Enlazar ahora» para ver el motivo.' : '')];
     }
 
@@ -93,7 +99,7 @@ class SicfEmployeeLinker
             return ['linked' => false, 'message' => $r['message']];
         }
         if ($employee->refresh()->sicf_employee_id) {
-            return ['linked' => true, 'message' => "Ficha enlazada con el empleado n.º {$employee->sicf_employee_id} del SICF: ya puede ver sus volantes."];
+            return ['linked' => true, 'message' => "Ficha enlazada con el empleado n.º {$employee->sicf_employee_id} del SICF (código {$employee->code}): ya puede ver sus volantes."];
         }
 
         $ids = array_values(array_unique($this->lastDirectory[$employee->document_number] ?? []));
@@ -109,6 +115,38 @@ class SicfEmployeeLinker
 
         return ['linked' => false, 'message' => "El empleado n.º {$ids[0]} del SICF ya está enlazado con la ficha de "
             .($other?->fullName() ?? 'otra persona').'. Revise cuál de las dos fichas es la correcta.'];
+    }
+
+    /**
+     * 2.32 · El código de empleado del portal es el del SICF: cada ficha enlazada toma el código que tiene en el SICF.
+     * Si otra ficha (sin enlazar a ese empleado) usaba ese código, esa otra pasa a su código provisional «KN-0000».
+     *
+     * @param  array<int, string>  $codes  id del SICF → código
+     */
+    public function syncCodes(array $codes, ?string $document = null): int
+    {
+        $changed = 0;
+        $query = Employee::query()->whereNotNull('sicf_employee_id')->whereIn('sicf_employee_id', array_keys($codes) ?: [0]);
+        if ($document) {
+            $query->where('document_number', Employee::normalizeDocument($document));
+        }
+        foreach ($query->get() as $employee) {
+            $code = mb_substr($codes[$employee->sicf_employee_id], 0, 30);
+            if ($employee->code === $code) {
+                continue;
+            }
+            \Illuminate\Support\Facades\DB::transaction(function () use ($employee, $code) {
+                foreach (Employee::where('code', $code)->whereKeyNot($employee->id)->get() as $other) {
+                    $other->forceFill(['code' => 'KN-'.str_pad((string) $other->id, 4, '0', STR_PAD_LEFT)])->save();
+                }
+                $before = ['code' => $employee->code];
+                $employee->forceFill(['code' => $code])->save();
+                app(\App\Domain\Audit\AuditLogger::class)->record('employees.code_from_sicf', null, $employee, $before, ['code' => $code], 'código del SICF');
+            });
+            $changed++;
+        }
+
+        return $changed;
     }
 
     /** Intenta enlazar una ficha (como mucho una vez cada 10 minutos). */

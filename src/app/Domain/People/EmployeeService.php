@@ -24,6 +24,8 @@ class EmployeeService
         $this->assertCanManage($actor);
 
         return DB::transaction(function () use ($actor, $data) {
+            // 2.32 · el código lo pone el SICF al enlazar la ficha; mientras tanto queda uno provisional «KN-0000»
+            unset($data['code']);
             $employee = Employee::create($this->clean($data) + ['status' => 'active']);
             if (! $employee->code) {
                 $employee->forceFill(['code' => 'KN-'.str_pad((string) $employee->id, 4, '0', STR_PAD_LEFT)])->save();
@@ -38,6 +40,9 @@ class EmployeeService
     {
         $this->assertCanManage($actor);
         $before = $this->snapshot($employee);
+        if ($employee->sicf_employee_id) {
+            unset($data['code']);   // 2.32 · enlazada: el código es el del SICF
+        }
         $employee->fill($this->clean($data))->save();
         $after = $this->snapshot($employee);
         if ($before !== $after) {

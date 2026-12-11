@@ -37,6 +37,7 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::get('/orders/{order}', [$c, 'order'])->whereNumber('order')->name('order');
         Route::post('/orders/{order}/steps', [$c, 'step'])->whereNumber('order')->name('step');
         Route::post('/orders/{order}/evidence', [$c, 'evidence'])->whereNumber('order')->name('evidence');
+        Route::post('/orders/{order}/signature', [$c, 'signature'])->whereNumber('order')->name('signature');
         Route::get('/orders/{order}/evidence/{evidence}', [$c, 'evidenceFile'])->whereNumber('order')->whereNumber('evidence')->name('evidence.file');
         Route::get('/orders/{order}/service', [$c, 'service'])->whereNumber('order')->name('service');
         Route::post('/locations', [$c, 'locations'])->name('locations');

@@ -47,7 +47,7 @@ class WorkOrderService
                 'source' => 'domisp',
                 'status' => 'pending',
                 'opened_at' => $opened,
-                'due_at' => $opened->copy()->addMinutes($type->sla_minutes),
+                'due_at' => null,   // 2.32 · el plazo (SLA) empieza a contar al marcar «En camino»
             ]);
             $order->forceFill(['code' => self::codeFor($order->id)])->save();
             $this->event($order, null, 'imported', null, 'pending', 'Ticket DomISP #'.$order->domisp_order_id);
@@ -96,6 +96,8 @@ class WorkOrderService
             $order->forceFill([
                 'assigned_employee_id' => $technician->id, 'assigned_at' => now(), 'status' => 'assigned',
                 'postponed_until' => null, 'postpone_reason' => null, 'status_before_postpone' => null, 'step_at' => now(),
+                // 2.32 · el SLA vuelve a empezar cuando el nuevo técnico marque «En camino»
+                'en_route_at' => null, 'due_at' => null, 'postponed_at' => null, 'alert_sent_at' => null,
             ])->save();
             $this->event($order, $actor, 'assigned', $from, 'assigned', $comment,
                 ['from' => $previous?->fullName(), 'to' => $technician->fullName()]);
@@ -112,7 +114,13 @@ class WorkOrderService
             throw new AccessControlException('Ese paso no corresponde al estado actual de la orden.');
         }
         $from = $order->status;
-        $order->forceFill(['status' => $to, 'step_at' => now()] + ($to === 'in_progress' && ! $order->started_at ? ['started_at' => now()] : []))->save();
+        $extra = $to === 'in_progress' && ! $order->started_at ? ['started_at' => now()] : [];
+        if ($to === 'en_route') {
+            // 2.32 · aquí empieza a correr el SLA del tipo de orden
+            $sla = (int) ($order->type?->sla_minutes ?? 0);
+            $extra += ['en_route_at' => now(), 'due_at' => $sla > 0 ? now()->addMinutes($sla) : null, 'alert_sent_at' => null];
+        }
+        $order->forceFill(['status' => $to, 'step_at' => now()] + $extra)->save();
         $this->event($order, $actor, 'status_changed', $from, $to);
         if ($to === 'en_route') {
             $this->ensureClientPhone($order);
@@ -231,6 +239,10 @@ class WorkOrderService
         if (! $order->evidence()->exists()) {
             throw new AccessControlException('Suba al menos una foto antes de continuar.');
         }
+        $order->loadMissing('type');
+        if (! $order->signatureReady()) {
+            throw new AccessControlException('Falta la firma del cliente (o marque «Cliente no presente» con el motivo).');
+        }
         $order->forceFill(['evidence_confirmed_at' => now(), 'step_at' => now()])->save();
         $this->event($order, $actor, 'step', null, null, 'Evidencias completas ('.$order->evidence()->count().' foto(s))');
     }
@@ -258,7 +270,7 @@ class WorkOrderService
         }
         $from = $order->status;
         $order->forceFill(['status' => 'postponed', 'status_before_postpone' => $from, 'postponed_until' => $until,
-            'postpone_reason' => mb_substr(trim($reason), 0, 500), 'step_at' => now()])->save();
+            'postpone_reason' => mb_substr(trim($reason), 0, 500), 'step_at' => now(), 'postponed_at' => now()])->save();
         $this->event($order, $actor, 'status_changed', $from, 'postponed', $reason, ['until' => $until]);
     }
 
@@ -273,7 +285,10 @@ class WorkOrderService
         if ($to === 'pending' && $order->assigned_employee_id) {
             $to = 'assigned';
         }
-        $order->forceFill(['status' => $to, 'status_before_postpone' => null, 'postponed_until' => null, 'postpone_reason' => null, 'step_at' => now()])->save();
+        // 2.32 · el SLA se pausó mientras estuvo pospuesta: el vencimiento se corre ese tiempo
+        $due = $order->due_at && $order->postponed_at ? $order->due_at->copy()->addSeconds((int) $order->postponed_at->diffInSeconds(now())) : $order->due_at;
+        $order->forceFill(['status' => $to, 'status_before_postpone' => null, 'postponed_until' => null, 'postpone_reason' => null, 'step_at' => now(),
+            'due_at' => $due, 'postponed_at' => null, 'alert_sent_at' => null])->save();
         $this->event($order, $actor, 'status_changed', 'postponed', $to, 'Reanudada');
     }
 
@@ -319,6 +334,70 @@ class WorkOrderService
         $this->event($order, $actor, 'evidence_added', null, null, $caption, ['files' => $saved]);
 
         return count($saved);
+    }
+
+    /**
+     * 2.32 · Firma del cliente (imagen JPEG o PNG). El técnico firma en el paso «Subir evidencias»; la oficina, en cualquier momento.
+     */
+    public function saveSignature(User $actor, WorkOrder $order, string $image, string $signer): void
+    {
+        $this->assertCanWork($actor, $order, allowClosed: ! $this->isFieldOnly($actor));
+        if ($this->isFieldOnly($actor) && $order->fieldStep() !== 'evidence') {
+            throw new AccessControlException('La firma del cliente se toma en el paso «Subir evidencias».');
+        }
+        $signer = trim(preg_replace('/\s+/u', ' ', $signer));
+        if (mb_strlen($signer) < 3) {
+            throw new AccessControlException('Escriba el nombre de quien firma.');
+        }
+        $info = @getimagesizefromstring($image);
+        if (! $info || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) || strlen($image) > 3_000_000) {
+            throw new AccessControlException('La firma no se pudo leer. Vuelva a firmar.');
+        }
+        $ext = $info[2] === IMAGETYPE_PNG ? 'png' : 'jpg';
+        $path = 'work-orders/'.$order->id.'/firma-'.now()->format('YmdHis').'.'.$ext;
+        \Illuminate\Support\Facades\Storage::disk('local')->put($path, $image);
+        $old = $order->signature_path;
+        $order->forceFill(['signature_path' => $path, 'signer_name' => mb_substr(self::properName($signer), 0, 120), 'signed_at' => now(),
+            'client_absent_reason' => null, 'no_signature_approved_at' => null, 'no_signature_approved_by' => null, 'step_at' => now()])->save();
+        if ($old && $old !== $path) {
+            \Illuminate\Support\Facades\Storage::disk('local')->delete($old);
+        }
+        $this->event($order, $actor, 'signed', null, null, 'Firmó el cliente: '.$order->signer_name);
+    }
+
+    /** 2.32 · Cliente no presente: sin firma, con el motivo. La oficina lo aprueba después. */
+    public function markClientAbsent(User $actor, WorkOrder $order, string $reason): void
+    {
+        $this->assertCanWork($actor, $order, allowClosed: ! $this->isFieldOnly($actor));
+        if ($this->isFieldOnly($actor) && $order->fieldStep() !== 'evidence') {
+            throw new AccessControlException('Esto se indica en el paso «Subir evidencias».');
+        }
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5) {
+            throw new AccessControlException('Explique por qué no firmó el cliente (al menos 5 caracteres).');
+        }
+        if ($order->signature_path) {
+            throw new AccessControlException('El cliente ya firmó esta orden.');
+        }
+        $order->forceFill(['client_absent_reason' => mb_substr($reason, 0, 500), 'no_signature_approved_at' => null,
+            'no_signature_approved_by' => null, 'step_at' => now()])->save();
+        $this->event($order, $actor, 'client_absent', null, null, 'Cliente no presente (sin firma): '.$reason);
+    }
+
+    /** 2.32 · La oficina aprueba una orden sin firma por cliente no presente. */
+    public function approveNoSignature(User $actor, WorkOrder $order): void
+    {
+        $this->assertManage($actor);
+        if ($order->signatureState() !== 'absent') {
+            throw new AccessControlException('Esta orden no tiene una falta de firma por aprobar.');
+        }
+        $order->forceFill(['no_signature_approved_at' => now(), 'no_signature_approved_by' => $actor->id])->save();
+        $this->event($order, $actor, 'no_signature_approved', null, null, 'Aprobada sin firma del cliente');
+    }
+
+    private static function properName(string $name): string
+    {
+        return mb_convert_case(mb_strtolower($name), MB_CASE_TITLE);
     }
 
     /** Técnico sin permisos de oficina: sigue la secuencia estricta. */

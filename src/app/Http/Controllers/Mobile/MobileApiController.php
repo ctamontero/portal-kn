@@ -225,6 +225,36 @@ class MobileApiController extends Controller
         return response()->json(['saved' => $count, 'data' => $this->summary($order->fresh('type'))], 201);
     }
 
+    /** 2.32 · Firma del cliente (imagen) o «cliente no presente» con el motivo. */
+    public function signature(Request $request, WorkOrder $order): JsonResponse
+    {
+        $this->assertMine($request, $order);
+        $data = $request->validate([
+            'client_absent' => ['nullable', 'boolean'],
+            'reason' => ['required_if:client_absent,1,true', 'nullable', 'string', 'min:5', 'max:500'],
+            'signature' => ['required_unless:client_absent,1,true', 'nullable', 'file', 'max:3072', 'mimes:jpg,jpeg,png'],
+            'signer_name' => ['required_unless:client_absent,1,true', 'nullable', 'string', 'min:3', 'max:120'],
+        ]);
+        try {
+            if ($request->boolean('client_absent')) {
+                $this->orders->markClientAbsent($request->user(), $order, (string) $data['reason']);
+            } else {
+                $this->orders->saveSignature($request->user(), $order, (string) file_get_contents($data['signature']->getRealPath()), (string) $data['signer_name']);
+            }
+        } catch (AccessControlException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['data' => $this->summary($order->fresh('type'))]);
+    }
+
+    private ?\App\Domain\Orders\OrderClock $clock = null;
+
+    private function clock(): \App\Domain\Orders\OrderClock
+    {
+        return $this->clock ??= new \App\Domain\Orders\OrderClock;
+    }
+
     public function evidenceFile(Request $request, WorkOrder $order, WorkOrderEvidence $evidence): StreamedResponse
     {
         $this->assertMine($request, $order);
@@ -422,6 +452,11 @@ class MobileApiController extends Controller
             'status' => $o->status, 'status_label' => $o->statusLabel(),
             'step' => $o->fieldStep(), 'step_number' => $o->stepNumber(), 'step_label' => WorkOrder::STEPS[$o->fieldStep()] ?? null,
             'due_at' => $o->due_at?->toIso8601String(), 'overdue' => $o->isOverdue(),
+            // 2.32 · asignada sin salir (horas laborables) y firma del cliente
+            'unstarted' => $o->status === 'assigned' && $this->clock()->isUnstarted($o),
+            'en_route_at' => $o->en_route_at?->toIso8601String(),
+            'requires_signature' => $o->needsSignature(), 'signature' => $o->signatureState(),
+            'signer_name' => $o->signer_name, 'client_absent_reason' => $o->client_absent_reason,
             'step_at' => ($o->step_at ?? $o->assigned_at)?->toIso8601String(),
             'evidence_count' => $o->evidence()->count(),
             'location' => $revealed ? [

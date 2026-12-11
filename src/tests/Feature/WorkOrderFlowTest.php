@@ -72,6 +72,11 @@ class WorkOrderFlowTest extends TestCase
             UploadedFile::fake()->createWithContent('b.jpg', self::tinyJpeg()),
         ]])->assertSessionHasNoErrors();
         $this->assertSame(2, $order->evidence()->count());
+        // 2.32 · sin la firma del cliente no se pasa de «Evidencias»
+        $this->actingAs($techUser)->put(route('orders.evidence.confirm', $order))->assertSessionHasErrors('access');
+        $this->actingAs($techUser)->post(route('orders.signature', $order), ['signer_name' => 'maría pérez',
+            'signature_data' => 'data:image/jpeg;base64,'.base64_encode(self::tinyJpeg())])->assertSessionHasNoErrors();
+        $this->assertSame(['signed', 'María Pérez'], [$order->fresh()->signatureState(), $order->fresh()->signer_name]);
         $this->actingAs($techUser)->put(route('orders.evidence.confirm', $order))->assertSessionHasNoErrors();
         $this->actingAs($techUser)->put(route('orders.resolution', $order), ['resolution' => 'Se cambió el conector de la ONU.'])->assertSessionHasNoErrors();
         $this->assertSame('complete', $order->fresh()->fieldStep());
@@ -209,6 +214,8 @@ class WorkOrderFlowTest extends TestCase
         $this->actingAs($techUser)->put(route('orders.resolution', $order), ['resolution' => 'Saltando pasos'])->assertSessionHasErrors('access');
         $this->actingAs($techUser)->post(route('orders.evidence', $order), $photo())->assertSessionHasNoErrors();
         $this->actingAs($techUser)->put(route('orders.complete', $order))->assertSessionHasErrors('access');
+        $this->actingAs($techUser)->put(route('orders.evidence.confirm', $order))->assertSessionHasErrors('access'); // sin firma
+        $this->actingAs($techUser)->put(route('orders.client-absent', $order), ['reason' => 'Trabajo en el poste, cliente fuera'])->assertSessionHasNoErrors();
         $this->actingAs($techUser)->put(route('orders.evidence.confirm', $order))->assertSessionHasNoErrors();
         $this->actingAs($techUser)->post(route('orders.evidence', $order), $photo())->assertSessionHasErrors('access'); // ya pasó el paso
         $this->assertSame('resolution', $order->fresh()->fieldStep());

@@ -23,3 +23,5 @@ Schedule::command('portalkn:sicf-link')->dailyAt('06:10')->withoutOverlapping(10
 
 // 2.20 · Mantenimiento programado próximo o vencido: aviso a gerentes y superusuarios (app, WhatsApp, correo).
 Schedule::command('portalkn:fleet-alerts')->dailyAt('07:35')->withoutOverlapping(10);
+// 2.32 · Órdenes vencidas y asignadas sin salir: aviso al técnico cada N minutos (en horario laboral).
+Schedule::command('portalkn:order-alerts')->everyMinute()->withoutOverlapping(5);

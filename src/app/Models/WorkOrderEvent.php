@@ -24,6 +24,9 @@ class WorkOrderEvent extends Model
         'remote_close_failed' => 'Cierre en DomISP pendiente',
         'ftth_connected' => 'Conectado a la NAP',
         'ftth_released' => 'Puerto de NAP liberado',
+        'signed' => 'Firma del cliente',
+        'client_absent' => 'Cliente no presente',
+        'no_signature_approved' => 'Aprobada sin firma',
     ];
 
     protected $fillable = ['work_order_id', 'user_id', 'type', 'from_status', 'to_status', 'comment', 'details'];

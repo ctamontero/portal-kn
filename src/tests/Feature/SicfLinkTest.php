@@ -63,6 +63,37 @@ class SicfLinkTest extends TestCase
         $this->assertSame(77, $nuevo->fresh()->sicf_employee_id);
     }
 
+    /** 2.32 · El código de empleado es el del SICF: al enlazar (y cada día) toma el código del SICF; al registrar uno nuevo, también. */
+    public function test_employee_codes_come_from_the_sicf(): void
+    {
+        $admin = $this->userWithRoles('superusuario');
+        $ana = Employee::factory()->create(['document_number' => '00112345678', 'code' => 'KN-0001']);
+        $ya = Employee::factory()->create(['document_number' => '00155556666', 'sicf_employee_id' => 90, 'code' => 'KN-0002']);
+        $choca = Employee::factory()->create(['code' => 'EMP-011']);   // tenía el código que el SICF le da a Ana
+        Http::fake(['sicf.test/api/portal/v1/employees*' => Http::response(['success' => true, 'data' => [
+            ['id' => 11, 'code' => 'emp-011', 'document_number' => '00112345678'],
+            ['id' => 90, 'code' => 'EMP-090', 'document_number' => '00155556666'],
+            ['id' => 95, 'code' => 'EMP-095', 'document_number' => '00115961708'],
+        ]])]);
+
+        $this->artisan('portalkn:sicf-link')->expectsOutputToContain('Códigos actualizados con los del SICF: 2')->assertSuccessful();
+        $this->assertSame(['EMP-011', 'EMP-090'], [$ana->fresh()->code, $ya->fresh()->code]);
+        $this->assertSame('KN-'.str_pad((string) $choca->id, 4, '0', STR_PAD_LEFT), $choca->fresh()->code);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'employees.code_from_sicf']);
+
+        // enlazada: el código no se cambia desde el portal
+        $this->actingAs($admin)->get(route('people.employees.show', $ana))->assertOk()->assertSee('Viene del SICF');
+        $this->put(route('people.employees.update', $ana), ['first_name' => 'Ana', 'last_name' => 'Pérez', 'code' => 'OTRO', 'document_type' => 'cedula',
+            'document_number' => '00112345678'])->assertSessionHasNoErrors();
+        $this->assertSame('EMP-011', $ana->fresh()->code);
+
+        // nueva ficha: se enlaza al registrarla y toma el código del SICF
+        $this->post(route('people.employees.store'), ['first_name' => 'Rosa', 'last_name' => 'Díaz', 'document_type' => 'cedula',
+            'document_number' => '001-1596170-8', 'hire_date' => '2026-12-01', 'code' => 'MANUAL'])
+            ->assertSessionHas('status', fn ($m) => str_contains($m, 'EMP-095'));
+        $this->assertSame([95, 'EMP-095'], [Employee::where('first_name', 'Rosa')->value('sicf_employee_id'), Employee::where('first_name', 'Rosa')->value('code')]);
+    }
+
     public function test_payslips_link_the_employee_on_first_visit(): void
     {
         $e = Employee::factory()->create(['document_number' => '00112345678']);

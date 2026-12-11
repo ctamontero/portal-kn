@@ -1,0 +1,42 @@
+@extends('layouts.app')
+@section('title', 'Configuración · Órdenes y SLA')
+@section('content')
+<div class="head"><div><h1>Órdenes y SLA</h1>
+    <p class="muted">El plazo (SLA) de cada orden empieza a contar cuando el técnico marca «En camino» y se pausa mientras está pospuesta.
+        El plazo de cada tipo se cambia en <a href="{{ route('integrations.domisp') }}">Integración DomISP</a>.</p></div></div>
+<form method="post" action="{{ route('admin.settings.orders.update') }}">
+    @csrf @method('PUT')
+    <div class="card">
+        <h2>Alertas</h2>
+        <div class="grid g2">
+            <div class="field"><label for="unstarted_hours">Alerta «sin salir»: orden asignada sin marcar «En camino» por más de (horas)</label>
+                <input id="unstarted_hours" name="unstarted_hours" type="number" min="1" max="72" required value="{{ old('unstarted_hours', $settings->unstarted_hours) }}"></div>
+            <div class="field"><label for="reminder_minutes">Recordar al técnico y a la secretaría cada (minutos)</label>
+                <input id="reminder_minutes" name="reminder_minutes" type="number" min="1" max="120" required value="{{ old('reminder_minutes', $settings->reminder_minutes) }}"></div>
+        </div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="hidden" name="business_hours_only" value="0">
+            <input type="checkbox" name="business_hours_only" value="1" @checked($settings->business_hours_only)>
+            Contar las horas y avisar solo en horario laboral (horario del técnico o el de la empresa; los feriados no cuentan)</label>
+        <p class="muted small" style="margin:6px 0 0">Horario de la empresa: {{ $schedule?->summary() ?? 'sin horario registrado (se cuentan horas corridas)' }}.
+            Se cambia en <a href="{{ route('attendance.settings') }}">Ponchador y asistencia</a>.</p>
+        <p class="muted small" style="margin:6px 0 0">Las órdenes vencidas llevan 🚩 debajo de «vencida». El técnico recibe el aviso en su teléfono;
+            la secretaría lo ve en el portal (abajo a la derecha).</p>
+    </div>
+    <div class="card" style="padding:0">
+        <h2 style="padding:12px 14px 0">Firma del cliente por tipo de orden</h2>
+        <p class="muted small" style="padding:0 14px">Con la firma obligatoria, el técnico no puede pasar de «Evidencias» sin la firma del cliente
+            (o sin marcar «Cliente no presente» con el motivo, que luego aprueba la oficina).</p>
+        <table>
+            <tr><th>Tipo</th><th>Plazo (SLA)</th><th style="text-align:center">Firma obligatoria</th></tr>
+            @foreach ($types as $t)
+                <tr>
+                    <td><b>{{ $t->name }}</b>@unless ($t->is_active) <span class="badge off">inactivo</span>@endunless</td>
+                    <td class="small">{{ $t->slaLabel() }}</td>
+                    <td style="text-align:center"><input type="checkbox" name="types[{{ $t->id }}][requires_signature]" value="1" @checked($t->requires_signature) aria-label="Firma obligatoria en {{ $t->name }}"></td>
+                </tr>
+            @endforeach
+        </table>
+    </div>
+    <div class="card"><button class="btn" type="submit">Guardar</button></div>
+</form>
+@endsection

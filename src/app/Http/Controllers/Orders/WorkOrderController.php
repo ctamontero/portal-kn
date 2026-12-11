@@ -30,6 +30,7 @@ class WorkOrderController extends Controller
     /** Tablero de la oficina. */
     public function index(Request $request): View
     {
+        $clock = new \App\Domain\Orders\OrderClock;
         $tab = (string) $request->query('estado', 'abiertas');
         $tech = $request->integer('tecnico') ?: null;
         $type = $request->integer('tipo') ?: null;
@@ -39,6 +40,7 @@ class WorkOrderController extends Controller
             ->when($tab === 'abiertas', fn ($w) => $w->open())
             ->when($tab === 'ejecucion', fn ($w) => $w->inExecution())
             ->when($tab === 'vencidas', fn ($w) => $w->overdue())
+            ->when($tab === 'sin-salir', fn ($w) => $w->whereIn('id', $clock->alerts()['unstarted']->pluck('id')->all() ?: [0]))
             ->when(array_key_exists($tab, WorkOrder::STATUSES), fn ($w) => $w->where('status', $tab))
             ->when($tech, fn ($w) => $w->where('assigned_employee_id', $tech))
             ->when($type, fn ($w) => $w->where('work_order_type_id', $type))
@@ -50,6 +52,7 @@ class WorkOrderController extends Controller
             ->paginate(30)->withQueryString();
 
         return view('orders.index', [
+            'unstartedIds' => $clock->unstartedIds($list), 'unstartedHours' => $clock->settings()->unstarted_hours,
             'orders' => $list, 'tab' => $tab, 'tech' => $tech, 'type' => $type, 'q' => $q,
             'types' => WorkOrderType::orderBy('name')->get(),
             'technicians' => Employee::where('status', 'active')->orderBy('first_name')->get(),
@@ -57,6 +60,7 @@ class WorkOrderController extends Controller
                 'abiertas' => WorkOrder::open()->count(),
                 'ejecucion' => WorkOrder::inExecution()->count(),
                 'vencidas' => WorkOrder::overdue()->count(),
+                'sin-salir' => $clock->alerts()['unstarted']->count(),
                 'pending' => WorkOrder::where('status', 'pending')->count(),
                 'postponed' => WorkOrder::where('status', 'postponed')->count(),
             ],
@@ -73,7 +77,10 @@ class WorkOrderController extends Controller
             ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'en_route' THEN 1 WHEN 'assigned' THEN 2 WHEN 'postponed' THEN 3 ELSE 4 END")
             ->orderBy('due_at')->get();
 
-        return view('orders.mine', ['orders' => $list, 'linked' => (bool) $employeeId]);
+        $clock = new \App\Domain\Orders\OrderClock;
+
+        return view('orders.mine', ['orders' => $list, 'linked' => (bool) $employeeId,
+            'unstartedIds' => $clock->unstartedIds($list), 'unstartedHours' => $clock->settings()->unstarted_hours]);
     }
 
     public function show(Request $request, WorkOrder $order, DomispClient $domisp): View
@@ -102,8 +109,11 @@ class WorkOrderController extends Controller
             }
         }
 
+        $clock = new \App\Domain\Orders\OrderClock;
+
         return view('orders.show', [
             'order' => $order,
+            'unstarted' => $clock->isUnstarted($order), 'unstartedHours' => $clock->settings()->unstarted_hours,
             'canManage' => $request->user()->hasPermission('orders.manage'),
             'canWork' => WorkOrderService::canWork($request->user(), $order),
             'technicians' => Employee::where('status', 'active')->orderBy('first_name')->get(),
@@ -223,6 +233,70 @@ class WorkOrderController extends Controller
         return Storage::disk('local')->response($evidence->path, $evidence->original_name, [
             'Content-Type' => $evidence->mime, 'X-Content-Type-Options' => 'nosniff',
         ], $evidence->isImage() || $evidence->mime === 'application/pdf' ? 'inline' : 'attachment');
+    }
+
+    /** 2.32 · Firma del cliente desde el navegador (imagen del recuadro de firma). */
+    public function signature(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate([
+            'signature_data' => ['required', 'string', 'max:4000000', 'regex:#^data:image/(jpeg|png);base64,#'],
+            'signer_name' => ['required', 'string', 'min:3', 'max:120'],
+        ], ['signature_data.required' => 'Falta la firma: pida al cliente que firme en el recuadro.', 'signer_name.required' => 'Escriba el nombre de quien firma.']);
+        $image = base64_decode(substr($data['signature_data'], strpos($data['signature_data'], ',') + 1), true);
+
+        return $this->fieldAction($request, $order, 'signature', fn () => $this->orders->saveSignature($request->user(), $order, (string) $image, $data['signer_name']),
+            'Firma del cliente guardada.');
+    }
+
+    public function clientAbsent(Request $request, WorkOrder $order): RedirectResponse
+    {
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+
+        return $this->fieldAction($request, $order, 'client_absent', fn () => $this->orders->markClientAbsent($request->user(), $order, $data['reason']),
+            'Anotado: cliente no presente. La oficina debe aprobar la orden sin firma.');
+    }
+
+    public function approveNoSignature(Request $request, WorkOrder $order): RedirectResponse
+    {
+        return $this->attempt(fn () => $this->orders->approveNoSignature($request->user(), $order), $order, 'Orden aprobada sin firma del cliente.');
+    }
+
+    public function signatureImage(Request $request, WorkOrder $order): StreamedResponse
+    {
+        $this->assertCanSee($request, $order);
+        abort_unless($order->signature_path && Storage::disk('local')->exists($order->signature_path), 404);
+
+        return Storage::disk('local')->response($order->signature_path, 'firma-'.$order->code.'.'.pathinfo($order->signature_path, PATHINFO_EXTENSION),
+            ['X-Content-Type-Options' => 'nosniff'], 'inline');
+    }
+
+    /** 2.32 · Constancia de servicio en PDF: orden, trabajo, fotos y firma del cliente. */
+    public function receipt(Request $request, WorkOrder $order): \Illuminate\Http\Response
+    {
+        abort_unless($request->user()->hasPermission('orders.view') || $request->user()->hasPermission('orders.manage'), 403);
+        $doc = app(\App\Domain\Orders\ServiceReceiptPdf::class)->make($order);
+
+        return response($doc['pdf'], 200, ['Content-Type' => 'application/pdf',
+            'Content-Disposition' => ($request->boolean('descargar') ? 'attachment' : 'inline').'; filename="'.$doc['name'].'"']);
+    }
+
+    /** 2.32 · Alertas de órdenes para la secretaría (el portal las consulta y las muestra cada N minutos). */
+    public function alerts(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $clock = new \App\Domain\Orders\OrderClock;
+        $a = $clock->alerts();
+        $row = fn (WorkOrder $o, string $kind) => [
+            'code' => $o->code, 'client' => $o->client_name ?? $o->title, 'technician' => $o->technician?->fullName() ?? 'sin técnico',
+            'kind' => $kind, 'url' => route('orders.show', $o),
+            'since' => $kind === 'unstarted' ? 'asignada hace '.str_replace('.', ',', (string) $clock->hoursWaiting($o)).' h' : 'venció '.$o->due_at?->format('d/m H:i'),
+        ];
+
+        return response()->json([
+            'working' => $clock->isWorkingTime(),
+            'interval' => max(1, $clock->settings()->reminder_minutes),
+            'unstarted_hours' => $clock->settings()->unstarted_hours,
+            'items' => $a['overdue']->map(fn ($o) => $row($o, 'overdue'))->concat($a['unstarted']->map(fn ($o) => $row($o, 'unstarted')))->values(),
+        ]);
     }
 
     public function retryClose(Request $request, WorkOrder $order): RedirectResponse

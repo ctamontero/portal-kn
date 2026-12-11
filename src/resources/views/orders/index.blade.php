@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Órdenes de trabajo')
 @section('content')
-@php($tabs = ['abiertas' => 'Abiertas', 'ejecucion' => 'En ejecución', 'vencidas' => 'Vencidas', 'pending' => 'Sin asignar', 'postponed' => 'Pospuestas', 'completed' => 'Completadas', 'cancelled' => 'Canceladas', 'todas' => 'Todas'])
+@php($tabs = ['abiertas' => 'Abiertas', 'ejecucion' => 'En ejecución', 'vencidas' => 'Vencidas', 'sin-salir' => 'Sin salir', 'pending' => 'Sin asignar', 'postponed' => 'Pospuestas', 'completed' => 'Completadas', 'cancelled' => 'Canceladas', 'todas' => 'Todas'])
 <div class="head">
     <div><h1>Órdenes de trabajo</h1>
         <p class="muted">Los tickets nacen en DomISP; aquí se asignan y se ejecutan.
@@ -10,9 +10,10 @@
         <form method="post" action="{{ route('orders.sync') }}">@csrf<button class="btn ghost" type="submit">Sincronizar con DomISP</button></form>
     @endcan
 </div>
-<div class="grid g4" style="margin-bottom:14px">
+<div class="grid g5" style="margin-bottom:14px">
     <a class="card stat" href="{{ route('orders.index', ['estado' => 'abiertas']) }}"><b>{{ $counts['abiertas'] }}</b><span>Abiertas</span></a>
     <a class="card stat" href="{{ route('orders.index', ['estado' => 'vencidas']) }}"><b @style(['color:var(--bad)' => $counts['vencidas'] > 0])>{{ $counts['vencidas'] }}</b><span>Vencidas</span></a>
+    <a class="card stat" href="{{ route('orders.index', ['estado' => 'sin-salir']) }}"><b @style(['color:#b7791f' => $counts['sin-salir'] > 0])>{{ $counts['sin-salir'] }}</b><span>Sin salir (+{{ $unstartedHours }} h)</span></a>
     <a class="card stat" href="{{ route('orders.index', ['estado' => 'pending']) }}"><b>{{ $counts['pending'] }}</b><span>Sin asignar</span></a>
     <a class="card stat" href="{{ route('orders.index', ['estado' => 'postponed']) }}"><b>{{ $counts['postponed'] }}</b><span>Pospuestas</span></a>
 </div>
@@ -45,7 +46,7 @@
                 <td>{{ $o->client_name ?? '—' }}<div class="muted small">{{ $o->nic }}{{ $o->zone ? ' · '.$o->zone : '' }}</div></td>
                 <td class="small">{{ $o->type->name }}</td>
                 <td class="small">{{ $o->technician?->fullName() ?? '—' }}</td>
-                <td class="small" style="white-space:nowrap">{{ $o->due_at?->format('d/m H:i') ?? '—' }}</td>
+                <td class="small" style="white-space:nowrap">{{ $o->due_at?->format('d/m H:i') ?? ($o->status === 'assigned' ? 'al salir' : '—') }}</td>
                 <td>@include('orders._status', ['order' => $o])</td>
             </tr>
         @empty

@@ -34,8 +34,23 @@ class PushNotifier
             ['type' => 'order_assigned', 'order_id' => (string) $order->id, 'code' => $order->code]);
     }
 
+    /** 2.32 · Recordatorio de una orden vencida o asignada sin salir (se repite cada N minutos y reemplaza el aviso anterior). */
+    public function orderAlert(WorkOrder $order, string $kind): int
+    {
+        $user = $order->technician?->user;
+        if (! $user) {
+            return 0;
+        }
+        [$title, $body] = $kind === 'overdue'
+            ? ['🚩 Orden vencida', $order->code.' · '.($order->client_name ?? $order->title).' · venció '.$order->due_at?->format('d/m h:i A')]
+            : ['⏰ Orden sin salir', $order->code.' · '.($order->client_name ?? $order->title).' · márquela «En camino» cuando salga'];
+
+        return $this->toUser($user->id, $title, $body, ['type' => 'order_alert', 'kind' => $kind, 'order_id' => (string) $order->id, 'code' => $order->code],
+            'ordenes', 'order-'.$order->id);
+    }
+
     /** Envía a todos los teléfonos activos del usuario. Devuelve cuántos aceptó Firebase. */
-    public function toUser(int $userId, string $title, string $body, array $data = [], string $channel = 'ordenes'): int
+    public function toUser(int $userId, string $title, string $body, array $data = [], string $channel = 'ordenes', ?string $tag = null): int
     {
         if (! $this->enabled()) {
             return 0;
@@ -43,7 +58,7 @@ class PushNotifier
         $sent = 0;
         foreach (DeviceToken::where('user_id', $userId)->whereNull('revoked_at')->whereNotNull('fcm_token')->get() as $device) {
             try {
-                $sent += $this->send($device, $title, $body, $data, $channel) ? 1 : 0;
+                $sent += $this->send($device, $title, $body, $data, $channel, $tag) ? 1 : 0;
             } catch (\Throwable $e) {
                 Log::warning('Portal KN push: '.$e->getMessage());
             }
@@ -52,7 +67,7 @@ class PushNotifier
         return $sent;
     }
 
-    private function send(DeviceToken $device, string $title, string $body, array $data, string $channel): bool
+    private function send(DeviceToken $device, string $title, string $body, array $data, string $channel, ?string $tag = null): bool
     {
         $creds = $this->credentials();
         $response = Http::withToken($this->accessToken($creds))->timeout(10)
@@ -60,7 +75,8 @@ class PushNotifier
                 'token' => $device->fcm_token,
                 'notification' => ['title' => $title, 'body' => mb_substr($body, 0, 180)],
                 'data' => array_map('strval', $data),
-                'android' => ['priority' => 'high', 'notification' => ['channel_id' => $channel, 'sound' => 'default']],
+                // 2.32 · con «tag» el aviso repetido reemplaza al anterior en vez de acumularse
+                'android' => ['priority' => 'high', 'notification' => ['channel_id' => $channel, 'sound' => 'default'] + ($tag ? ['tag' => $tag] : [])],
             ]]);
         if ($response->status() === 404 || str_contains((string) $response->body(), 'UNREGISTERED')) {
             $device->forceFill(['fcm_token' => null])->saveQuietly(); // la app se reinstaló o cambió de token
