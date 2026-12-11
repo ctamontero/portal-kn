@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Órdenes de trabajo')
 @section('content')
-@php($tabs = ['abiertas' => 'Abiertas', 'ejecucion' => 'En ejecución', 'vencidas' => 'Vencidas', 'sin-salir' => 'Sin salir', 'por-encuestar' => 'Por encuestar', 'pending' => 'Sin asignar', 'postponed' => 'Pospuestas', 'completed' => 'Completadas', 'cancelled' => 'Canceladas', 'todas' => 'Todas'])
+@php($tabs = ['abiertas' => 'Abiertas', 'ejecucion' => 'En ejecución', 'vencidas' => 'Vencidas', 'sin-salir' => 'Sin salir', 'por-cerrar' => 'Por cerrar', 'pending' => 'Sin asignar', 'postponed' => 'Pospuestas', 'completed' => 'Completadas', 'cancelled' => 'Canceladas', 'todas' => 'Todas'])
 <div class="head">
     <div><h1>Órdenes de trabajo</h1>
         <p class="muted">Los tickets nacen en DomISP; aquí se asignan y se ejecutan.
@@ -19,7 +19,7 @@
 </div>
 <div class="tabs">
     @foreach ($tabs as $value => $label)
-        <a href="{{ route('orders.index', array_filter(['estado' => $value, 'tecnico' => $tech, 'tipo' => $type, 'q' => $q ?: null])) }}" @class(['on' => $tab === $value])>{{ $label }}@isset($counts[$value]) <span class="muted small">{{ $counts[$value] }}</span>@endisset</a>
+        <a href="{{ route('orders.index', array_filter(['estado' => $value, 'tecnico' => $tech, 'tipo' => $type, 'q' => $q ?: null, 'desde' => $from, 'hasta' => $to, 'fecha_por' => $from || $to ? $dateBy : null])) }}" @class(['on' => $tab === $value])>{{ $label }}@isset($counts[$value]) <span class="muted small">{{ $counts[$value] }}</span>@endisset</a>
     @endforeach
 </div>
 <form class="card" method="get" style="display:flex;gap:10px;padding:14px;flex-wrap:wrap">
@@ -33,7 +33,14 @@
         <option value="">Todos los tipos</option>
         @foreach ($types as $t)<option value="{{ $t->id }}" @selected($type === $t->id)>{{ $t->name }}</option>@endforeach
     </select>
+    <select name="fecha_por" aria-label="Fecha de" style="min-width:150px">
+        <option value="apertura" @selected($dateBy === 'apertura')>Fecha de apertura</option>
+        <option value="completada" @selected($dateBy === 'completada')>Fecha completada</option>
+    </select>
+    <input type="date" name="desde" value="{{ $from }}" aria-label="Desde" title="Desde">
+    <input type="date" name="hasta" value="{{ $to }}" aria-label="Hasta" title="Hasta">
     <button class="btn ghost" type="submit">Filtrar</button>
+    @if ($from || $to || $q || $tech || $type)<a class="btn ghost" href="{{ route('orders.index', ['estado' => $tab]) }}">Quitar filtros</a>@endif
 </form>
 <div class="card" style="padding:0;overflow-x:auto">
     <table>

@@ -514,3 +514,15 @@
   registrada) o desactivada; y qué puede actualizar el técnico: puertos (siempre), estado de la caja y observaciones.
 - **Ubicación de los superusuarios:** solo la ve otro superusuario (tablero en vivo, recorrido, ficha del empleado y ubicaciones en la
   historia de las órdenes).
+
+## 2.36.0 (11/12/2026) · Cierre de órdenes por la oficina, filtro por fecha y flota en uso
+- **Cerrar la orden:** cuando el técnico la completa, para él queda completada; en la oficina pasa a **Por cerrar** (pestaña nueva, con
+  «📋 Por encuestar» mientras falta la encuesta). Después de la encuesta (o de «No contestó» dos veces, «No quiso responder» o del plazo),
+  la cierran **la secretaría, el encargado o un superusuario** con **🔒 Cerrar orden** (o «Guardar encuesta y cerrar la orden»); en ese
+  momento se cierra el ticket en DomISP con el resultado de la encuesta. Permiso nuevo «Cerrar las órdenes» (orders.close), que se puede
+  dar a otros roles en Roles y permisos. Las órdenes completadas antes de esta versión quedan cerradas.
+- **Filtro por fecha** en Órdenes de trabajo: desde y hasta, por fecha de apertura o de completada.
+- **Flota en uso:** cuando un técnico inicia sesión en la app en un teléfono de la empresa, el portal recibe la etiqueta del teléfono en
+  Kamsys MDM (número de la flota): aviso a la oficina (recuadro en el portal y aviso en el teléfono) y, en **Brigadas del día**, la flota
+  debajo del nombre de cada técnico y la lista «Flotas en uso hoy». Si otro técnico entra en ese teléfono, la flota pasa a él.
+  Requiere Kamsys MDM 1.17.0 y Kamsys Agents 1.18.0.

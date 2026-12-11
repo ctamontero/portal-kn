@@ -21,6 +21,7 @@
 @if ($surveyPending && $canManage)
     @include('orders._survey')
 @endif
+@include('orders._close')
 
 {{-- Avance de la orden: 5 pasos --}}
 @if ($order->assigned_employee_id && ! in_array($order->status, ['cancelled']))

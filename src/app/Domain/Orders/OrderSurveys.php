@@ -11,7 +11,7 @@ use App\Models\WorkOrderEvent;
 use Illuminate\Support\Facades\DB;
 
 /**
- * 2.34 · Encuesta de satisfacción al cerrar la orden. La secretaría llama al cliente y anota las respuestas; con eso
+ * 2.34 · Encuesta de satisfacción al cerrar la orden (2.36: la orden la cierra después la oficina con «Cerrar orden»). La secretaría llama al cliente y anota las respuestas; con eso
  * se cierra el ticket en DomISP con el resultado en el comentario, y alimenta las métricas del técnico (y de su brigada).
  * Si el cliente no contesta (2 intentos) o no quiere, se cierra sin encuesta. Pasado el plazo, se cierra sola.
  */
@@ -47,7 +47,6 @@ class OrderSurveys
 
             return $survey;
         });
-        $this->release($order, $actor);
 
         return $survey;
     }
@@ -59,10 +58,7 @@ class OrderSurveys
         $attempts = $order->survey_attempts + 1;
         $final = $attempts >= 2;
         $order->forceFill(['survey_attempts' => $attempts, 'survey_status' => $final ? 'no_answer' : 'pending'])->save();
-        $this->event($order, $actor, $final ? 'Encuesta: el cliente no contestó (2 intentos). Se cierra sin encuesta.' : 'Encuesta: el cliente no contestó (intento 1 de 2).');
-        if ($final) {
-            $this->release($order, $actor);
-        }
+        $this->event($order, $actor, $final ? 'Encuesta: el cliente no contestó (2 intentos). Se puede cerrar sin encuesta.' : 'Encuesta: el cliente no contestó (intento 1 de 2).');
 
         return $final;
     }
@@ -72,27 +68,39 @@ class OrderSurveys
         $this->assert($actor, $order);
         $order->forceFill(['survey_status' => 'refused', 'survey_attempts' => $order->survey_attempts + 1])->save();
         $this->event($order, $actor, 'Encuesta: el cliente no quiso responder.');
-        $this->release($order, $actor);
     }
 
-    /** Órdenes por encuestar que pasaron el plazo: se cierran en DomISP sin encuesta. */
+    /** Órdenes por encuestar que pasaron el plazo: quedan sin encuesta (la oficina las cierra igual). */
     public function expire(): int
     {
         $hours = max(1, OrderSetting::current()->survey_close_hours);
         $n = 0;
         foreach (WorkOrder::where('status', 'completed')->where('survey_status', 'pending')->where('completed_at', '<', now()->subHours($hours))->get() as $order) {
             $order->forceFill(['survey_status' => 'skipped'])->save();
-            $this->event($order, null, "Encuesta: no se hizo en {$hours} h. Se cierra sin encuesta.");
-            $this->release($order, null);
+            $this->event($order, null, "Encuesta: no se hizo en {$hours} h. Se puede cerrar sin encuesta.");
             $n++;
         }
 
         return $n;
     }
 
-    /** Suelta el cierre en DomISP que esperaba la encuesta. */
-    private function release(WorkOrder $order, ?User $actor): void
+    /**
+     * 2.36 · Cierra la orden completada por el técnico: solo secretaría, encargado o superusuario (permiso orders.close)
+     * y después de la encuesta (hecha, sin respuesta, rechazada o vencida). Aquí se cierra el ticket en DomISP.
+     */
+    public function close(User $actor, WorkOrder $order): void
     {
+        if (! $actor->hasPermission('orders.close')) {
+            throw new AccessControlException('Solo la secretaría, el encargado o un superusuario cierran las órdenes.');
+        }
+        if (! $order->awaitsClose()) {
+            throw new AccessControlException($order->status === 'completed' ? 'La orden ya está cerrada.' : 'Solo se cierra una orden que el técnico ya completó.');
+        }
+        if ($order->survey_status === 'pending') {
+            throw new AccessControlException('Primero haga la encuesta de satisfacción (o marque que el cliente no contestó o no quiso responder).');
+        }
+        $order->forceFill(['closed_at' => now(), 'closed_by' => $actor->id])->save();
+        WorkOrderEvent::create(['work_order_id' => $order->id, 'user_id' => $actor->id, 'type' => 'closed', 'comment' => 'Orden cerrada por la oficina']);
         if ($order->remote_close_state === 'survey') {
             $order->forceFill(['remote_close_state' => 'pending'])->save();
             $this->orders->closeRemote($order->fresh(['technician', 'type']), $actor);

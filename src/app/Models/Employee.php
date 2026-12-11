@@ -43,6 +43,7 @@ class Employee extends Model
     {
         return [
             'punch_pin_locked_until' => 'datetime',
+            'fleet_at' => 'datetime',
             'hire_date' => 'date',
             'termination_date' => 'date',
             'sicf_linked_at' => 'datetime',

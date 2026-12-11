@@ -65,20 +65,28 @@ class SurveyAndBoardTest extends TestCase
         $this->assertSame(['completed', 'survey', 'pending'], [$order->status, $order->remote_close_state, $order->survey_status]);
         Http::assertNotSent(fn ($r) => str_contains($r->url(), 'resource=close_order'));
 
-        $this->actingAs($sec)->get(route('orders.index', ['estado' => 'por-encuestar']))->assertSee($order->code)->assertSee('Por encuestar');
+        $this->actingAs($sec)->get(route('orders.index', ['estado' => 'por-cerrar']))->assertSee($order->code)->assertSee('Por encuestar');
+        $this->get(route('orders.index', ['desde' => '2026-12-14', 'hasta' => '2026-12-14', 'fecha_por' => 'completada', 'estado' => 'todas']))->assertSee($order->code);
+        $this->get(route('orders.index', ['desde' => '2026-12-01', 'hasta' => '2026-12-10', 'fecha_por' => 'completada', 'estado' => 'todas']))->assertDontSee($order->code);
+        $this->actingAs($juan)->get(route('orders.mine'))->assertSee($order->code)->assertDontSee('Por encuestar');   // para el técnico: completada
+        $this->actingAs($sec);
         $this->get(route('orders.show', $order))->assertSee('Encuesta de satisfacción')->assertSee('¿El técnico llegó en el tiempo acordado?')
             ->assertSee('siendo 1 pésimo y 5 excelente')->assertSee('809-555-0101');
         $this->post(route('orders.survey', $order), ['on_time' => '1', 'treatment' => '5'])->assertSessionHasErrors();
+        // 2.36 · cerrar antes de la encuesta: no
+        $this->post(route('orders.close', $order))->assertSessionHasErrors('close');
         $this->post(route('orders.survey', $order), ['on_time' => '1', 'treatment' => '5', 'cleanliness' => '4', 'explained' => '1', 'working' => '0',
-            'comment' => 'Muy amable'])->assertSessionHasNoErrors()->assertSessionHas('status', fn ($m) => str_contains($m, '4 de 5') && str_contains($m, 'DomISP'));
+            'comment' => 'Muy amable', 'action' => 'save_close'])->assertSessionHasNoErrors()->assertSessionHas('status', fn ($m) => str_contains($m, '4 de 5') && str_contains($m, 'DomISP'));
         $order->refresh();
+        $this->assertNotNull($order->closed_at);
+        $this->assertSame($sec->id, $order->closed_by);
         $this->assertSame(['done', 'closed'], [$order->survey_status, $order->remote_close_state]);
         $this->assertSame(4.0, $order->survey->score);
         Http::assertSent(fn ($r) => str_contains($r->url(), 'resource=close_order') && $r['staff_id'] === 77
             && str_contains($r['observations'], 'Se cambió el conector.') && str_contains($r['observations'], 'Encuesta de satisfacción: 4/5')
             && str_contains($r['observations'], 'Trato: 5/5') && str_contains($r['observations'], 'Servicio funcionando: No') && str_contains($r['observations'], 'Muy amable'));
         $this->assertDatabaseHas('work_order_events', ['work_order_id' => $order->id, 'type' => 'survey']);
-        $this->get(route('orders.show', $order))->assertSee('4 de 5')->assertDontSee('Guardar encuesta y cerrar');
+        $this->get(route('orders.show', $order))->assertSee('4 de 5')->assertDontSee('Guardar encuesta y cerrar')->assertDontSee('🔒 Cerrar orden');
         $this->post(route('orders.survey', $order), ['action' => 'refused'])->assertSessionHasErrors('survey');   // ya hecha
 
         // métricas: para el jefe y para su compañero de brigada
@@ -88,6 +96,7 @@ class SurveyAndBoardTest extends TestCase
         $this->assertSame(80.0, $item['value']);
         $this->actingAs($this->userWithRoles('gerente'))->get(route('performance'))->assertOk()->assertSee('Satisfacción (1–5)');
         $this->actingAs($juan)->post(route('orders.survey', $order), ['action' => 'refused'])->assertForbidden();
+        $this->actingAs($juan)->post(route('orders.close', $order))->assertForbidden();
     }
 
     public function test_no_answer_twice_refused_or_expired_closes_without_survey(): void
@@ -106,16 +115,23 @@ class SurveyAndBoardTest extends TestCase
         $this->assertSame(['pending', 1, 'survey'], [$a->fresh()->survey_status, $a->fresh()->survey_attempts, $a->fresh()->remote_close_state]);
         $this->get(route('orders.show', $a))->assertSee('Intento 2 de 2');
         $this->post(route('orders.survey', $a), ['action' => 'no_answer'])->assertSessionHasNoErrors();
-        $this->assertSame(['no_answer', 'closed'], [$a->fresh()->survey_status, $a->fresh()->remote_close_state]);
+        $this->assertSame(['no_answer', 'survey'], [$a->fresh()->survey_status, $a->fresh()->remote_close_state]);
+        $this->get(route('orders.show', $a))->assertSee('🔒 Cerrar orden');
+        $this->post(route('orders.close', $a))->assertSessionHasNoErrors();
+        $this->assertSame('closed', $a->fresh()->remote_close_state);
         Http::assertSent(fn ($r) => str_contains($r->url(), 'resource=close_order') && $r['order_id'] === $a->domisp_order_id
             && str_contains($r['observations'], 'el cliente no contestó'));
 
         $this->post(route('orders.survey', $b), ['action' => 'refused'])->assertSessionHasNoErrors();
+        $this->post(route('orders.close', $b))->assertSessionHasNoErrors();
         $this->assertSame(['refused', 'closed'], [$b->fresh()->survey_status, $b->fresh()->remote_close_state]);
 
         Carbon::setTestNow('2026-12-15 10:30:00');   // pasaron 24 h
         $this->artisan('portalkn:order-alerts')->expectsOutputToContain('Encuestas vencidas: 1')->assertSuccessful();
-        $this->assertSame(['skipped', 'closed'], [$c->fresh()->survey_status, $c->fresh()->remote_close_state]);
+        $this->assertSame(['skipped', 'survey'], [$c->fresh()->survey_status, $c->fresh()->remote_close_state]);
+        $this->actingAs($this->userWithRoles('encargado'))->post(route('orders.close', $c))->assertSessionHasNoErrors();   // el encargado también cierra
+        $this->assertSame('closed', $c->fresh()->remote_close_state);
+        $this->actingAs($this->userWithRoles('gerente'))->post(route('orders.close', $c))->assertForbidden();
         $this->assertNull(OrderSurvey::where('work_order_id', $c->id)->first());
     }
 

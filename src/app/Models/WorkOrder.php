@@ -53,6 +53,7 @@ class WorkOrder extends Model
         'no_signature_approved_at', 'no_signature_approved_by', 'alert_sent_at',
         'brigade_id',   // 2.33
         'survey_status', 'survey_attempts',   // 2.34
+        'closed_at', 'closed_by',   // 2.36
     ];
 
     protected function casts(): array
@@ -63,7 +64,7 @@ class WorkOrder extends Model
             'evidence_confirmed_at' => 'datetime', 'resolution_saved_at' => 'datetime', 'step_at' => 'datetime',
             'remote_payload' => 'array', 'latitude' => 'float', 'longitude' => 'float',
             'en_route_at' => 'datetime', 'postponed_at' => 'datetime', 'signed_at' => 'datetime',
-            'no_signature_approved_at' => 'datetime', 'alert_sent_at' => 'datetime',
+            'no_signature_approved_at' => 'datetime', 'alert_sent_at' => 'datetime', 'closed_at' => 'datetime',
         ];
     }
 
@@ -144,6 +145,17 @@ class WorkOrder extends Model
     public function evidence(): HasMany
     {
         return $this->hasMany(WorkOrderEvidence::class)->orderBy('id');
+    }
+
+    /** 2.36 · Completada por el técnico y todavía sin cerrar por la oficina. */
+    public function awaitsClose(): bool
+    {
+        return $this->status === 'completed' && $this->closed_at === null;
+    }
+
+    public function closer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by');
     }
 
     /** 2.32 · ¿Este tipo de orden pide la firma del cliente? */

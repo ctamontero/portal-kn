@@ -243,13 +243,14 @@ class WorkOrderService
             throw new AccessControlException('Describa qué se hizo (al menos 5 caracteres).');
         }
         $from = $order->status;
-        // 2.34 · con la encuesta activa, el ticket se cierra en DomISP cuando la secretaría hace la encuesta (o vence el plazo)
+        // 2.34 · encuesta de satisfacción pendiente para la secretaría
         $survey = \App\Models\OrderSetting::current()->survey_enabled;
         DB::transaction(function () use ($actor, $order, $resolution, $from, $survey) {
             $order->forceFill([
                 'status' => 'completed', 'completed_at' => now(), 'resolution' => $resolution, 'step_at' => now(),
                 'started_at' => $order->started_at ?? now(),
-                'remote_close_state' => $this->shouldCloseRemote($order) ? ($survey ? 'survey' : 'pending') : $order->remote_close_state,
+                // 2.36 · el ticket de DomISP se cierra cuando la oficina cierra la orden (después de la encuesta)
+                'remote_close_state' => $this->shouldCloseRemote($order) ? 'survey' : $order->remote_close_state,
                 'survey_status' => $survey ? 'pending' : null,
             ])->save();
             $this->event($order, $actor, 'status_changed', $from, 'completed', $resolution);

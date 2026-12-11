@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /** Sesión de la app Android de un técnico. El token en claro nunca se guarda. */
 class DeviceToken extends Model
 {
-    protected $fillable = ['user_id', 'name', 'token_hash', 'app_version', 'fcm_token', 'last_used_at', 'last_ip', 'revoked_at', 'revoked_by'];
+    protected $fillable = ['user_id', 'name', 'token_hash', 'app_version', 'fcm_token', 'last_used_at', 'last_ip', 'revoked_at', 'revoked_by', 'fleet_label'];
 
     protected $hidden = ['token_hash', 'fcm_token'];
 

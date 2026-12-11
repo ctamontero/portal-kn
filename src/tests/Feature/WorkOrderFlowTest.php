@@ -87,7 +87,10 @@ class WorkOrderFlowTest extends TestCase
         $order->refresh();
         $this->assertSame('completed', $order->status);
         $this->assertSame('Se cambió el conector de la ONU.', $order->resolution);
-        $this->assertSame('closed', $order->remote_close_state, 'El ticket se cerró en DomISP.');
+        // 2.36 · el ticket se cierra en DomISP cuando la oficina cierra la orden
+        $this->assertSame('survey', $order->remote_close_state);
+        $this->actingAs($office)->post(route('orders.close', $order))->assertSessionHasNoErrors();
+        $this->assertSame('closed', $order->fresh()->remote_close_state, 'El ticket se cerró en DomISP.');
 
         Http::assertSent(fn ($r) => str_contains($r->url(), 'resource=close_order')
             && $r['order_id'] === $order->domisp_order_id && $r['staff_id'] === 77 && str_contains($r['observations'], 'conector'));
@@ -128,8 +131,8 @@ class WorkOrderFlowTest extends TestCase
         [$techUser, $tech] = $this->technician(); // sin usuario de DomISP
         $order = $this->readyToComplete($tech);
 
-        $this->actingAs($techUser)->put(route('orders.complete', $order))
-            ->assertSessionHas('warning');
+        $this->actingAs($techUser)->put(route('orders.complete', $order))->assertSessionHasNoErrors();
+        $this->actingAs($this->userWithRoles('secretaria'))->post(route('orders.close', $order))->assertSessionHas('warning');
         $this->assertSame('mapping_required', $order->fresh()->remote_close_state);
         $this->assertSame('completed', $order->fresh()->status, 'En el portal queda completada igual.');
 
@@ -146,7 +149,8 @@ class WorkOrderFlowTest extends TestCase
         [$techUser, $tech] = $this->technician(staffId: 9);
         $order = $this->readyToComplete($tech);
 
-        $this->actingAs($techUser)->put(route('orders.complete', $order))->assertSessionHas('warning');
+        $this->actingAs($techUser)->put(route('orders.complete', $order))->assertSessionHasNoErrors();
+        $this->actingAs($this->userWithRoles('secretaria'))->post(route('orders.close', $order))->assertSessionHas('warning');
         $this->assertSame('failed', $order->fresh()->remote_close_state);
         $this->assertStringContainsString('Orden no encontrada', $order->fresh()->remote_close_error);
     }

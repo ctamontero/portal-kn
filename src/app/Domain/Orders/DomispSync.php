@@ -126,7 +126,7 @@ class DomispSync
         if ($closed && $order->isOpen()) {
             $from = $order->status;
             $order->forceFill([
-                'status' => 'completed', 'completed_at' => now(), 'remote_close_state' => 'closed',
+                'status' => 'completed', 'completed_at' => now(), 'closed_at' => now(), 'remote_close_state' => 'closed',
                 'resolution' => $order->resolution ?: 'Cerrada directamente en DomISP.',
             ])->save();
             $this->orders->recordRemoteEvent($order, 'remote_closed', $from, 'completed', 'El ticket se cerró directamente en DomISP.');
@@ -154,7 +154,7 @@ class DomispSync
             }
             $from = $order->status;
             $order->forceFill([
-                'status' => 'completed', 'completed_at' => now(), 'remote_close_state' => 'closed', 'remote_missing_runs' => $runs,
+                'status' => 'completed', 'completed_at' => now(), 'closed_at' => now(), 'remote_close_state' => 'closed', 'remote_missing_runs' => $runs,
                 'resolution' => $order->resolution ?: 'Cerrada en DomISP (ya no aparece como pendiente).',
             ])->save();
             $this->orders->recordRemoteEvent($order, 'remote_closed', $from, 'completed', 'El ticket ya no aparece como pendiente en DomISP: se cerró allá.');

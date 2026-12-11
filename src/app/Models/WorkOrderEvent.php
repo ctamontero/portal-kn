@@ -29,6 +29,7 @@ class WorkOrderEvent extends Model
         'no_signature_approved' => 'Aprobada sin firma',
         'survey' => 'Encuesta de satisfacción',
         'nap_checked' => 'Caja NAP actualizada',
+        'closed' => 'Cerrada por la oficina',
     ];
 
     protected $fillable = ['work_order_id', 'user_id', 'type', 'from_status', 'to_status', 'comment', 'details'];

@@ -35,12 +35,24 @@ class WorkOrderController extends Controller
         $tech = $request->integer('tecnico') ?: null;
         $type = $request->integer('tipo') ?: null;
         $q = trim((string) $request->query('q', ''));
+        // 2.36 · filtro por fecha (de apertura o de completada)
+        $parse = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? \Illuminate\Support\Carbon::parse($v) : null;
+        $from = $parse($request->query('desde'));
+        $to = $parse($request->query('hasta'));
+        if ($from && $to && $to->lt($from)) {
+            [$from, $to] = [$to, $from];
+        }
+        $dateBy = $request->query('fecha_por') === 'completada' ? 'completada' : 'apertura';
+        $dateField = $dateBy === 'completada' ? 'completed_at' : 'opened_at';
 
         $list = WorkOrder::with(['type', 'technician', 'members'])
             ->when($tab === 'abiertas', fn ($w) => $w->open())
             ->when($tab === 'ejecucion', fn ($w) => $w->inExecution())
             ->when($tab === 'vencidas', fn ($w) => $w->overdue())
-            ->when($tab === 'por-encuestar', fn ($w) => $w->where('status', 'completed')->where('survey_status', 'pending'))
+            ->when($tab === 'por-cerrar', fn ($w) => $w->where('status', 'completed')->whereNull('closed_at'))
+            // 2.36 · por fecha: de apertura o de cierre (completada)
+            ->when($from, fn ($w) => $w->where($dateField, '>=', $from->copy()->startOfDay()))
+            ->when($to, fn ($w) => $w->where($dateField, '<=', $to->copy()->endOfDay()))
             ->when($tab === 'sin-salir', fn ($w) => $w->whereIn('id', $clock->alerts()['unstarted']->pluck('id')->all() ?: [0]))
             ->when(array_key_exists($tab, WorkOrder::STATUSES), fn ($w) => $w->where('status', $tab))
             ->when($tech, fn ($w) => $w->forEmployee($tech))
@@ -54,6 +66,7 @@ class WorkOrderController extends Controller
 
         return view('orders.index', [
             'unstartedIds' => $clock->unstartedIds($list), 'unstartedHours' => $clock->settings()->unstarted_hours,
+            'from' => $from?->toDateString(), 'to' => $to?->toDateString(), 'dateBy' => $dateBy,
             'orders' => $list, 'tab' => $tab, 'tech' => $tech, 'type' => $type, 'q' => $q,
             'types' => WorkOrderType::orderBy('name')->get(),
             'technicians' => Employee::where('status', 'active')->orderBy('first_name')->get(),
@@ -62,7 +75,7 @@ class WorkOrderController extends Controller
                 'ejecucion' => WorkOrder::inExecution()->count(),
                 'vencidas' => WorkOrder::overdue()->count(),
                 'sin-salir' => $clock->alerts()['unstarted']->count(),
-                'por-encuestar' => WorkOrder::where('status', 'completed')->where('survey_status', 'pending')->count(),
+                'por-cerrar' => WorkOrder::where('status', 'completed')->whereNull('closed_at')->count(),
                 'pending' => WorkOrder::where('status', 'pending')->count(),
                 'postponed' => WorkOrder::where('status', 'postponed')->count(),
             ],
@@ -256,7 +269,7 @@ class WorkOrderController extends Controller
         ], $evidence->isImage() || $evidence->mime === 'application/pdf' ? 'inline' : 'attachment');
     }
 
-    /** 2.34 · Encuesta de satisfacción (la secretaría llama al cliente al cerrar la orden). */
+    /** 2.34 · Encuesta de satisfacción (la secretaría llama al cliente); 2.36: «Guardar y cerrar» cierra también la orden. */
     public function survey(Request $request, WorkOrder $order, \App\Domain\Orders\OrderSurveys $surveys): RedirectResponse
     {
         $action = (string) $request->input('action', 'save');
@@ -265,12 +278,12 @@ class WorkOrderController extends Controller
                 $final = $surveys->noAnswer($request->user(), $order);
 
                 return redirect()->route('orders.show', $order)->with('status', $final
-                    ? 'Sin respuesta en 2 intentos: la orden se cerró sin encuesta.' : 'Anotado: no contestó. Vuelva a llamar más tarde (último intento).');
+                    ? 'Sin respuesta en 2 intentos: ya puede cerrar la orden sin encuesta.' : 'Anotado: no contestó. Vuelva a llamar más tarde (último intento).');
             }
             if ($action === 'refused') {
                 $surveys->refused($request->user(), $order);
 
-                return redirect()->route('orders.show', $order)->with('status', 'Anotado: el cliente no quiso responder. La orden se cerró sin encuesta.');
+                return redirect()->route('orders.show', $order)->with('status', 'Anotado: el cliente no quiso responder. Ya puede cerrar la orden.');
             }
             $rules = ['comment' => ['nullable', 'string', 'max:1000']];
             foreach (\App\Models\OrderSurvey::QUESTIONS as $key => [$kind]) {
@@ -285,10 +298,31 @@ class WorkOrderController extends Controller
         } catch (AccessControlException $e) {
             return back()->withInput()->withErrors(['survey' => $e->getMessage()]);
         }
-        $order->refresh();
         $msg = 'Encuesta guardada: '.\App\Models\OrderSurvey::fmt($survey->score).' de 5.';
+        if ($action === 'save_close' && $request->user()->hasPermission('orders.close')) {
+            return $this->closeAndReport($request, $order->fresh(), $surveys, $msg);
+        }
+
+        return redirect()->route('orders.show', $order)->with('status', $msg.' Falta cerrar la orden.');
+    }
+
+    /** 2.36 · Cerrar la orden (secretaría, encargado o superusuario) después de la encuesta: se cierra en DomISP. */
+    public function close(Request $request, WorkOrder $order, \App\Domain\Orders\OrderSurveys $surveys): RedirectResponse
+    {
+        return $this->closeAndReport($request, $order, $surveys, '');
+    }
+
+    private function closeAndReport(Request $request, WorkOrder $order, \App\Domain\Orders\OrderSurveys $surveys, string $prefix): RedirectResponse
+    {
+        try {
+            $surveys->close($request->user(), $order);
+        } catch (AccessControlException $e) {
+            return back()->withErrors(['close' => $e->getMessage()]);
+        }
+        $order->refresh();
+        $msg = trim($prefix.' Orden cerrada.');
         if ($order->remote_close_state === 'closed') {
-            $msg .= ' El ticket se cerró en DomISP con el resultado en el comentario.';
+            $msg .= ' El ticket se cerró en DomISP'.($order->survey ? ' con el resultado de la encuesta en el comentario.' : '.');
         } elseif (in_array($order->remote_close_state, ['failed', 'mapping_required'], true)) {
             return redirect()->route('orders.show', $order)->with('warning', $msg.' DomISP no se pudo cerrar todavía: '.$order->remote_close_error.' Se reintentará solo.');
         }
@@ -357,6 +391,9 @@ class WorkOrderController extends Controller
             'interval' => max(1, $clock->settings()->reminder_minutes),
             'unstarted_hours' => $clock->settings()->unstarted_hours,
             'items' => $a['overdue']->map(fn ($o) => $row($o, 'overdue'))->concat($a['unstarted']->map(fn ($o) => $row($o, 'unstarted')))->values(),
+            // 2.36 · flotas en uso hoy (el portal avisa de las nuevas)
+            'fleet' => \App\Domain\Tracking\FleetTracker::today()->map(fn ($e) => ['name' => $e->fullName(), 'label' => $e->fleet_label,
+                'at' => $e->fleet_at->format('h:i A'), 'ts' => $e->fleet_at->getTimestamp() * 1000])->values(),
         ]);
     }
 

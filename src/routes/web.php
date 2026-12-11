@@ -423,6 +423,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/{order}/cerrar-en-domisp', [WorkOrderController::class, 'retryClose'])->name('retry-close');
             Route::put('/{order}/aprobar-sin-firma', [WorkOrderController::class, 'approveNoSignature'])->name('approve-no-signature');
             Route::post('/{order}/encuesta', [WorkOrderController::class, 'survey'])->name('survey');
+            Route::post('/{order}/cerrar', [WorkOrderController::class, 'close'])->middleware('permission:orders.close')->name('close');
         });
     });
 

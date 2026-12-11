@@ -48,6 +48,7 @@ class MobileApiController extends Controller
             'password' => ['required', 'string', 'max:255'],
             'device_name' => ['required', 'string', 'max:120'],
             'app_version' => ['nullable', 'string', 'max:30'],
+            'fleet_label' => ['nullable', 'string', 'max:60'],   // 2.36 · etiqueta del teléfono en Kamsys MDM
         ]);
         $identifier = Str::lower(preg_replace('/\s+/u', '', $data['username']));
         $key = 'mobile-login:'.sha1($identifier.'|'.$request->ip());
@@ -86,6 +87,7 @@ class MobileApiController extends Controller
         [$device, $plain] = DeviceToken::issue($user, $data['device_name'], $data['app_version'] ?? null);
         $user->forceFill(['last_login_at' => now()])->save();
         $this->log(AccessLog::LOGIN, $user, $identifier.' (app: '.$device->name.')', $request);
+        app(\App\Domain\Tracking\FleetTracker::class)->seen($user, $device, $data['fleet_label'] ?? $request->header('X-KN-Fleet'), 'inicio de sesión');
 
         return response()->json(['token' => $plain, 'device_id' => $device->id] + $this->profile($user), 201);
     }

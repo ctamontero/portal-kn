@@ -4,7 +4,7 @@
         <h2 style="margin-top:0">📋 Encuesta de satisfacción</h2>
         <p class="muted" style="margin-top:0">Llame al cliente <b>{{ $order->client_name }}</b>
             @if ($order->client_phone)al <a href="tel:{{ preg_replace('/[^0-9+]/', '', $order->client_phone) }}">{{ $order->client_phone }}</a>@endif
-            y anote sus respuestas. Con la encuesta se cierra el ticket en DomISP con el resultado en el comentario
+            y anote sus respuestas. Después se cierra la orden (secretaría, encargado o superusuario) y el ticket en DomISP con el resultado en el comentario
             @if ($order->survey_attempts > 0)<br><b>Intento {{ $order->survey_attempts + 1 }} de 2.</b>@endif</p>
         @error('survey')<div class="alert bad">{{ $message }}</div>@enderror
         <form method="post" action="{{ route('orders.survey', $order) }}">
@@ -27,9 +27,14 @@
             <div class="field" style="margin-top:8px"><label for="s_comment">Comentario del cliente (opcional)</label>
                 <input id="s_comment" name="comment" type="text" maxlength="1000" value="{{ old('comment') }}"></div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn" type="submit" name="action" value="save">✔ Guardar encuesta y cerrar</button>
+                @if (auth()->user()->hasPermission('orders.close'))
+                    <button class="btn" type="submit" name="action" value="save_close">✔ Guardar encuesta y cerrar la orden</button>
+                    <button class="btn ghost" type="submit" name="action" value="save">Solo guardar la encuesta</button>
+                @else
+                    <button class="btn" type="submit" name="action" value="save">✔ Guardar encuesta</button>
+                @endif
                 <button class="btn ghost" type="submit" name="action" value="no_answer" formnovalidate>No contestó</button>
-                <button class="btn ghost" type="submit" name="action" value="refused" formnovalidate onclick="return confirm('¿El cliente no quiso responder? La orden se cierra sin encuesta.')">No quiso responder</button>
+                <button class="btn ghost" type="submit" name="action" value="refused" formnovalidate onclick="return confirm('¿El cliente no quiso responder? La orden queda sin encuesta.')">No quiso responder</button>
             </div>
         </form>
     </div>

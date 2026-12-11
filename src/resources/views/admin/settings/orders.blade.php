@@ -26,11 +26,11 @@
         <h2>Encuesta de satisfacción</h2>
         <label style="display:flex;gap:8px;align-items:center"><input type="hidden" name="survey_enabled" value="0">
             <input type="checkbox" name="survey_enabled" value="1" @checked($settings->survey_enabled)>
-            Al completarse una orden, la secretaría llama al cliente y hace la encuesta; con ella se cierra el ticket en DomISP con el resultado en el comentario</label>
-        <div class="field" style="margin-top:10px;max-width:420px"><label for="survey_close_hours">Si no se hace en este plazo, cerrar en DomISP sin encuesta (horas)</label>
+            Al completarse una orden, la secretaría llama al cliente y hace la encuesta; después cierra la orden (y el ticket en DomISP, con el resultado en el comentario)</label>
+        <div class="field" style="margin-top:10px;max-width:420px"><label for="survey_close_hours">Si no se hace en este plazo, la orden queda sin encuesta y se puede cerrar (horas)</label>
             <input id="survey_close_hours" name="survey_close_hours" type="number" min="1" max="168" value="{{ old('survey_close_hours', $settings->survey_close_hours) }}"></div>
         <p class="muted small" style="margin:0">Preguntas cerradas: sí/no, y de 1 (pésimo) a 5 (excelente). Sí vale 5 y no vale 1; el promedio es la puntuación
-            del técnico (y de su compañero de brigada) en Desempeño. Si el cliente no contesta 2 veces o no quiere responder, se cierra sin encuesta.</p>
+            del técnico (y de su compañero de brigada) en Desempeño. Si el cliente no contesta 2 veces o no quiere responder, se puede cerrar sin encuesta. Cierran la orden la secretaría, el encargado y los superusuarios (permiso «Cerrar las órdenes» en Roles y permisos).</p>
     </div>
     <div class="card">
         <h2>Actualizar caja NAP al cerrar la orden</h2>

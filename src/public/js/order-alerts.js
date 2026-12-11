@@ -29,11 +29,32 @@
         document.body.appendChild(box);
         beep();
     };
+    // 2.36 · aviso de flota en uso: «Juan está usando la flota F-12» (cada inicio de sesión nuevo, una vez)
+    const FKEY = 'kn-fleet-seen';
+    const fleet = (list) => {
+        let seen = 0;
+        try { seen = parseInt(localStorage.getItem(FKEY) || '0', 10); } catch (e) { }
+        if (!seen) { try { localStorage.setItem(FKEY, String(Date.now())); } catch (e) { } return; }   // primera vez: sin avisos viejos
+        const fresh = list.filter(f => f.ts > seen);
+        if (!fresh.length) return;
+        try { localStorage.setItem(FKEY, String(Math.max(...fresh.map(f => f.ts)))); } catch (e) { }
+        const t = document.createElement('div');
+        t.className = 'order-alerts';
+        t.style.borderColor = 'var(--blue)';
+        t.style.bottom = box ? 'auto' : '16px';
+        t.style.top = box ? '16px' : 'auto';
+        t.innerHTML = '<button class="x" type="button" aria-label="Cerrar">×</button><h3>📱 Flota en uso</h3><ul>'
+            + fresh.map(f => `<li><b>${esc(f.name)}</b> está usando la flota <b>${esc(f.label)}</b> · ${esc(f.at)}</li>`).join('') + '</ul>';
+        t.querySelector('.x').addEventListener('click', () => t.remove());
+        document.body.appendChild(t);
+        setTimeout(() => t.remove(), 60000);
+    };
     const check = async () => {
         try {
             const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
             if (!r.ok) return;
             const data = await r.json();
+            fleet(data.fleet || []);
             if (!data.working || !data.items.length) { box?.remove(); box = null; return; }
             if (Date.now() - get() >= data.interval * 60000) { show(data); set(Date.now()); }
         } catch (e) { }

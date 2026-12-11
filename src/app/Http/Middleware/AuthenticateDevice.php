@@ -29,6 +29,10 @@ class AuthenticateDevice
         }
         Auth::setUser($user);
         $request->attributes->set('device', $device);
+        // 2.36 · flota en uso (etiqueta del teléfono en Kamsys MDM)
+        if ($request->hasHeader('X-KN-Fleet')) {
+            app(\App\Domain\Tracking\FleetTracker::class)->fromRequest($user, $device, $request->header('X-KN-Fleet'));
+        }
         // 2.23 · con contraseña temporal solo se permite cambiarla (y ver el perfil o cerrar sesión)
         if ($user->must_change_password && ! $request->routeIs('mobile.password', 'mobile.me', 'mobile.logout', 'mobile.push-token')) {
             return response()->json(['message' => 'Debe cambiar su contraseña temporal antes de continuar (Mi cuenta → Cambiar contraseña).',
