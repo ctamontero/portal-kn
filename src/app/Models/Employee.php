@@ -52,6 +52,30 @@ class Employee extends Model
         ];
     }
 
+    /** 2.37 · Flota que usa hoy en Kamsys Agents (etiqueta del teléfono en Kamsys MDM), o null. */
+    public function fleetToday(): ?string
+    {
+        return $this->fleet_label && $this->fleet_at?->isToday() ? $this->fleet_label : null;
+    }
+
+    /**
+     * 2.37 · Número para escribirle por WhatsApp: el de la flota que está usando ahora en Kamsys Agents (si la etiqueta del
+     * teléfono trae el número), y si no, el teléfono de su ficha. Formato internacional (1809…), o null.
+     */
+    public function whatsappNumber(): ?string
+    {
+        return \App\Integration\WhatsApp\WhatsAppClient::normalize($this->fleetToday())
+            ?? \App\Integration\WhatsApp\WhatsAppClient::normalize($this->phone);
+    }
+
+    /** Enlace wa.me para escribirle (con texto opcional), o null si no hay número. */
+    public function whatsappLink(string $text = ''): ?string
+    {
+        $n = $this->whatsappNumber();
+
+        return $n ? 'https://wa.me/'.$n.($text !== '' ? '?text='.rawurlencode($text) : '') : null;
+    }
+
     public function hasPunchPin(): bool
     {
         return $this->punch_pin !== null;

@@ -526,3 +526,11 @@
   Kamsys MDM (número de la flota): aviso a la oficina (recuadro en el portal y aviso en el teléfono) y, en **Brigadas del día**, la flota
   debajo del nombre de cada técnico y la lista «Flotas en uso hoy». Si otro técnico entra en ese teléfono, la flota pasa a él.
   Requiere Kamsys MDM 1.17.0 y Kamsys Agents 1.18.0.
+
+## 2.37.0 (11/12/2026) · WhatsApp a la flota en uso y mejoras del tablero en vivo
+- **WhatsApp a los técnicos:** va al número de la flota que el técnico está usando ahora en Kamsys Agents (etiqueta del teléfono en
+  Kamsys MDM, si trae el número); si hoy no ha entrado en un teléfono de la empresa, al teléfono de su ficha. Botones «💬» en la orden
+  (técnico y compañeros), en el tablero en vivo y en «Flotas en uso hoy»; también los avisos de mantenimiento por WhatsApp.
+- **Tablero en vivo:** ordenar la lista por estado, antigüedad, nombre de cliente, tipo de soporte, técnico o número de orden (se recuerda);
+  mapa en **calles o satélite**; al elegir una orden se marca el cliente en el mapa (📍) y aparece **Compartir ubicación** por WhatsApp,
+  correo, copiar o el menú de compartir del teléfono.

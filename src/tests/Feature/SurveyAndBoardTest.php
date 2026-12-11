@@ -147,12 +147,26 @@ class SurveyAndBoardTest extends TestCase
         EmployeeLocation::create(['employee_id' => $juan->employee_id, 'user_id' => $juan->id, 'source' => 'periodic',
             'latitude' => 18.455, 'longitude' => -69.63, 'accuracy' => 12, 'recorded_at' => now()->subMinutes(2)]);
 
-        $this->actingAs($sec)->get(route('orders.board'))->assertOk()->assertSee('Tablero en vivo')->assertSee('order-board.js');
+        // 2.37 · Juan usa hoy la flota 809-555-0112 (Kamsys Agents): el WhatsApp va a ese número
+        $juan->employee->forceFill(['phone' => '809-555-9999', 'fleet_label' => 'Flota 809-555-0112', 'fleet_at' => now()->subHour()])->save();
+        $this->assertSame('18095550112', $juan->employee->fresh()->whatsappNumber());
+        $this->actingAs($sec)->get(route('orders.board'))->assertOk()->assertSee('Tablero en vivo')->assertSee('order-board.js')
+            ->assertSee('Por antigüedad')->assertSee('Por número de orden');
+        $this->get(route('orders.show', $moving))->assertSee('https://wa.me/18095550112', false);
         $d = $this->getJson(route('orders.board.data'))->assertOk()
             ->assertJsonPath('counts.execution', 2)->assertJsonPath('counts.overdue', 1)->assertJsonPath('counts.en_route', 1)
             ->assertJsonPath('orders.0.code', $late->code)->assertJsonPath('technicians.0.name', 'Juan Técnico')->assertJsonPath('technicians.0.ago', 2)
             ->json();
         $this->assertContains($d['technicians'][0]['order_id'], [$moving->id, $late->id]);
+        $row = collect($d['orders'])->firstWhere('id', $moving->id);
+        $this->assertStringStartsWith('https://wa.me/18095550112?text=', $row['whatsapp'][0]['link']);
+        $this->assertSame('Flota 809-555-0112', $row['whatsapp'][0]['fleet']);
+        $this->assertStringContainsString('18.46', $row['maps_url']);
+        $this->assertNotNull($row['opened_ts']);
+        // sin flota hoy: el teléfono de su ficha
+        Carbon::setTestNow('2026-12-15 10:00:00');
+        $this->assertSame('18095559999', $juan->employee->fresh()->whatsappNumber());
+        Carbon::setTestNow('2026-12-14 10:00:00');
         $this->actingAs($juan)->get(route('orders.board'))->assertForbidden();
 
         // con una orden en camino, la app manda la ubicación cada minuto

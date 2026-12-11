@@ -20,7 +20,7 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.36.0',
+    'version' => '2.37.0',
 
     // 2.26 · Dirección https del portal (Tailscale). Los navegadores solo dan la ubicación en https: si el portal se abre por
     // http, el editor de la red ofrece abrirse aquí. Vacío = no se ofrece.

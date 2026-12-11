@@ -166,6 +166,14 @@
                     @if ($unstarted)<div class="badge warn">⏰ Sin salir: asignada hace más de {{ $unstartedHours }} h</div>@endif</td></tr>
                 @if ($order->en_route_at)<tr><th>En camino</th><td>{{ $order->en_route_at->format('d/m/Y H:i') }}</td></tr>@endif
                 <tr><th>Técnico</th><td>{{ $order->technician?->fullName() ?? 'Sin asignar' }}
+                    {{-- 2.37 · WhatsApp al técnico: al número de la flota que usa ahora en Kamsys Agents (o al de su ficha) --}}
+                    @if ($office)
+                        @foreach (collect([$order->technician])->concat($order->members)->filter() as $w)
+                            @if ($link = $w->whatsappLink('Hola '.$w->first_name.', sobre la orden '.$order->code.' ('.($order->client_name ?? $order->title).'): '))
+                                <a class="small" href="{{ $link }}" target="_blank" rel="noopener" title="{{ $w->fleetToday() ? 'Flota '.$w->fleetToday() : 'Teléfono de su ficha' }}">💬 {{ $order->members->isNotEmpty() ? $w->first_name : 'WhatsApp' }}</a>
+                            @endif
+                        @endforeach
+                    @endif
                     @if ($order->members->isNotEmpty())<div class="small">Con: {{ $order->members->map->fullName()->implode(', ') }}{{ $order->brigade ? ' ('.$order->brigade->name.')' : '' }}</div>@endif</td></tr>
                 @if ($order->started_at)<tr><th>Inicio</th><td>{{ $order->started_at->format('d/m/Y H:i') }}</td></tr>@endif
                 @if ($order->status === 'postponed')<tr><th>Pospuesta hasta</th><td>{{ $order->postponed_until?->format('d/m/Y') }} — {{ $order->postpone_reason }}</td></tr>@endif

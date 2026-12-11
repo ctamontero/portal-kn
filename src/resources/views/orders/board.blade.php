@@ -14,12 +14,25 @@
     .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
     .board.full{position:fixed;inset:0;z-index:80;background:#fff;padding:12px;grid-template-columns:minmax(0,1fr) 400px}
     .board.full #board-map{min-height:calc(100vh - 24px)}.board.full .board-list{max-height:calc(100vh - 24px)}
+    .board-list .item.sel{background:#eef3ff;border-left:4px solid var(--blue)}
+    .share-box{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.share-box .btn{padding:4px 10px;font-size:13px}
+    .sel-pin{font-size:30px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.45))}
     .tech-pin{background:#173d91;color:#fff;border:2px solid #fff;border-radius:16px;padding:2px 7px;font-size:12px;font-weight:700;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.4)}
     @media (max-width:900px){.board{grid-template-columns:1fr}.board-stats{grid-template-columns:repeat(3,1fr)}}
 </style>
 <div class="head">
     <div><h1>Tablero en vivo</h1><p class="muted">Órdenes en ejecución, con la posición real de los técnicos. Se actualiza cada 30 segundos · <span id="board-at">—</span></p></div>
-    <div style="display:flex;gap:8px"><button class="btn ghost" type="button" id="board-full">⛶ Pantalla completa</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label class="small" for="board-sort">Ordenar:</label>
+        <select id="board-sort" aria-label="Ordenar las órdenes">
+            <option value="estado">Por estado (vencidas primero)</option>
+            <option value="antiguedad">Por antigüedad (más vieja primero)</option>
+            <option value="cliente">Por nombre de cliente</option>
+            <option value="tipo">Por tipo de soporte</option>
+            <option value="tecnico">Por técnico</option>
+            <option value="orden">Por número de orden</option>
+        </select>
+        <button class="btn ghost" type="button" id="board-full">⛶ Pantalla completa</button></div>
 </div>
 <div class="board-stats">
     <div class="card"><b id="c-execution">—</b><span class="small">En ejecución</span></div>

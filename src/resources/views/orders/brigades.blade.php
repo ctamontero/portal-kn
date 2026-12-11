@@ -17,7 +17,8 @@
 @if ($date->isToday())
     <div class="card">
         <h2 style="margin-top:0">📱 Flotas en uso hoy</h2>
-        @forelse ($inUse as $t)<p style="margin:2px 0"><b>{{ $t->fullName() }}</b> · flota {{ $t->fleet_label }} <span class="muted small">desde las {{ $t->fleet_at->format('h:i A') }}</span></p>
+        @forelse ($inUse as $t)<p style="margin:2px 0"><b>{{ $t->fullName() }}</b> · flota {{ $t->fleet_label }} <span class="muted small">desde las {{ $t->fleet_at->format('h:i A') }}</span>
+            @if ($link = $t->whatsappLink())<a class="small" href="{{ $link }}" target="_blank" rel="noopener">💬 WhatsApp</a>@endif</p>
         @empty<p class="muted small" style="margin:0">Ningún técnico ha iniciado sesión hoy en un teléfono de la empresa con Kamsys MDM.</p>@endforelse
     </div>
 @endif

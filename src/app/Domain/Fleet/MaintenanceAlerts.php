@@ -43,7 +43,7 @@ class MaintenanceAlerts
                 } catch (\Throwable $e) {
                     Log::warning('Alerta de mantenimiento (push): '.$e->getMessage());
                 }
-                $phone = WhatsAppClient::normalize($u->employee?->phone);
+                $phone = $u->employee?->whatsappNumber();   // 2.37 · la flota que usa ahora (Kamsys MDM) o el teléfono de su ficha
                 if ($phone && $this->wa->enabled()) {
                     $r = $this->wa->sendText($phone, '*'.$title."*\n".$body);
                     $out['whatsapp'] += $r['ok'] ? 1 : 0;

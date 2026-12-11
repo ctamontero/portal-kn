@@ -36,7 +36,13 @@ class OrderBoardController extends Controller
                 'id' => $o->id, 'code' => $o->code, 'client' => $o->client_name ?? $o->title, 'type' => $o->type?->name,
                 'address' => trim(implode(' · ', array_filter([$o->address, $o->zone]))),
                 'lat' => $o->latitude, 'lng' => $o->longitude, 'status' => $o->status, 'status_label' => $o->statusLabel(),
-                'technician_id' => $o->assigned_employee_id, 'crew' => $o->crewLabel(),
+                'technician_id' => $o->assigned_employee_id, 'crew' => $o->crewLabel(), 'technician' => $o->technician?->fullName(),
+                // 2.37 · para ordenar, compartir la ubicación y escribirle al técnico (a la flota que usa ahora)
+                'opened_ts' => ($o->opened_at ?? $o->created_at)?->getTimestamp(), 'opened' => ($o->opened_at ?? $o->created_at)?->format('d/m h:i A'),
+                'maps_url' => $o->mapsUrl(),
+                'whatsapp' => collect([$o->technician])->concat($o->members)->filter()->map(fn ($e) => ['name' => $e->first_name,
+                    'fleet' => $e->fleetToday(), 'link' => $e->whatsappLink('Hola '.$e->first_name.', sobre la orden '.$o->code.' ('.($o->client_name ?? $o->title).'): ')])
+                    ->filter(fn ($w) => $w['link'])->values(),
                 'workers' => collect([$o->assigned_employee_id])->concat($o->members->pluck('id'))->values(),
                 'minutes' => $since($o->step_at ?? $o->assigned_at), 'started' => $o->started_at?->format('h:i A'),
                 'en_route' => $o->en_route_at?->format('h:i A'), 'due' => $o->due_at?->format('d/m h:i A'),
