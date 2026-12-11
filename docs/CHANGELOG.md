@@ -500,3 +500,6 @@
   técnico (línea punteada), colores por estado (asignada, en camino, trabajando, 🚩 vencida), contadores y lista con tiempos y SLA;
   se actualiza cada 30 segundos y tiene pantalla completa para un televisor. Con una orden en camino o en trabajo, la app manda la
   ubicación cada minuto (antes cada 5).
+
+## 2.34.1 (10/12/2026)
+- **Brigadas de un solo técnico:** el compañero ya no es obligatorio. Asignar una orden a una brigada de uno equivale a asignarla a ese técnico.

@@ -12,7 +12,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * 2.33 · Brigadas del día: la secretaría las arma al abrir el turno (o copia las de ayer). Al asignar una orden a una
+ * 2.33 · Brigadas del día (2.34.1: también de un solo técnico; el compañero es opcional): la secretaría las arma al abrir el turno (o copia las de ayer). Al asignar una orden a una
  * brigada, el jefe queda como técnico principal (el que cierra en DomISP) y los compañeros también la ven y la trabajan.
  */
 class Brigades
@@ -65,9 +65,6 @@ class Brigades
             if (! $leader) {
                 throw new AccessControlException("Brigada {$n}: elija el jefe de la brigada.");
             }
-            if (! $members) {
-                throw new AccessControlException("Brigada {$n}: agregue al menos un compañero.");
-            }
             foreach (array_merge([$leader], $members) as $id) {
                 if (! in_array($id, $valid, true)) {
                     throw new AccessControlException("Brigada {$n}: hay un empleado que no es técnico activo.");
@@ -112,7 +109,7 @@ class Brigades
         $rows = $this->forDate(Carbon::parse($last))->map(fn (Brigade $b) => [
             'leader' => in_array($b->leader_employee_id, $valid, true) ? $b->leader_employee_id : 0,
             'members' => $b->partners()->pluck('id')->filter(fn ($id) => in_array($id, $valid, true))->values()->all(),
-        ])->filter(fn ($r) => $r['leader'] && $r['members'])->values()->all();
+        ])->filter(fn ($r) => $r['leader'])->values()->all();
 
         return $this->save($actor, $date, $rows);
     }

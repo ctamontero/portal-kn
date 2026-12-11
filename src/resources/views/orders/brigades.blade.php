@@ -21,7 +21,7 @@
         <input type="hidden" name="fecha" value="{{ $date->toDateString() }}">
         <div class="card" style="padding:0;overflow-x:auto">
             <table>
-                <tr><th style="width:110px">Brigada</th><th>Jefe (técnico principal)</th><th>Compañero</th><th>Compañero (opcional)</th></tr>
+                <tr><th style="width:110px">Brigada</th><th>Jefe (técnico principal)</th><th>Compañero (opcional)</th><th>Compañero (opcional)</th></tr>
                 @for ($i = 0; $i < $rows; $i++)
                     @php($b = $brigades[$i] ?? null)
                     <tr>
@@ -37,7 +37,7 @@
             </table>
         </div>
         <div class="card"><button class="btn" type="submit">Guardar brigadas</button>
-            <span class="muted small">Deje la fila vacía para quitar una brigada. Un técnico va en una sola brigada por día.</span></div>
+            <span class="muted small">Una brigada puede ser de un solo técnico (sin compañero). Deje la fila vacía para quitarla. Un técnico va en una sola brigada por día.</span></div>
     </form>
 @else
     <div class="card">

@@ -75,6 +75,13 @@ class BrigadesAndPartnerPunchTest extends TestCase
         $this->put(route('orders.brigades.save'), ['fecha' => '2026-12-14', 'brigades' => [['leader' => $jid, 'members' => [$pid, '']], ['leader' => '', 'members' => ['', '']]]])
             ->assertSessionHasNoErrors();
         $brigade = Brigade::firstOrFail();
+        // 2.34.1 · brigada de un solo técnico (sin compañero)
+        $this->put(route('orders.brigades.save'), ['fecha' => '2026-12-14', 'brigades' => [['leader' => $jid, 'members' => [$pid, '']], ['leader' => $luis->employee_id, 'members' => ['', '']]]])
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Brigada 2 · Luis Técnico', Brigade::where('name', 'Brigada 2')->firstOrFail()->load('leader', 'members')->label());
+        $solo1 = WorkOrder::factory()->create();
+        $this->put(route('orders.assign', $solo1), ['assignee' => 'b:'.Brigade::where('name', 'Brigada 2')->value('id')])->assertSessionHasNoErrors();
+        $this->assertSame([$luis->employee_id, 0], [$solo1->fresh()->assigned_employee_id, $solo1->fresh()->members()->count()]);
         $this->assertSame('Brigada 1 · Juan Técnico + Pedro Técnico', $brigade->load('leader', 'members')->label());
 
         // asignar a la brigada: Juan principal, Pedro compañero
@@ -114,7 +121,7 @@ class BrigadesAndPartnerPunchTest extends TestCase
         // al día siguiente: copiar las de ayer
         Carbon::setTestNow('2026-12-15 07:30:00');
         $this->actingAs($sec)->post(route('orders.brigades.copy'), ['fecha' => '2026-12-15'])->assertSessionHasNoErrors();
-        $this->assertSame(1, Brigade::whereDate('work_date', '2026-12-15')->count());
+        $this->assertSame(2, Brigade::whereDate('work_date', '2026-12-15')->count());
         $this->assertDatabaseHas('audit_logs', ['action' => 'brigades.saved']);
     }
 
