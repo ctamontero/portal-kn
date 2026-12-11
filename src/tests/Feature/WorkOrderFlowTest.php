@@ -25,6 +25,8 @@ class WorkOrderFlowTest extends TestCase
         parent::setUp();
         $this->seedAccess();
         $this->seed(WorkOrderTypeSeeder::class);
+        // 2.34 · aquí se prueba el cierre en DomISP al completar; con la encuesta activa espera a la secretaría (SurveyAndBoardTest)
+        \App\Models\OrderSetting::current()->update(['survey_enabled' => false]);
     }
 
     /** Técnico con usuario y ficha enlazados. */

@@ -18,6 +18,10 @@
     </div>
 @endif
 
+@if ($surveyPending && $canManage)
+    @include('orders._survey')
+@endif
+
 {{-- Avance de la orden: 5 pasos --}}
 @if ($order->assigned_employee_id && ! in_array($order->status, ['cancelled']))
     <ol class="steps">
@@ -167,6 +171,9 @@
             </table>
         </div>
 
+        @if (! ($surveyPending && $canManage) && $office)
+            @include('orders._survey')
+        @endif
         @if ($ftth)
             @include('ftth._order', ['ftth' => $ftth, 'order' => $order])
         @endif

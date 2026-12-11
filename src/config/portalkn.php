@@ -20,7 +20,7 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.33.0',
+    'version' => '2.34.0',
 
     // 2.26 · Dirección https del portal (Tailscale). Los navegadores solo dan la ubicación en https: si el portal se abre por
     // http, el editor de la red ofrece abrirse aquí. Vacío = no se ofrece.
@@ -37,6 +37,7 @@ return [
     /* Ubicación periódica de técnicos (solo la ve la oficina, gerencia y superusuarios). */
     'locations' => [
         'interval_minutes' => (int) env('PORTALKN_LOCATION_INTERVAL', 5),
+        'active_interval_minutes' => (int) env('PORTALKN_LOCATION_ACTIVE_INTERVAL', 1),   // 2.34 · con una orden en camino o en trabajo
         'days' => [1, 2, 3, 4, 5, 6],          // lunes (1) a sábado (6)
         'from' => env('PORTALKN_LOCATION_FROM', '08:00'),
         'to' => env('PORTALKN_LOCATION_TO', '20:00'),

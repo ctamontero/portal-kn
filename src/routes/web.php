@@ -379,6 +379,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/mias', [WorkOrderController::class, 'mine'])->middleware('permission:orders.own')->name('mine');
         Route::post('/sincronizar', [WorkOrderController::class, 'sync'])->middleware('permission:orders.manage')->name('sync');
         Route::get('/alertas', [WorkOrderController::class, 'alerts'])->middleware('permission:orders.manage')->name('alerts');
+        // 2.34 · tablero en vivo de las órdenes en ejecución
+        Route::get('/tablero', [\App\Http\Controllers\Orders\OrderBoardController::class, 'index'])->middleware('permission:orders.view')->name('board');
+        Route::get('/tablero/datos', [\App\Http\Controllers\Orders\OrderBoardController::class, 'data'])->middleware('permission:orders.view')->name('board.data');
         // 2.33 · brigadas del día
         Route::middleware('permission:orders.manage')->group(function () {
             Route::get('/brigadas', [\App\Http\Controllers\Orders\BrigadeController::class, 'index'])->name('brigades');
@@ -410,6 +413,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/{order}/cancelar', [WorkOrderController::class, 'cancel'])->name('cancel');
             Route::post('/{order}/cerrar-en-domisp', [WorkOrderController::class, 'retryClose'])->name('retry-close');
             Route::put('/{order}/aprobar-sin-firma', [WorkOrderController::class, 'approveNoSignature'])->name('approve-no-signature');
+            Route::post('/{order}/encuesta', [WorkOrderController::class, 'survey'])->name('survey');
         });
     });
 

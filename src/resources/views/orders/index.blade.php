@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Órdenes de trabajo')
 @section('content')
-@php($tabs = ['abiertas' => 'Abiertas', 'ejecucion' => 'En ejecución', 'vencidas' => 'Vencidas', 'sin-salir' => 'Sin salir', 'pending' => 'Sin asignar', 'postponed' => 'Pospuestas', 'completed' => 'Completadas', 'cancelled' => 'Canceladas', 'todas' => 'Todas'])
+@php($tabs = ['abiertas' => 'Abiertas', 'ejecucion' => 'En ejecución', 'vencidas' => 'Vencidas', 'sin-salir' => 'Sin salir', 'por-encuestar' => 'Por encuestar', 'pending' => 'Sin asignar', 'postponed' => 'Pospuestas', 'completed' => 'Completadas', 'cancelled' => 'Canceladas', 'todas' => 'Todas'])
 <div class="head">
     <div><h1>Órdenes de trabajo</h1>
         <p class="muted">Los tickets nacen en DomISP; aquí se asignan y se ejecutan.

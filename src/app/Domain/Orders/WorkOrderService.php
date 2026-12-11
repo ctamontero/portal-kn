@@ -239,11 +239,14 @@ class WorkOrderService
             throw new AccessControlException('Describa qué se hizo (al menos 5 caracteres).');
         }
         $from = $order->status;
-        DB::transaction(function () use ($actor, $order, $resolution, $from) {
+        // 2.34 · con la encuesta activa, el ticket se cierra en DomISP cuando la secretaría hace la encuesta (o vence el plazo)
+        $survey = \App\Models\OrderSetting::current()->survey_enabled;
+        DB::transaction(function () use ($actor, $order, $resolution, $from, $survey) {
             $order->forceFill([
                 'status' => 'completed', 'completed_at' => now(), 'resolution' => $resolution, 'step_at' => now(),
                 'started_at' => $order->started_at ?? now(),
-                'remote_close_state' => $this->shouldCloseRemote($order) ? 'pending' : $order->remote_close_state,
+                'remote_close_state' => $this->shouldCloseRemote($order) ? ($survey ? 'survey' : 'pending') : $order->remote_close_state,
+                'survey_status' => $survey ? 'pending' : null,
             ])->save();
             $this->event($order, $actor, 'status_changed', $from, 'completed', $resolution);
         });
@@ -445,7 +448,7 @@ class WorkOrderService
             return false;
         }
         try {
-            $this->domisp->closeOrder((int) $order->domisp_order_id, (int) $staffId, (string) ($order->resolution ?: 'Orden completada en el Portal KN.'));
+            $this->domisp->closeOrder((int) $order->domisp_order_id, (int) $staffId, self::closingNote($order));
         } catch (DomispException $e) {
             $this->remoteState($order, 'failed', $e->getMessage(), $actor);
 
@@ -455,6 +458,21 @@ class WorkOrderService
         $this->event($order, $actor, 'remote_closed', null, null, 'Ticket cerrado en DomISP');
 
         return true;
+    }
+
+    /** 2.34 · Comentario del cierre en DomISP: qué se hizo y el resultado de la encuesta de satisfacción. */
+    public static function closingNote(WorkOrder $order): string
+    {
+        $note = (string) ($order->resolution ?: 'Orden completada en el Portal KN.');
+        $survey = $order->survey()->first();
+        $extra = match (true) {
+            $survey !== null => $survey->summary(),
+            $order->survey_status === 'no_answer' => 'Encuesta de satisfacción: el cliente no contestó.',
+            $order->survey_status === 'refused' => 'Encuesta de satisfacción: el cliente no quiso responder.',
+            default => null,
+        };
+
+        return $extra ? $note."\n\n".$extra : $note;
     }
 
     /* ---------------------------------------------------------------- */

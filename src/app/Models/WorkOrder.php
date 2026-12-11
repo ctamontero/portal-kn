@@ -52,6 +52,7 @@ class WorkOrder extends Model
         'en_route_at', 'postponed_at', 'signature_path', 'signer_name', 'signed_at', 'client_absent_reason',
         'no_signature_approved_at', 'no_signature_approved_by', 'alert_sent_at',
         'brigade_id',   // 2.33
+        'survey_status', 'survey_attempts',   // 2.34
     ];
 
     protected function casts(): array
@@ -86,6 +87,12 @@ class WorkOrder extends Model
     public function members(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
     {
         return $this->belongsToMany(Employee::class, 'work_order_members');
+    }
+
+    /** 2.34 · Encuesta de satisfacción del cliente. */
+    public function survey(): HasOne
+    {
+        return $this->hasOne(OrderSurvey::class);
     }
 
     public function brigade(): BelongsTo

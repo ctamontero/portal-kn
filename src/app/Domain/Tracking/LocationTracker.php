@@ -56,9 +56,11 @@ class LocationTracker
             || $at->lt(now()->subHours((int) config('portalkn.mobile.location_backlog_hours', 48)))) {
             return false;
         }
-        $minGap = max(1, (int) config('portalkn.locations.interval_minutes') - 1);
+        // 2.34 · con una orden en camino o en trabajo, la app manda la ubicación cada minuto (para el tablero en vivo)
+        $active = WorkOrder::forEmployee($employee->id)->whereIn('status', ['en_route', 'in_progress'])->exists();
+        $gap = $active ? max(30, (int) config('portalkn.locations.active_interval_minutes', 1) * 60 - 15) : max(60, ((int) config('portalkn.locations.interval_minutes') - 1) * 60);
         $near = EmployeeLocation::where('employee_id', $employee->id)->where('source', 'periodic')
-            ->whereBetween('recorded_at', [$at->copy()->subMinutes($minGap)->addSecond(), $at->copy()->addMinutes($minGap)->subSecond()])->exists();
+            ->whereBetween('recorded_at', [$at->copy()->subSeconds($gap)->addSecond(), $at->copy()->addSeconds($gap)->subSecond()])->exists();
         if ($near) {
             return false; // otra pestaña o un reenvío ya la registró
         }
@@ -88,7 +90,7 @@ class LocationTracker
         $cfg = config('portalkn.locations');
 
         return ['days' => $cfg['days'], 'from' => self::toMinutes($cfg['from']), 'to' => self::toMinutes($cfg['to']),
-            'interval' => (int) $cfg['interval_minutes']];
+            'interval' => (int) $cfg['interval_minutes'], 'active_interval' => (int) ($cfg['active_interval_minutes'] ?? 1)];
     }
 
     private static function toMinutes(string $hhmm): int

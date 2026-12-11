@@ -486,3 +486,17 @@
   una **foto**, con las mismas reglas de ubicación (300 m de la oficina). Queda anotado con qué teléfono se ponchó, con la foto.
   5 PIN incorrectos bloquean 15 minutos. Cada quien crea su PIN en la app (Asistencia → Mi PIN de ponche) con su contraseña;
   la oficina puede borrar un PIN olvidado desde la ficha del empleado.
+
+## 2.34.0 (10/12/2026) · Encuesta de satisfacción y tablero en vivo
+- **Encuesta de satisfacción al cerrar la orden:** cuando el técnico completa una orden, a la secretaría le sale la encuesta (pestaña
+  «Por encuestar» y arriba en la orden). Llama al cliente y anota las respuestas: ¿llegó en el tiempo acordado? (sí/no), trato
+  (1 pésimo a 5 excelente), limpieza y orden (1 a 5), ¿le explicó lo que hizo? (sí/no), ¿el servicio quedó funcionando? (sí/no) y un
+  comentario. La puntuación (sí = 5, no = 1; promedio de 1 a 5) va en el **comentario del cierre del ticket en DomISP** y en la historia
+  de la orden. El ticket se cierra en DomISP al guardar la encuesta. «No contestó» (2 intentos) o «No quiso responder» cierran sin
+  encuesta; si en 24 h no se hizo, se cierra sola. Se configura en Configuraciones → Órdenes y SLA.
+- **Métricas:** columna «Satisfacción (1–5)» en Desempeño y «Satisfacción del cliente» en las métricas del técnico; las órdenes de
+  brigada cuentan para el jefe y sus compañeros.
+- **Tablero en vivo** (Operación → Tablero en vivo): mapa con la posición real de los técnicos y cada orden en ejecución unida a su
+  técnico (línea punteada), colores por estado (asignada, en camino, trabajando, 🚩 vencida), contadores y lista con tiempos y SLA;
+  se actualiza cada 30 segundos y tiene pantalla completa para un televisor. Con una orden en camino o en trabajo, la app manda la
+  ubicación cada minuto (antes cada 5).

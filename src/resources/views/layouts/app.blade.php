@@ -30,6 +30,9 @@
             @if ($me->hasPermission('orders.view'))
                 <a href="{{ route('orders.index') }}" @class(['on' => request()->routeIs('orders.index', 'orders.show')])>Órdenes de trabajo</a>
             @endif
+            @if ($me->hasPermission('orders.view'))
+                <a href="{{ route('orders.board') }}" @class(['on' => request()->routeIs('orders.board')])>Tablero en vivo</a>
+            @endif
             @if ($me->hasPermission('orders.manage'))
                 <a href="{{ route('orders.brigades') }}" @class(['on' => request()->routeIs('orders.brigades*')])>Brigadas del día</a>
             @endif

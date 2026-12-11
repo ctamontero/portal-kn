@@ -18,6 +18,8 @@ class OrderAlertsCommand extends Command
 
     public function handle(PushNotifier $push): int
     {
+        // 2.34 · encuestas que pasaron el plazo: se cierran en DomISP sin encuesta
+        $expired = app(\App\Domain\Orders\OrderSurveys::class)->expire();
         $clock = new OrderClock;
         $every = max(1, $clock->settings()->reminder_minutes);
         $alerts = $clock->alerts();
@@ -35,7 +37,7 @@ class OrderAlertsCommand extends Command
                 $sent++;
             }
         }
-        $this->info("Avisos enviados: {$sent}.");
+        $this->info("Avisos enviados: {$sent}. Encuestas vencidas: {$expired}.");
 
         return self::SUCCESS;
     }

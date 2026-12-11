@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  *  - Tiempo de respuesta: de asignada a «En trabajo» (promedio, horas).
  *  - Tiempo de resolución: de «En trabajo» a completada (promedio, horas).
  *  - Asistencia y puntualidad: del módulo de asistencia.
+ *  - 2.34 · Satisfacción del cliente: promedio (1–5) de las encuestas de sus órdenes completadas.
  */
 class PerformanceService
 {
@@ -35,6 +36,8 @@ class PerformanceService
             return $h->isEmpty() ? null : round($h->avg(), 1);
         };
         $overdueOpen = WorkOrder::forEmployee($employee->id)->overdue()->count();
+        // 2.34 · satisfacción del cliente (encuestas de sus órdenes del mes, también como compañero de brigada)
+        $scores = \App\Models\OrderSurvey::whereIn('work_order_id', $done->pluck('id')->all() ?: [0])->pluck('score');
         $att = $this->attendance->summary($employee, $from, $to);
 
         return [
@@ -44,6 +47,8 @@ class PerformanceService
             'response_hours' => $avg($done->map(fn ($o) => [$o->assigned_at, $o->started_at])),
             'resolution_hours' => $avg($done->map(fn ($o) => [$o->started_at, $o->completed_at])),
             'overdue_open' => $overdueOpen,
+            'satisfaction' => $scores->isEmpty() ? null : round((float) $scores->avg(), 2),
+            'surveys' => $scores->count(),
             'attendance_pct' => $att['attendance_pct'],
             'punctuality_pct' => $att['punctuality_pct'],
             'absent' => $att['absent'],
@@ -58,6 +63,9 @@ class PerformanceService
         $items = [];
         if ($employee->user?->hasPermission('orders.own')) {
             $items[] = ['key' => 'sla', 'label' => 'Órdenes a tiempo (SLA)', 'value' => $k['sla_pct'], 'detail' => $k['orders_completed'].' completada(s)'];
+            // 2.34 · satisfacción del cliente: de 1 a 5, mostrada también en porcentaje (5 = 100 %)
+            $items[] = ['key' => 'satisfaction', 'label' => 'Satisfacción del cliente', 'value' => $k['satisfaction'] === null ? null : round($k['satisfaction'] * 20, 1),
+                'detail' => $k['satisfaction'] === null ? 'sin encuestas' : \App\Models\OrderSurvey::fmt($k['satisfaction']).' de 5 · '.$k['surveys'].' encuesta(s)'];
         }
         $items[] = ['key' => 'attendance', 'label' => 'Asistencia', 'value' => $k['attendance_pct'], 'detail' => null];
         $items[] = ['key' => 'punctuality', 'label' => 'Puntualidad', 'value' => $k['punctuality_pct'], 'detail' => null];

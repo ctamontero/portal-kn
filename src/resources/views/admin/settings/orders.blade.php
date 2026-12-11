@@ -22,6 +22,16 @@
         <p class="muted small" style="margin:6px 0 0">Las órdenes vencidas llevan 🚩 debajo de «vencida». El técnico recibe el aviso en su teléfono;
             la secretaría lo ve en el portal (abajo a la derecha).</p>
     </div>
+    <div class="card">
+        <h2>Encuesta de satisfacción</h2>
+        <label style="display:flex;gap:8px;align-items:center"><input type="hidden" name="survey_enabled" value="0">
+            <input type="checkbox" name="survey_enabled" value="1" @checked($settings->survey_enabled)>
+            Al completarse una orden, la secretaría llama al cliente y hace la encuesta; con ella se cierra el ticket en DomISP con el resultado en el comentario</label>
+        <div class="field" style="margin-top:10px;max-width:420px"><label for="survey_close_hours">Si no se hace en este plazo, cerrar en DomISP sin encuesta (horas)</label>
+            <input id="survey_close_hours" name="survey_close_hours" type="number" min="1" max="168" value="{{ old('survey_close_hours', $settings->survey_close_hours) }}"></div>
+        <p class="muted small" style="margin:0">Preguntas cerradas: sí/no, y de 1 (pésimo) a 5 (excelente). Sí vale 5 y no vale 1; el promedio es la puntuación
+            del técnico (y de su compañero de brigada) en Desempeño. Si el cliente no contesta 2 veces o no quiere responder, se cierra sin encuesta.</p>
+    </div>
     <div class="card" style="padding:0">
         <h2 style="padding:12px 14px 0">Firma del cliente por tipo de orden</h2>
         <p class="muted small" style="padding:0 14px">Con la firma obligatoria, el técnico no puede pasar de «Evidencias» sin la firma del cliente

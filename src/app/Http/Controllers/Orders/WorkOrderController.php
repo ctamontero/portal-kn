@@ -40,6 +40,7 @@ class WorkOrderController extends Controller
             ->when($tab === 'abiertas', fn ($w) => $w->open())
             ->when($tab === 'ejecucion', fn ($w) => $w->inExecution())
             ->when($tab === 'vencidas', fn ($w) => $w->overdue())
+            ->when($tab === 'por-encuestar', fn ($w) => $w->where('status', 'completed')->where('survey_status', 'pending'))
             ->when($tab === 'sin-salir', fn ($w) => $w->whereIn('id', $clock->alerts()['unstarted']->pluck('id')->all() ?: [0]))
             ->when(array_key_exists($tab, WorkOrder::STATUSES), fn ($w) => $w->where('status', $tab))
             ->when($tech, fn ($w) => $w->forEmployee($tech))
@@ -61,6 +62,7 @@ class WorkOrderController extends Controller
                 'ejecucion' => WorkOrder::inExecution()->count(),
                 'vencidas' => WorkOrder::overdue()->count(),
                 'sin-salir' => $clock->alerts()['unstarted']->count(),
+                'por-encuestar' => WorkOrder::where('status', 'completed')->where('survey_status', 'pending')->count(),
                 'pending' => WorkOrder::where('status', 'pending')->count(),
                 'postponed' => WorkOrder::where('status', 'postponed')->count(),
             ],
@@ -112,6 +114,7 @@ class WorkOrderController extends Controller
         $clock = new \App\Domain\Orders\OrderClock;
 
         return view('orders.show', [
+            'surveyPending' => $order->status === 'completed' && $order->survey_status === 'pending',
             'order' => $order,
             'unstarted' => $clock->isUnstarted($order), 'unstartedHours' => $clock->settings()->unstarted_hours,
             'canManage' => $request->user()->hasPermission('orders.manage'),
@@ -248,6 +251,46 @@ class WorkOrderController extends Controller
         return Storage::disk('local')->response($evidence->path, $evidence->original_name, [
             'Content-Type' => $evidence->mime, 'X-Content-Type-Options' => 'nosniff',
         ], $evidence->isImage() || $evidence->mime === 'application/pdf' ? 'inline' : 'attachment');
+    }
+
+    /** 2.34 · Encuesta de satisfacción (la secretaría llama al cliente al cerrar la orden). */
+    public function survey(Request $request, WorkOrder $order, \App\Domain\Orders\OrderSurveys $surveys): RedirectResponse
+    {
+        $action = (string) $request->input('action', 'save');
+        try {
+            if ($action === 'no_answer') {
+                $final = $surveys->noAnswer($request->user(), $order);
+
+                return redirect()->route('orders.show', $order)->with('status', $final
+                    ? 'Sin respuesta en 2 intentos: la orden se cerró sin encuesta.' : 'Anotado: no contestó. Vuelva a llamar más tarde (último intento).');
+            }
+            if ($action === 'refused') {
+                $surveys->refused($request->user(), $order);
+
+                return redirect()->route('orders.show', $order)->with('status', 'Anotado: el cliente no quiso responder. La orden se cerró sin encuesta.');
+            }
+            $rules = ['comment' => ['nullable', 'string', 'max:1000']];
+            foreach (\App\Models\OrderSurvey::QUESTIONS as $key => [$kind]) {
+                $rules[$key] = $kind === 'yesno' ? ['required', 'in:1,0'] : ['required', 'integer', 'between:1,5'];
+            }
+            $data = $request->validate($rules, ['*.required' => 'Responda todas las preguntas.']);
+            $answers = [];
+            foreach (\App\Models\OrderSurvey::QUESTIONS as $key => [$kind]) {
+                $answers[$key] = $kind === 'yesno' ? $data[$key] === '1' : (int) $data[$key];
+            }
+            $survey = $surveys->save($request->user(), $order, $answers, $data['comment'] ?? null);
+        } catch (AccessControlException $e) {
+            return back()->withInput()->withErrors(['survey' => $e->getMessage()]);
+        }
+        $order->refresh();
+        $msg = 'Encuesta guardada: '.\App\Models\OrderSurvey::fmt($survey->score).' de 5.';
+        if ($order->remote_close_state === 'closed') {
+            $msg .= ' El ticket se cerró en DomISP con el resultado en el comentario.';
+        } elseif (in_array($order->remote_close_state, ['failed', 'mapping_required'], true)) {
+            return redirect()->route('orders.show', $order)->with('warning', $msg.' DomISP no se pudo cerrar todavía: '.$order->remote_close_error.' Se reintentará solo.');
+        }
+
+        return redirect()->route('orders.show', $order)->with('status', $msg);
     }
 
     /** 2.32 · Firma del cliente desde el navegador (imagen del recuadro de firma). */
