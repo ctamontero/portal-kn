@@ -68,8 +68,9 @@ class AccessControlTest extends TestCase
     {
         $gerente = $this->userWithRoles('gerente');
         $user = $this->userWithRoles('tecnico');
-        $this->access->syncRoles($gerente, $user, ['encargado']);
-        $this->assertEqualsCanonicalizing(['encargado'], $user->fresh()->roles->pluck('slug')->all());
+        // 2.36 · el encargado ahora cierra órdenes (orders.close) y el gerente no: ese rol lo asigna un superusuario
+        $this->access->syncRoles($gerente, $user, ['asistente']);
+        $this->assertEqualsCanonicalizing(['asistente'], $user->fresh()->roles->pluck('slug')->all());
         $this->assertDatabaseHas('audit_logs', ['action' => 'users.roles_changed', 'actor_id' => $gerente->id]);
     }
 
