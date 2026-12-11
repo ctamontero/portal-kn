@@ -52,6 +52,11 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::get('/orders/{order}/ftth', [$c, 'orderFtth'])->whereNumber('order')->name('orders.ftth');
         Route::post('/orders/{order}/ftth', [$c, 'connectFtth'])->whereNumber('order')->middleware('throttle:30,1,app-ftth')->name('orders.ftth.connect');
         Route::get('/ftth/feasibility', [$c, 'feasibility'])->middleware('throttle:60,1,app-feasibility')->name('ftth.feasibility');
+        // 2.38 · reporte FTTH del técnico
+        $fr = \App\Http\Controllers\Mobile\MobileFtthReportController::class;
+        Route::get('/ftth/naps/{element}/ports', [$fr, 'ports'])->whereNumber('element')->name('ftth.nap-ports');
+        Route::post('/ftth/reports', [$fr, 'store'])->middleware('throttle:30,1,app-ftth-report')->name('ftth.reports.store');
+        Route::get('/ftth/reports', [$fr, 'mine'])->name('ftth.reports.mine');
 
         // 2.6 · Mi cuenta
         $s = \App\Http\Controllers\Mobile\MobileSelfServiceController::class;

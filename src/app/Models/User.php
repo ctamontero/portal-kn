@@ -79,6 +79,14 @@ class User extends Authenticatable
         return $this->deleted_at !== null;
     }
 
+    /** 2.38 · Usuario «admin» por defecto (administración de la red FTTH): solo un superusuario cambia sus permisos y su cuenta. */
+    public const DEFAULT_ADMIN = 'admin';
+
+    public function isDefaultAdmin(): bool
+    {
+        return mb_strtolower((string) $this->username) === self::DEFAULT_ADMIN;
+    }
+
     public function isSuperuser(): bool
     {
         return $this->hasRole(self::SUPERUSER_ROLE);

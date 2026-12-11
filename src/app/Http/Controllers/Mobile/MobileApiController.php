@@ -386,7 +386,7 @@ class MobileApiController extends Controller
     /** Factibilidad por coordenadas (oficina y superusuarios). */
     public function feasibility(Request $request, FtthService $ftth): JsonResponse
     {
-        abort_unless($request->user()->hasPermission('ftth.view'), 403);
+        abort_unless($request->user()->hasPermission('ftth.view') || $request->user()->hasPermission('ftth.report'), 403);
         $data = $request->validate(['lat' => ['required', 'numeric', 'between:-90,90'], 'lng' => ['required', 'numeric', 'between:-180,180']]);
 
         return response()->json(['data' => $ftth->feasibility((float) $data['lat'], (float) $data['lng'])]);
@@ -442,7 +442,8 @@ class MobileApiController extends Controller
             // 2.8 · El superusuario tiene todos los privilegios en la app (ver y gestionar todas las órdenes; dirección del servidor).
             'superuser' => $user->isSuperuser(),
             // 2.10 · Consultar factibilidad FTTH desde la app (oficina y superusuarios)
-            'ftth' => $user->hasPermission('ftth.view'),
+            'ftth' => $user->hasPermission('ftth.view') || $user->hasPermission('ftth.report'),
+            'ftth_report' => $user->hasPermission('ftth.report'),   // 2.38 · reporte FTTH del técnico
             // 2.13 · técnico de campo (órdenes y rastreo); el resto entra solo al autoservicio
             'field' => $user->isFieldTechnician(),
             // 2.23 · contraseña temporal: la app pide cambiarla antes de seguir

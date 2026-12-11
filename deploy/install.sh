@@ -536,6 +536,23 @@ ensure_superuser() {
   fi
 }
 
+# 2.38 · usuario «admin» por defecto (rol Administrador). La contraseña se escribe aquí, en el servidor; no va en el código.
+ensure_admin() {
+  local n; n="$(sql_root "SELECT COUNT(*) FROM \`${DB_NAME}\`.users WHERE username='admin'")"
+  if [[ "${n:-0}" -gt 0 ]]; then ok "Usuario admin: ya existe"; return; fi
+  if [[ -t 0 ]]; then
+    local p1 p2
+    echo "  Se va a crear el usuario «admin» (Administrador: revisa los reportes FTTH de los técnicos)."
+    read -r -s -p "  Contraseña para admin (mínimo 8 caracteres): " p1; echo
+    read -r -s -p "  Repítala: " p2; echo
+    if [[ -n $p1 && $p1 == "$p2" && ${#p1} -ge 8 ]]; then
+      printf '%s\n' "$p1" | (cd "$APP_DIR" && as_app php artisan portalkn:ensure-admin --password-stdin) && ok "Usuario admin creado" && return
+    fi
+    warn "Las contraseñas no coinciden o son muy cortas: se crea con una contraseña temporal."
+  fi
+  artisan portalkn:ensure-admin || warn "No se pudo crear el usuario admin"
+}
+
 verify() {
   step "Verificación final"
   local c1 c2 c3; c1="$(http_code ${URL_PATH}/login)"; c2="$(http_code ${URL_PATH}/css/portal.css)"; c3="$(http_code /)"
@@ -587,6 +604,7 @@ do_install() {
   step "Migraciones y datos base"
   artisan migrate --force
   artisan db:seed --force >/dev/null; ok "Permisos y roles de puesto sembrados"
+  ensure_admin
   ensure_triggers
 
   run_tests
@@ -620,6 +638,7 @@ do_update() {
   fix_permissions
   artisan migrate --force
   artisan db:seed --force >/dev/null
+  ensure_admin
   ensure_triggers
   run_tests   # si fallan, el portal queda en mantenimiento (el SICF no se ve afectado)
   if [[ "$(sql_root "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='${DB_LEGACY}' AND TABLE_NAME='employees'")" -gt 0 ]]; then

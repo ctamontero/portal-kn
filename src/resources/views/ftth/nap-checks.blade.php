@@ -5,6 +5,7 @@
     <div><h1>Revisiones de cajas NAP</h1>
         <p class="muted">Lo que los técnicos encontraron en las cajas al cerrar órdenes. Los puertos ocupados o dañados sin registrar ya se anotaron solos;
             aquí quedan los puertos que el portal tiene con un cliente y el técnico vio libres o dañados: libérelos si corresponde y marque la revisión como resuelta.</p></div>
+    @if (auth()->user()->hasPermission('ftth.reports'))<a class="btn ghost" href="{{ route('ftth.reports') }}">📡 Reportes desde la factibilidad</a>@endif
     <a class="btn ghost" href="{{ route('ftth.nap-checks', $all ? [] : ['todas' => 1]) }}">{{ $all ? 'Solo pendientes' : 'Ver todas' }}</a>
 </div>
 @error('nap')<div class="alert bad">{{ $message }}</div>@enderror

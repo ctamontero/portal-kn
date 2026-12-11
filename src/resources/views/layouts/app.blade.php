@@ -44,11 +44,12 @@
                 <a href="{{ route('ftth.dashboard') }}" @class(['on' => request()->routeIs('ftth.dashboard*', 'ftth.docs*', 'ftth.register*')])>Dashboard FTTH</a>
             @endif
             @if ($me->hasPermission('ftth.view'))
-                <a href="{{ route('ftth.map') }}" @class(['on' => request()->routeIs('ftth.*') && ! request()->routeIs('ftth.dashboard*', 'ftth.docs*', 'ftth.register*', 'ftth.surveys*', 'ftth.nap-checks*')])>Mapa FTTH</a>
+                <a href="{{ route('ftth.map') }}" @class(['on' => request()->routeIs('ftth.*') && ! request()->routeIs('ftth.dashboard*', 'ftth.docs*', 'ftth.register*', 'ftth.surveys*', 'ftth.nap-checks*', 'ftth.reports*')])>Mapa FTTH</a>
             @endif
-            @if ($me->hasPermission('ftth.manage'))
-                @php($napReviews = \App\Models\FtthNapCheck::whereNotNull('discrepancies')->whereNull('resolved_at')->count())
-                <a href="{{ route('ftth.nap-checks') }}" @class(['on' => request()->routeIs('ftth.nap-checks*')]) style="padding-left:22px">🔎 Revisiones de cajas NAP @if ($napReviews)<span class="badge warn contador">{{ $napReviews }}</span>@endif</a>
+            {{-- 2.38 · una sola bandeja: reportes FTTH de técnicos (factibilidad) y revisiones al cerrar órdenes --}}
+            @if ($me->hasPermission('ftth.reports') || $me->hasPermission('ftth.manage'))
+                @php($ftthInbox = ($me->hasPermission('ftth.reports') ? \App\Models\FtthReport::where('status', 'pending')->count() : 0) + ($me->hasPermission('ftth.manage') ? \App\Models\FtthNapCheck::whereNotNull('discrepancies')->whereNull('resolved_at')->count() : 0))
+                <a href="{{ $me->hasPermission('ftth.reports') ? route('ftth.reports') : route('ftth.nap-checks') }}" @class(['on' => request()->routeIs('ftth.reports*', 'ftth.nap-checks*')]) style="padding-left:22px">📡 Reportes FTTH de técnicos @if ($ftthInbox)<span class="badge warn contador">{{ $ftthInbox }}</span>@endif</a>
             @endif
             @if ($me->hasPermission('ftth.view') || $me->hasPermission('ftth.survey'))
                 <a href="{{ route('ftth.surveys.index') }}" @class(['on' => request()->routeIs('ftth.surveys*')]) style="padding-left:22px">📁 Elementos y Recorridos FTTH</a>

@@ -370,6 +370,9 @@ class AccessControlService
         if ($user->isSuperuser() && ! $actor->isSuperuser()) {
             throw new AccessControlException('Solo un superusuario puede modificar a otro superusuario.');
         }
+        if ($user->isDefaultAdmin() && ! $actor->isSuperuser()) {
+            throw new AccessControlException('Solo un superusuario puede modificar el usuario admin y sus permisos.');
+        }
     }
 
     private function assertCanGrantRole(?User $actor, Role $role): void

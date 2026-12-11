@@ -192,6 +192,15 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('ftth')->name('ftth.')->group(function () {
         $m = \App\Http\Controllers\Ftth\FtthController::class;
         $n = \App\Http\Controllers\Ftth\NetworkController::class;
+        // 2.38 · reportes FTTH de los técnicos (desde la factibilidad en la app)
+        Route::middleware('permission:ftth.reports')->group(function () {
+            $fr = \App\Http\Controllers\Ftth\FtthReportController::class;
+            Route::get('/reportes', [$fr, 'index'])->name('reports');
+            Route::get('/reportes/{report}', [$fr, 'show'])->whereNumber('report')->name('reports.show');
+            Route::get('/reportes/{report}/foto', [$fr, 'photo'])->whereNumber('report')->name('reports.photo');
+            Route::put('/reportes/{report}/aprobar', [$fr, 'approve'])->whereNumber('report')->name('reports.approve');
+            Route::put('/reportes/{report}/rechazar', [$fr, 'reject'])->whereNumber('report')->name('reports.reject');
+        });
         // 2.35 · revisiones de cajas NAP hechas por los técnicos al cerrar órdenes (diferencias con lo registrado)
         Route::middleware('permission:ftth.manage')->group(function () {
             $nc = \App\Http\Controllers\Ftth\NapCheckController::class;

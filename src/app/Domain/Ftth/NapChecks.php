@@ -130,10 +130,40 @@ class NapChecks
 
         return DB::transaction(function () use ($by, $order, $nap, $reported, $condition, $notes) {
             FtthElement::whereKey($nap->id)->lockForUpdate()->first();
-            $active = FtthPort::active()->where('ftth_element_id', $nap->id)->get()->keyBy('port');
-            $diff = [];
-            $note = 'Revisión de la caja en '.$order->code;
-            foreach ($reported as $p => $state) {
+            $diff = $this->applyPorts($by, $nap, $reported, 'Revisión de la caja en '.$order->code);
+            $count = array_count_values($reported);
+            $check = FtthNapCheck::create([
+                'ftth_element_id' => $nap->id, 'work_order_id' => $order->id, 'user_id' => $by->id, 'reported_ports' => $reported ?: null,
+                'free_count' => $count['free'] ?? 0, 'occupied_count' => $count['occupied'] ?? 0, 'damaged_count' => $count['damaged'] ?? 0,
+                'condition' => $condition, 'notes' => $notes, 'discrepancies' => $diff ?: null,
+            ]);
+            $nap->forceFill(['checked_at' => now(), 'checked_by' => $by->id])->save();
+            $this->audit->record('ftth.nap_checked', $by, $nap, null, ['check' => $check->id, 'order' => $order->code, 'differences' => count($diff)]);
+            WorkOrderEvent::create(['work_order_id' => $order->id, 'user_id' => $by->id, 'type' => 'nap_checked',
+                'comment' => 'Caja '.$nap->label().' actualizada: '.$check->summary().($notes ? ' · '.$notes : '')
+                    .($diff ? ' · '.count($diff).' diferencia(s) para revisar en la oficina' : ''),
+                'details' => ['ftth_element_id' => $nap->id, 'check' => $check->id]]);
+
+            return $check;
+        });
+    }
+
+    /**
+     * Aplica lo que se vio en la caja (puerto → free | occupied | damaged). Marca o suelta los puertos sin cliente; los que el
+     * portal tiene con un cliente y se vieron libres o dañados se devuelven como diferencias (nunca se sueltan solos).
+     * 2.38 · también lo usa la aprobación de los reportes FTTH de los técnicos.
+     *
+     * @return list<array{port: int, registered: string, reported: string, ftth_port_id: int}>
+     */
+    public function applyPorts(User $by, FtthElement $nap, array $reported, string $note): array
+    {
+        $active = FtthPort::active()->where('ftth_element_id', $nap->id)->get()->keyBy('port');
+        $diff = [];
+        foreach ($reported as $p => $state) {
+            if ($p < 1 || $p > (int) $nap->total_ports) {
+                continue;
+            }
+            {
                 $row = $active->get($p);
                 $mark = $row && ! $row->nic && in_array($row->client_name, [FtthNapCheck::UNREGISTERED, FtthNapCheck::DAMAGED], true) ? $row->client_name : null;
                 $want = ['occupied' => FtthNapCheck::UNREGISTERED, 'damaged' => FtthNapCheck::DAMAGED][$state] ?? null;
@@ -155,21 +185,9 @@ class NapChecks
                         'client_name' => $want, 'work_order_id' => null, 'notes' => $note, 'connected_at' => now(), 'connected_by' => $by->id]);
                 }
             }
-            $count = array_count_values($reported);
-            $check = FtthNapCheck::create([
-                'ftth_element_id' => $nap->id, 'work_order_id' => $order->id, 'user_id' => $by->id, 'reported_ports' => $reported ?: null,
-                'free_count' => $count['free'] ?? 0, 'occupied_count' => $count['occupied'] ?? 0, 'damaged_count' => $count['damaged'] ?? 0,
-                'condition' => $condition, 'notes' => $notes, 'discrepancies' => $diff ?: null,
-            ]);
-            $nap->forceFill(['checked_at' => now(), 'checked_by' => $by->id])->save();
-            $this->audit->record('ftth.nap_checked', $by, $nap, null, ['check' => $check->id, 'order' => $order->code, 'differences' => count($diff)]);
-            WorkOrderEvent::create(['work_order_id' => $order->id, 'user_id' => $by->id, 'type' => 'nap_checked',
-                'comment' => 'Caja '.$nap->label().' actualizada: '.$check->summary().($notes ? ' · '.$notes : '')
-                    .($diff ? ' · '.count($diff).' diferencia(s) para revisar en la oficina' : ''),
-                'details' => ['ftth_element_id' => $nap->id, 'check' => $check->id]]);
+        }
 
-            return $check;
-        });
+        return $diff;
     }
 
     /** La oficina da por revisada una revisión con diferencias (después de liberar o corregir los puertos). */

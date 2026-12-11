@@ -534,3 +534,18 @@
 - **Tablero en vivo:** ordenar la lista por estado, antigüedad, nombre de cliente, tipo de soporte, técnico o número de orden (se recuerda);
   mapa en **calles o satélite**; al elegir una orden se marca el cliente en el mapa (📍) y aparece **Compartir ubicación** por WhatsApp,
   correo, copiar o el menú de compartir del teléfono.
+
+## 2.38.0 (11/12/2026) · Reporte FTTH del técnico y usuario admin
+- **Reporte FTTH del técnico** (app, desde la factibilidad): elegir una NAP del listado y documentarla (puertos uno por uno o solo
+  cuántos libres, daños, potencia medida en dBm o a ojo, ubicación GPS real con su precisión, nombre en la caja, foto) o **agregar una
+  NAP nueva** (nombre, GPS, puertos en total y libres, splitter, potencia, de dónde parece venir la fibra; foto obligatoria). Si hay una
+  NAP registrada a menos de 30 m, pregunta si es la misma. Sin conexión, el reporte se guarda y se envía solo después.
+- La potencia se clasifica sola: alta (más de −8 dBm), buena (−8 a −25), en el límite (−25 a −27), baja (menos de −27).
+- **Reportes FTTH de técnicos** (menú FTTH; una sola bandeja junto a las revisiones al cerrar órdenes): el administrador ve lo
+  reportado contra lo registrado, corrige código, nombre y ubicación (arrastrando el punto en el mapa, con vista satélite), elige de qué
+  fibra/mufa/splitter se conecta y qué aplicar, y **aprueba** (se actualiza o se crea la NAP en el mapa FTTH y el Dashboard FTTH, con la
+  foto) o **rechaza** con un motivo. El técnico recibe el aviso en la app.
+- La ficha de cada NAP muestra el estado de la caja, la potencia y la última revisión.
+- Permisos nuevos: «Reporte FTTH del técnico» (rol Técnico) y «Revisar los reportes FTTH» (rol nuevo **Administrador**).
+- **Usuario admin** por defecto con el rol Administrador: lo crea la actualización si no existe (pide la contraseña en el servidor).
+  Solo un superusuario puede cambiar sus roles, permisos o su cuenta.

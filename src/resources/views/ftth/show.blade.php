@@ -32,6 +32,10 @@
             @if ($element->hasPorts())
                 <tr><th>Puertos</th><td>{{ $element->total_ports ?? '—' }} @if ($element->reserved_ports)({{ $element->reserved_ports }} de reserva)@endif</td></tr>
                 <tr><th>Splitter</th><td>{{ $element->splitter ?? '—' }}</td></tr>
+                {{-- 2.38 · lo último que reportaron los técnicos --}}
+                @if ($element->condition)<tr><th>Estado de la caja</th><td>@if ($element->condition === 'damaged')<span class="badge bad">Dañada</span> {{ $element->condition_notes }}@else<span class="badge ok">Buena</span>@endif</td></tr>@endif
+                @if ($element->power_level)<tr><th>Potencia</th><td>{{ $element->power_dbm !== null ? str_replace('.', ',', (string) $element->power_dbm).' dBm · ' : '' }}{{ \App\Models\FtthReport::POWER_LEVELS[$element->power_level] ?? $element->power_level }} <span class="muted small">{{ $element->power_at?->format('d/m/Y') }}</span></td></tr>@endif
+                @if ($element->checked_at)<tr><th>Última revisión</th><td>{{ $element->checked_at->format('d/m/Y h:i A') }}</td></tr>@endif
                 <tr><th>Alcance</th><td>{{ $element->serviceRadius() }} m @if (! $element->service_radius_m)<span class="muted small">(el general)</span>@endif</td></tr>
             @endif
             @if ($element->geometry_type === 'LineString' && ($element->slack_m || $element->fiber_count))

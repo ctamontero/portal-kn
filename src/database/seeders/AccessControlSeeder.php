@@ -63,6 +63,8 @@ class AccessControlSeeder extends Seeder
         'ftth.register' => ['ftth', 'Registrar en la red (app y web): elementos nuevos con GPS o en el mapa, fibras y fotos; sin editar ni borrar'],
         'ftth.import' => ['ftth', 'Importar KML/KMZ de Google Earth, administrar capas y ajustar el mapa'],
         'ftth.dashboard' => ['ftth', 'Dashboard FTTH: documentación de la red, esquema, inventario y reportes (web y app)'],
+        'ftth.report' => ['ftth', 'Reporte FTTH del técnico: desde la factibilidad, documentar NAP existentes o nuevas para que el administrador actualice el mapa'],
+        'ftth.reports' => ['ftth', 'Revisar los reportes FTTH de los técnicos: corregir, aprobar (incorporar al mapa) o rechazar'],
         'ftth.survey' => ['ftth', 'Mapeo de elementos FTTH en la app: grabar recorridos, marcar elementos y guardarlos en el servidor'],
         // 2.11 · Fases 8 a 10
         'library.manage' => ['biblioteca', 'Publicar documentos, nuevas versiones y ver quién los aceptó'],
@@ -86,7 +88,10 @@ class AccessControlSeeder extends Seeder
             'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.survey']],
         'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.close', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage', 'shift.open', 'attendance.self_nogps', 'fleet.approve_fuel']],
         'asistente' => ['Asistente administrativo/a', 'Apoyo administrativo.', ['dashboard.view', 'orders.view', 'incidents.view', 'ftth.view', 'site.requests']],
-        'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own', 'ftth.register', 'ftth.view', 'ftth.survey']],
+        'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own', 'ftth.register', 'ftth.view', 'ftth.survey', 'ftth.report']],
+        // 2.38 · usuario «admin» por defecto: revisa los reportes FTTH de los técnicos y mantiene el mapa
+        'administrador' => ['Administrador', 'Administración de la red FTTH: revisa los reportes de los técnicos y actualiza el mapa y el Dashboard FTTH.',
+            ['dashboard.view', 'ftth.view', 'ftth.manage', 'ftth.register', 'ftth.dashboard', 'ftth.reports', 'ftth.report']],
     ];
 
     public function run(): void
