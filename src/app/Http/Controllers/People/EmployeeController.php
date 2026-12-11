@@ -79,7 +79,7 @@ class EmployeeController extends Controller
                 ? User::whereNull('employee_id')->orWhere('employee_id', $employee->id)->orderBy('username')->get(['id', 'username', 'name'])
                 : collect(),
             'canLink' => $canLink,
-            'locations' => $request->user()->hasPermission('locations.view')
+            'locations' => \App\Domain\Tracking\LocationTracker::canSee($request->user(), $employee)   // 2.35 · la de un superusuario, solo otro superusuario
                 ? \App\Models\EmployeeLocation::with('order')->where('employee_id', $employee->id)
                     ->where('recorded_at', '>=', now()->subDays(7))->orderByDesc('recorded_at')->limit(150)->get()
                 : null,

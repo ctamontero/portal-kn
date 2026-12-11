@@ -32,6 +32,23 @@
         <p class="muted small" style="margin:0">Preguntas cerradas: sí/no, y de 1 (pésimo) a 5 (excelente). Sí vale 5 y no vale 1; el promedio es la puntuación
             del técnico (y de su compañero de brigada) en Desempeño. Si el cliente no contesta 2 veces o no quiere responder, se cierra sin encuesta.</p>
     </div>
+    <div class="card">
+        <h2>Actualizar caja NAP al cerrar la orden</h2>
+        <div class="field" style="max-width:520px"><label for="nap_check_mode">En el paso «Completar orden», el técnico…</label>
+            <select id="nap_check_mode" name="nap_check_mode">
+                @foreach (['optional' => 'puede actualizar la caja NAP (opcional)', 'required' => 'debe actualizar la caja NAP antes de completar (si hay una caja registrada)', 'off' => 'no ve la opción'] as $k => $label)
+                    <option value="{{ $k }}" @selected(old('nap_check_mode', $settings->nap_check_mode) === $k)>{{ $label }}</option>
+                @endforeach
+            </select></div>
+        <p style="margin:6px 0 4px"><b>Qué puede actualizar el técnico</b></p>
+        <input type="hidden" name="nap_check_fields[]" value="ports">
+        @foreach (\App\Models\FtthNapCheck::FIELDS as $k => $label)
+            <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="nap_check_fields[]" value="{{ $k }}"
+                @checked(in_array($k, $settings->napFields(), true)) @disabled($k === 'ports')> {{ $label }}{{ $k === 'ports' ? ' (siempre)' : '' }}</label>
+        @endforeach
+        <p class="muted small" style="margin:6px 0 0">Los puertos que el técnico ve ocupados o dañados y estaban libres en el portal se anotan solos. Si ve libre
+            un puerto que el portal tiene con un cliente, no se suelta: queda en <a href="{{ route('ftth.nap-checks') }}">Revisiones de cajas NAP</a> para la oficina.</p>
+    </div>
     <div class="card" style="padding:0">
         <h2 style="padding:12px 14px 0">Firma del cliente por tipo de orden</h2>
         <p class="muted small" style="padding:0 14px">Con la firma obligatoria, el técnico no puede pasar de «Evidencias» sin la firma del cliente

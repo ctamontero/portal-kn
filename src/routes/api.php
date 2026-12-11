@@ -38,6 +38,8 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::post('/orders/{order}/steps', [$c, 'step'])->whereNumber('order')->name('step');
         Route::post('/orders/{order}/evidence', [$c, 'evidence'])->whereNumber('order')->name('evidence');
         Route::post('/orders/{order}/signature', [$c, 'signature'])->whereNumber('order')->name('signature');
+        Route::get('/orders/{order}/nap-check', [$c, 'napCheck'])->whereNumber('order')->name('nap-check');
+        Route::post('/orders/{order}/nap-check', [$c, 'saveNapCheck'])->whereNumber('order')->name('nap-check.save');
         Route::get('/orders/{order}/evidence/{evidence}', [$c, 'evidenceFile'])->whereNumber('order')->whereNumber('evidence')->name('evidence.file');
         Route::get('/orders/{order}/service', [$c, 'service'])->whereNumber('order')->name('service');
         Route::post('/locations', [$c, 'locations'])->name('locations');

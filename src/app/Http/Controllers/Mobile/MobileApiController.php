@@ -225,6 +225,34 @@ class MobileApiController extends Controller
         return response()->json(['saved' => $count, 'data' => $this->summary($order->fresh('type'))], 201);
     }
 
+    /** 2.35 · Caja NAP de la orden para actualizarla al cerrar (puertos libres, ocupados o dañados). */
+    public function napCheck(Request $request, WorkOrder $order): JsonResponse
+    {
+        $this->assertMine($request, $order);
+
+        return response()->json(['data' => app(\App\Domain\Ftth\NapChecks::class)->forOrder($order, $request->user(), $request->integer('nap_id') ?: null)]);
+    }
+
+    public function saveNapCheck(Request $request, WorkOrder $order): JsonResponse
+    {
+        $this->assertMine($request, $order);
+        $data = $request->validate(['nap_id' => ['required', 'integer'], 'ports' => ['nullable', 'array'], 'ports.*' => ['nullable', 'string'],
+            'condition' => ['nullable', 'string', 'max:20'], 'notes' => ['nullable', 'string', 'max:500']]);
+        $nap = \App\Models\FtthElement::where('type', 'nap')->find($data['nap_id']);
+        if (! $nap) {
+            return response()->json(['message' => 'Esa caja NAP no existe.'], 404);
+        }
+        try {
+            $check = app(\App\Domain\Ftth\NapChecks::class)->record($request->user(), $order, $nap, $data['ports'] ?? [], $data['condition'] ?? null, $data['notes'] ?? null);
+        } catch (AccessControlException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['message' => 'Caja '.$nap->label().' actualizada: '.$check->summary().'.'
+            .($check->discrepancies ? ' '.count($check->discrepancies).' diferencia(s) para la oficina.' : ''),
+            'data' => app(\App\Domain\Ftth\NapChecks::class)->forOrder($order, $request->user(), $nap->id)]);
+    }
+
     /** 2.32 · Firma del cliente (imagen) o «cliente no presente» con el motivo. */
     public function signature(Request $request, WorkOrder $order): JsonResponse
     {

@@ -234,6 +234,10 @@ class WorkOrderService
         if ($this->isFieldOnly($actor) && $order->fieldStep() !== 'complete') {
             throw new AccessControlException('Complete primero el paso «'.(WorkOrder::STEPS[$order->fieldStep()] ?? $order->fieldStep()).'».');
         }
+        // 2.35 · si en Configuraciones la actualización de la caja NAP es obligatoria, el técnico la hace antes de completar
+        if ($this->isFieldOnly($actor) && app(\App\Domain\Ftth\NapChecks::class)->missingFor($order)) {
+            throw new AccessControlException('Antes de completar, actualice la caja NAP (puertos disponibles).');
+        }
         $resolution = trim((string) ($resolution ?? $order->resolution));
         if (mb_strlen($resolution) < 5) {
             throw new AccessControlException('Describa qué se hizo (al menos 5 caracteres).');

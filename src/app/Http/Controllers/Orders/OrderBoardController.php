@@ -48,6 +48,9 @@ class OrderBoardController extends Controller
         $techs = [];
         if ($request->user()->hasPermission('locations.view')) {
             foreach ($brigades->technicians() as $e) {
+                if (! \App\Domain\Tracking\LocationTracker::canSee($request->user(), $e)) {
+                    continue;   // 2.35 · la ubicación de un superusuario solo la ve otro superusuario
+                }
                 $loc = EmployeeLocation::where('employee_id', $e->id)->where('recorded_at', '>=', today())->orderByDesc('recorded_at')->first();
                 if (! $loc) {
                     continue;

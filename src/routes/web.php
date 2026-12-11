@@ -192,6 +192,13 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('ftth')->name('ftth.')->group(function () {
         $m = \App\Http\Controllers\Ftth\FtthController::class;
         $n = \App\Http\Controllers\Ftth\NetworkController::class;
+        // 2.35 · revisiones de cajas NAP hechas por los técnicos al cerrar órdenes (diferencias con lo registrado)
+        Route::middleware('permission:ftth.manage')->group(function () {
+            $nc = \App\Http\Controllers\Ftth\NapCheckController::class;
+            Route::get('/revisiones-nap', [$nc, 'index'])->name('nap-checks');
+            Route::put('/revisiones-nap/{check}/resuelta', [$nc, 'resolve'])->whereNumber('check')->name('nap-checks.resolve');
+            Route::put('/puertos/{port}/liberar', [$nc, 'release'])->whereNumber('port')->name('ports.release');
+        });
         // 2.27 · Dashboard FTTH (documentación + registro en la red)
         $d = \App\Http\Controllers\Ftth\FtthDashboardController::class;
         // 2.28 · solo superusuarios y gerencia (ftth.dashboard); los técnicos usan Mapa FTTH y el mapeo
@@ -406,6 +413,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             // 2.10 · NAP y puerto del cliente
             Route::put('/{order}/ftth', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'connect'])->name('ftth.connect');
             Route::put('/{order}/ftth/liberar', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'release'])->name('ftth.release');
+            // 2.35 · actualizar la caja NAP al cerrar la orden
+            Route::post('/{order}/caja-nap', [\App\Http\Controllers\Ftth\NapCheckController::class, 'store'])->name('nap-check');
         });
         Route::middleware('permission:orders.manage')->where(['order' => '[0-9]+'])->group(function () {
             Route::put('/{order}/asignar', [WorkOrderController::class, 'assign'])->name('assign');

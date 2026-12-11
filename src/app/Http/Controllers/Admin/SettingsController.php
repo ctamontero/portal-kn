@@ -29,7 +29,7 @@ class SettingsController extends Controller
             ['integrations.domisp', 'Integración DomISP', 'Llave de la API, sincronización de órdenes y cierres.', 'integrations.manage', ['integrations.domisp*']],
             ['integrations.whatsapp', 'WhatsApp', 'Envío de mensajes y del cierre diario.', 'integrations.manage', ['integrations.whatsapp*']],
             ['attendance.settings', 'Ponchador y asistencia', 'Ubicación y radio de la oficina, horarios, feriados, códigos y conexión del ponchador.', 'attendance.manage', ['attendance.settings']],
-            ['admin.settings.orders', 'Órdenes y SLA', 'Alerta de órdenes sin salir, recordatorios, horario laboral, firma del cliente por tipo de orden y encuesta de satisfacción.', 'integrations.manage', ['admin.settings.orders*']],
+            ['admin.settings.orders', 'Órdenes y SLA', 'Alerta de órdenes sin salir, recordatorios, horario laboral, firma del cliente por tipo de orden, encuesta de satisfacción y actualización de cajas NAP al cerrar.', 'integrations.manage', ['admin.settings.orders*']],
             ['admin.settings.shift', 'Apertura de turno', 'Quién poncha, a quién ve la secretaría en el pase de lista y reglas de la apertura.', 'attendance.manage', ['admin.settings.shift*']],
             ['site.admin.settings', 'Sitio público', 'Página pública de la empresa.', 'site.manage', ['site.admin.*']],
             ['migration.index', 'Migración', 'Datos del portal anterior.', 'migration.run', ['migration.*']],
@@ -69,13 +69,17 @@ class SettingsController extends Controller
             'reminder_minutes' => ['required', 'integer', 'min:1', 'max:120'],
             'business_hours_only' => ['nullable', 'boolean'],
             'survey_enabled' => ['nullable', 'boolean'], 'survey_close_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
+            'nap_check_mode' => ['nullable', 'in:off,optional,required'], 'nap_check_fields' => ['nullable', 'array'],
+            'nap_check_fields.*' => ['in:'.implode(',', array_keys(\App\Models\FtthNapCheck::FIELDS))],
             'types' => ['nullable', 'array'], 'types.*.requires_signature' => ['nullable', 'boolean'],
         ]);
         DB::transaction(function () use ($request, $audit, $data) {
             $s = \App\Models\OrderSetting::current();
             $new = ['unstarted_hours' => (int) $data['unstarted_hours'], 'reminder_minutes' => (int) $data['reminder_minutes'],
                 'business_hours_only' => (bool) ($data['business_hours_only'] ?? false),
-                'survey_enabled' => (bool) ($data['survey_enabled'] ?? false), 'survey_close_hours' => (int) ($data['survey_close_hours'] ?? $s->survey_close_hours)];
+                'survey_enabled' => (bool) ($data['survey_enabled'] ?? false), 'survey_close_hours' => (int) ($data['survey_close_hours'] ?? $s->survey_close_hours),
+                'nap_check_mode' => $data['nap_check_mode'] ?? $s->nap_check_mode,
+                'nap_check_fields' => array_values(array_unique(array_merge(['ports'], $data['nap_check_fields'] ?? $s->napFields())))];
             $before = $s->only(array_keys($new));
             $s->forceFill($new)->save();
             $audit->record('orders.settings', $request->user(), $s, $before, $new);

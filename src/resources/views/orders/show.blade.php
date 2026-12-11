@@ -75,6 +75,7 @@
                         @break
                     @case('complete')
                         <h2>Paso 5 · Completar orden</h2>
+                        @include('orders._nap_check')
                         <p style="white-space:pre-line;background:var(--soft);padding:10px;border-radius:8px">{{ $order->resolution }}</p>
                         <p class="muted small">{{ $order->evidence->count() }} foto(s) de evidencia.
                             @if ($order->domisp_order_id && $order->type->domisp_closable) Al completar se cierra también el ticket en DomISP.@endif</p>
@@ -173,6 +174,9 @@
 
         @if (! ($surveyPending && $canManage) && $office)
             @include('orders._survey')
+        @endif
+        @if ($napCheck && ! $fieldMode)
+            <div class="card">@include('orders._nap_check')</div>
         @endif
         @if ($ftth)
             @include('ftth._order', ['ftth' => $ftth, 'order' => $order])
@@ -293,7 +297,7 @@
                         </div>
                         @if ($ev->comment)<div class="small" style="white-space:pre-line">{{ $ev->comment }}</div>@endif
                         <div class="muted small">{{ $ev->user?->username ?? 'sistema' }} · {{ $ev->created_at->format('d/m/Y H:i') }}
-                            @if ($seeGps && isset($ev->details['gps']))
+                            @if ($seeGps && isset($ev->details['gps']) && (auth()->user()->isSuperuser() || ! $ev->user?->isSuperuser()))
                                 · <a href="https://www.google.com/maps/search/?api=1&query={{ $ev->details['gps']['lat'] }}%2C{{ $ev->details['gps']['lng'] }}" target="_blank" rel="noopener">📍 ubicación{{ isset($ev->details['gps']['acc']) ? ' (±'.$ev->details['gps']['acc'].' m)' : '' }}</a>
                             @endif</div>
                     </li>

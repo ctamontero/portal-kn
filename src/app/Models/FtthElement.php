@@ -63,13 +63,13 @@ class FtthElement extends Model
         'service_radius_m', 'length_m', 'address', 'notes', 'source_fingerprint', 'created_by', 'updated_by',
         'network_level', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
         'splice_capacity', 'splices_used', 'installed_at', 'mounting',
-        'ftth_project_id', 'poles', 'from_element_id', 'to_element_id', 'gps_accuracy_m', 'captured_with'];
+        'ftth_project_id', 'poles', 'from_element_id', 'to_element_id', 'gps_accuracy_m', 'captured_with', 'checked_at', 'checked_by'];
 
     protected function casts(): array
     {
         return ['geometry' => 'array', 'latitude' => 'float', 'longitude' => 'float', 'total_ports' => 'integer',
             'reserved_ports' => 'integer', 'service_radius_m' => 'integer', 'length_m' => 'integer',
-            'fiber_count' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date',
+            'fiber_count' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date', 'checked_at' => 'datetime',
             'poles' => 'array', 'gps_accuracy_m' => 'integer'];
     }
 

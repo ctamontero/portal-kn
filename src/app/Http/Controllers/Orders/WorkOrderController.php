@@ -115,6 +115,9 @@ class WorkOrderController extends Controller
 
         return view('orders.show', [
             'surveyPending' => $order->status === 'completed' && $order->survey_status === 'pending',
+            // 2.35 · actualizar la caja NAP al cerrar (técnico en trabajo u oficina de la red)
+            'napCheck' => \App\Domain\Ftth\NapChecks::canCheck($request->user(), $order) && $order->isOpen()
+                ? app(\App\Domain\Ftth\NapChecks::class)->forOrder($order, $request->user(), $request->integer('nap') ?: null) : null,
             'order' => $order,
             'unstarted' => $clock->isUnstarted($order), 'unstartedHours' => $clock->settings()->unstarted_hours,
             'canManage' => $request->user()->hasPermission('orders.manage'),

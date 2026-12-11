@@ -16,6 +16,7 @@ class RouteController extends Controller
 {
     public function __invoke(Request $request, RouteAnalyzer $analyzer, AuditLogger $audit, Employee $employee): Response
     {
+        abort_unless(\App\Domain\Tracking\LocationTracker::canSee($request->user(), $employee), 403, 'No puede ver la ubicación de este usuario.');
         $date = fn ($v) => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? Carbon::parse($v)->startOfDay() : null;
         $from = $date($request->query('fecha')) ?? today();
         $to = $date($request->query('hasta')) ?? $from->copy();

@@ -84,6 +84,19 @@ class LocationTracker
         ]);
     }
 
+    /**
+     * 2.35 · ¿Puede ver la ubicación de ese empleado? Hace falta el permiso de ver ubicaciones, y la de un superusuario
+     * solo la ve otro superusuario.
+     */
+    public static function canSee(?User $viewer, ?\App\Models\Employee $employee): bool
+    {
+        if (! $viewer || ! $viewer->hasPermission('locations.view')) {
+            return false;
+        }
+
+        return $viewer->isSuperuser() || ! ($employee?->user?->isSuperuser() ?? false);
+    }
+
     /** Para el navegador: días, horas y frecuencia. */
     public function schedule(): array
     {

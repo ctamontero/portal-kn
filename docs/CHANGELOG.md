@@ -503,3 +503,14 @@
 
 ## 2.34.1 (10/12/2026)
 - **Brigadas de un solo técnico:** el compañero ya no es obligatorio. Asignar una orden a una brigada de uno equivale a asignarla a ese técnico.
+
+## 2.35.0 (10/12/2026) · Actualizar la caja NAP al cerrar la orden; ubicación de los superusuarios
+- **Actualizar caja NAP** en el paso «Completar orden» (app y portal): el técnico marca cada puerto de la caja del cliente (o de la más
+  cercana; puede elegir otra) como libre, ocupado o dañado. Ocupados o dañados que estaban libres en el portal se anotan solos
+  («ocupado sin registrar» / «puerto dañado»); si ve libre un puerto que el portal tiene con un cliente, no se suelta: queda en
+  **Mapa FTTH → Revisiones de cajas NAP** para que la oficina lo libere y marque la revisión como resuelta. La caja guarda la fecha
+  de su última revisión.
+- **Configuraciones → Órdenes y SLA → Actualizar caja NAP:** opcional (por omisión), obligatoria antes de completar (si hay una caja
+  registrada) o desactivada; y qué puede actualizar el técnico: puertos (siempre), estado de la caja y observaciones.
+- **Ubicación de los superusuarios:** solo la ve otro superusuario (tablero en vivo, recorrido, ficha del empleado y ubicaciones en la
+  historia de las órdenes).
