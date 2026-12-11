@@ -147,7 +147,7 @@ class OrderSlaAndSignatureTest extends TestCase
         $office = $this->userWithRoles('secretaria');
         $absent = WorkOrder::factory()->create(['status' => 'in_progress', 'assigned_employee_id' => $tech->id]);
         $this->actingAs($techUser)->get(route('orders.show', $absent))->assertSee('Firma del cliente')->assertSee('Cliente no presente');
-        $this->actingAs($techUser)->put(route('orders.client-absent', $absent), ['reason' => 'corto'])->assertSessionHasErrors('reason');
+        $this->actingAs($techUser)->put(route('orders.client-absent', $absent), ['reason' => 'no'])->assertSessionHasErrors('reason');
         $this->actingAs($techUser)->put(route('orders.client-absent', $absent), ['reason' => 'No había nadie en la casa'])->assertSessionHasNoErrors();
         $this->assertSame('absent', $absent->fresh()->signatureState());
         $this->actingAs($techUser)->put(route('orders.approve-no-signature', $absent))->assertForbidden();

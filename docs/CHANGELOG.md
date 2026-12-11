@@ -462,3 +462,17 @@
 - Quien no poncha no recibe avisos de ponche tarde.
 - La app marca dentro de **300 m** de la oficina (antes 100 m; se cambia en Ponchador y asistencia).
 - Versión corregida: la 2.29.0 se mostraba como 2.28.2.
+
+## 2.32.0 (10/12/2026) · Firma del cliente, SLA desde «En camino» y códigos del SICF
+- **Firma del cliente** en el paso «Evidencias» (app y portal): el cliente firma con el dedo y se anota su nombre. Sin la firma no se pasa
+  al paso siguiente. Si el cliente no está: **Cliente no presente** con el motivo; la orden queda «Sin firma · por aprobar» hasta que la
+  oficina toque **Aprobar sin firma**. La firma se pide según el tipo de orden (Configuraciones → Órdenes y SLA).
+- **Constancia de servicio (PDF)** en cada orden: datos del cliente y del servicio, qué se hizo, fotos y firma.
+- **SLA desde «En camino»:** el plazo de cada orden empieza cuando el técnico marca «En camino» (antes, desde que se abría en DomISP),
+  se pausa mientras está pospuesta y vuelve a empezar si se reasigna. Las órdenes abiertas se recalcularon con esta regla.
+- **Alertas:** 🚩 debajo de «vencida»; **⏰ Sin salir** cuando una orden lleva más de 6 horas laborables asignada sin marcar «En camino»
+  (pestaña y contador nuevos en Órdenes). Cada 5 minutos, en horario laboral: aviso en el teléfono del técnico y recuadro de alertas
+  en el portal para la secretaría. Horas, minutos y horario se cambian en **Configuraciones → Órdenes y SLA**.
+- **Códigos de empleado del SICF:** cada ficha enlazada toma el código que tiene en el SICF (al enlazar y en el enlace diario de las 6:10);
+  al registrar un empleado se enlaza en el momento por la cédula y toma su código. Enlazada, el código ya no se cambia desde el portal.
+- Incluye la 2.31.0 (Mapa FTTH desde el lanzador Kamsys MDM).
