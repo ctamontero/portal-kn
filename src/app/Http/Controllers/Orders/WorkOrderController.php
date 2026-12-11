@@ -195,6 +195,10 @@ class WorkOrderController extends Controller
         $resolution = $request->user()->hasPermission('orders.manage') ? ($data['resolution'] ?? null) : null;
         $response = $this->fieldAction($request, $order, 'completed', fn () => $this->orders->complete($request->user(), $order, $resolution), 'Orden completada.');
         $order->refresh();
+        // 2.38.1 · el técnico vuelve a su lista de órdenes; la completada queda solo de consulta para él
+        if ($order->status === 'completed' && ! $request->user()->hasPermission('orders.manage')) {
+            return redirect()->route('orders.mine')->with('status', 'Orden '.$order->code.' completada. La oficina hará la encuesta y la cerrará.');
+        }
         if ($order->status === 'completed' && in_array($order->remote_close_state, ['failed', 'mapping_required'], true)) {
             return $response->with('warning', 'La orden quedó completada en el portal, pero DomISP no se pudo cerrar todavía: '.$order->remote_close_error.' Se reintentará solo.');
         }

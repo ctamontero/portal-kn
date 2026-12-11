@@ -83,10 +83,13 @@ class WorkOrderFlowTest extends TestCase
         $this->actingAs($techUser)->put(route('orders.resolution', $order), ['resolution' => 'Se cambió el conector de la ONU.'])->assertSessionHasNoErrors();
         $this->assertSame('complete', $order->fresh()->fieldStep());
 
-        $this->actingAs($techUser)->put(route('orders.complete', $order))->assertSessionHasNoErrors();
+        // 2.38.1 · al completar, el técnico vuelve a su lista y la orden queda solo de consulta
+        $this->actingAs($techUser)->put(route('orders.complete', $order))->assertSessionHasNoErrors()->assertRedirect(route('orders.mine'));
         $order->refresh();
         $this->assertSame('completed', $order->status);
         $this->assertSame('Se cambió el conector de la ONU.', $order->resolution);
+        $this->actingAs($techUser)->get(route('orders.show', $order))->assertOk()->assertDontSee('Completar orden')->assertDontSee('Subir fotos');
+        $this->actingAs($techUser)->put(route('orders.resolution', $order), ['resolution' => 'Cambio posterior'])->assertSessionHasErrors('access');
         // 2.36 · el ticket se cierra en DomISP cuando la oficina cierra la orden
         $this->assertSame('survey', $order->remote_close_state);
         $this->actingAs($office)->post(route('orders.close', $order))->assertSessionHasNoErrors();

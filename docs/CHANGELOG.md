@@ -549,3 +549,7 @@
 - Permisos nuevos: «Reporte FTTH del técnico» (rol Técnico) y «Revisar los reportes FTTH» (rol nuevo **Administrador**).
 - **Usuario admin** por defecto con el rol Administrador: lo crea la actualización si no existe (pide la contraseña en el servidor).
   Solo un superusuario puede cambiar sus roles, permisos o su cuenta.
+
+## 2.38.1 (11/12/2026)
+- Al completar una orden (app y portal), el técnico vuelve a su lista de órdenes y la orden completada le queda **solo de consulta**
+  (con Kamsys Agents 1.20.0).
