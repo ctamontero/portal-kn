@@ -45,7 +45,7 @@
                     @if ($o->domisp_order_id)<div class="muted small">DomISP #{{ $o->domisp_order_id }}</div>@endif</td>
                 <td>{{ $o->client_name ?? '—' }}<div class="muted small">{{ $o->nic }}{{ $o->zone ? ' · '.$o->zone : '' }}</div></td>
                 <td class="small">{{ $o->type->name }}</td>
-                <td class="small">{{ $o->technician?->fullName() ?? '—' }}</td>
+                <td class="small">{{ $o->technician?->fullName() ?? '—' }}@if ($o->members->isNotEmpty())<div class="muted">+ {{ $o->members->map->fullName()->implode(', ') }}</div>@endif</td>
                 <td class="small" style="white-space:nowrap">{{ $o->due_at?->format('d/m H:i') ?? ($o->status === 'assigned' ? 'al salir' : '—') }}</td>
                 <td>@include('orders._status', ['order' => $o])</td>
             </tr>

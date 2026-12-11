@@ -476,3 +476,13 @@
 - **Códigos de empleado del SICF:** cada ficha enlazada toma el código que tiene en el SICF (al enlazar y en el enlace diario de las 6:10);
   al registrar un empleado se enlaza en el momento por la cédula y toma su código. Enlazada, el código ya no se cambia desde el portal.
 - Incluye la 2.31.0 (Mapa FTTH desde el lanzador Kamsys MDM).
+
+## 2.33.0 (10/12/2026) · Brigadas del día y ponche del compañero
+- **Brigadas del día** (Operación → Brigadas del día, y botón en Abrir turno): quién sale con quién hoy (jefe y uno o dos compañeros);
+  «Copiar las brigadas del día anterior». Al asignar una orden se elige la brigada o un técnico solo: el jefe queda como técnico
+  principal (el que cierra en DomISP) y los compañeros también la ven en su app, la trabajan, reciben los avisos y les cuenta en las
+  métricas. Los tickets que DomISP asigna a un técnico que va en brigada entran con su compañero.
+- **Ponche del compañero** (app): quien no anda con su teléfono poncha en el de un compañero con su **PIN personal de 4 números** y
+  una **foto**, con las mismas reglas de ubicación (300 m de la oficina). Queda anotado con qué teléfono se ponchó, con la foto.
+  5 PIN incorrectos bloquean 15 minutos. Cada quien crea su PIN en la app (Asistencia → Mi PIN de ponche) con su contraseña;
+  la oficina puede borrar un PIN olvidado desde la ficha del empleado.

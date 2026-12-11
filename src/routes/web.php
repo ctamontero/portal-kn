@@ -360,6 +360,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/empleados/{employee}/estado', [EmployeeController::class, 'status'])->name('employees.status');
             Route::post('/empleados/enlazar-sicf', [EmployeeController::class, 'linkSicf'])->name('employees.sicf-link');
             Route::post('/empleados/{employee}/enlazar-sicf', [EmployeeController::class, 'linkSicfOne'])->name('employees.sicf-link-one');
+            Route::delete('/empleados/{employee}/pin', [EmployeeController::class, 'clearPin'])->name('employees.pin.clear');
             Route::put('/empleados/{employee}/usuario', [EmployeeController::class, 'linkUser'])->middleware('permission:users.manage')->name('employees.user');
         });
     });
@@ -378,6 +379,12 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/mias', [WorkOrderController::class, 'mine'])->middleware('permission:orders.own')->name('mine');
         Route::post('/sincronizar', [WorkOrderController::class, 'sync'])->middleware('permission:orders.manage')->name('sync');
         Route::get('/alertas', [WorkOrderController::class, 'alerts'])->middleware('permission:orders.manage')->name('alerts');
+        // 2.33 · brigadas del día
+        Route::middleware('permission:orders.manage')->group(function () {
+            Route::get('/brigadas', [\App\Http\Controllers\Orders\BrigadeController::class, 'index'])->name('brigades');
+            Route::put('/brigadas', [\App\Http\Controllers\Orders\BrigadeController::class, 'save'])->name('brigades.save');
+            Route::post('/brigadas/copiar', [\App\Http\Controllers\Orders\BrigadeController::class, 'copy'])->name('brigades.copy');
+        });
         Route::middleware('permission:orders.view|orders.own')->where(['order' => '[0-9]+'])->group(function () {
             Route::get('/{order}', [WorkOrderController::class, 'show'])->name('show');
             Route::get('/{order}/evidencias/{evidence}', [WorkOrderController::class, 'downloadEvidence'])->whereNumber('evidence')->name('evidence.show');

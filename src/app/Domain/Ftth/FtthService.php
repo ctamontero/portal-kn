@@ -231,7 +231,7 @@ class FtthService
         }
 
         return $order->status === 'in_progress' && $user->hasPermission('orders.own') && $user->employee_id
-            && $user->employee_id === $order->assigned_employee_id;
+            && $order->hasWorker($user->employee_id);
     }
 
     /**

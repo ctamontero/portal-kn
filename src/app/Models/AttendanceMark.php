@@ -20,7 +20,8 @@ class AttendanceMark extends Model
     public const SOURCES = ['app' => 'App', 'web' => 'Portal', 'reloj' => 'Reloj', 'manual' => 'Manual', 'turno' => 'Pase de lista'];
 
     protected $fillable = ['employee_id', 'user_id', 'type', 'marked_at', 'source', 'latitude', 'longitude', 'accuracy_m',
-        'distance_m', 'ip', 'photo_path', 'note', 'import_id', 'voided_at', 'voided_by', 'void_reason', 'approval', 'reviewed_by', 'reviewed_at', 'review_note'];
+        'distance_m', 'ip', 'photo_path', 'note', 'import_id', 'voided_at', 'voided_by', 'void_reason', 'approval', 'reviewed_by', 'reviewed_at', 'review_note',
+        'partner_employee_id'];
 
     protected function casts(): array
     {
@@ -91,5 +92,11 @@ class AttendanceMark extends Model
             }
         });
         static::deleting(fn () => throw new LogicException('Los marcajes no se borran.'));
+    }
+
+    /** 2.33 · Ponchado desde el teléfono de un compañero (con el PIN): quien prestó el teléfono. */
+    public function partner(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(Employee::class, 'partner_employee_id');
     }
 }

@@ -109,6 +109,14 @@ class EmployeeController extends Controller
         return back()->with($r['linked'] ? 'status' : 'warning', $r['message']);
     }
 
+    /** 2.33 · Borrar el PIN de ponche olvidado. */
+    public function clearPin(Request $request, Employee $employee, \App\Domain\Attendance\AttendanceService $attendance): RedirectResponse
+    {
+        $attendance->clearPin($request->user(), $employee);
+
+        return back()->with('status', 'PIN borrado. El empleado debe crear uno nuevo en su app.');
+    }
+
     public function status(Request $request, Employee $employee): RedirectResponse
     {
         $data = $request->validate([

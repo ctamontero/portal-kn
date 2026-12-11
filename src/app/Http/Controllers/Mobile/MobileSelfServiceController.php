@@ -330,6 +330,7 @@ class MobileSelfServiceController extends Controller
 
         return response()->json([
             'late_warnings' => LatePunchWarning::pendingFor($request->user())->orderBy('punched_at')->get()->map->toApi()->values(),
+            'has_pin' => $e->hasPunchPin(),   // 2.33 · PIN para ponchar en el teléfono de un compañero
             'next' => $service->nextType($e),
             'today' => AttendanceMark::valid()->where('employee_id', $e->id)->whereDate('marked_at', today())->orderBy('marked_at')->get()
                 ->map(fn ($m) => ['type' => $m->typeLabel(), 'at' => $m->marked_at->toIso8601String(), 'source' => $m->sourceLabel()]),
@@ -342,6 +343,55 @@ class MobileSelfServiceController extends Controller
                 ]),
             ],
         ]);
+    }
+
+    /** 2.33 · Compañeros que pueden ponchar en este teléfono (activos, que ponchan). */
+    public function partners(Request $request): JsonResponse
+    {
+        $me = $request->user()->employee;
+        abort_unless($me, 404);
+
+        return response()->json(['data' => \App\Models\Employee::where('status', 'active')->where('punches', true)->whereKeyNot($me->id)
+            ->orderBy('first_name')->orderBy('last_name')->get()
+            ->map(fn ($e) => ['id' => $e->id, 'name' => $e->fullName(), 'has_pin' => $e->hasPunchPin()])->values()]);
+    }
+
+    /** 2.33 · Ponche del compañero con su PIN y una foto, desde este teléfono. */
+    public function markPartner(Request $request, AttendanceService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'employee_id' => ['required', 'integer', 'exists:employees,id'],
+            'pin' => ['required', 'string', 'max:8'],
+            'photo' => ['required', 'image', 'max:10240'],
+        ], ['photo.required' => 'Tome la foto de su compañero.']);
+        $gps = LocationTracker::fromRequest($request);
+        if ($gps) {
+            $gps['mock'] = $request->boolean('gps_mock');
+        }
+        try {
+            $m = $service->markPartner($request->user(), \App\Models\Employee::findOrFail($data['employee_id']), $data['pin'], $gps, $request->ip(), $request->file('photo'));
+        } catch (AccessControlException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        $late = $m->getRelation('lateWarning');
+
+        return response()->json(['type' => $m->type, 'label' => $m->typeLabel(), 'at' => $m->marked_at->toIso8601String(),
+            'message' => $m->employee->fullName().': '.mb_strtolower($m->typeLabel()).' registrada a las '.$m->marked_at->format('h:i A').'.'
+                .($late ? ' 🚩 Ponchó tarde.' : '')], 201);
+    }
+
+    /** 2.33 · Crear o cambiar el PIN de ponche (con la contraseña del usuario). */
+    public function setPin(Request $request, AttendanceService $service): JsonResponse
+    {
+        $data = $request->validate(['password' => ['required', 'string'], 'pin' => ['required', 'string'], 'pin_confirmation' => ['required', 'same:pin']],
+            ['pin_confirmation.same' => 'Los dos PIN no coinciden.']);
+        try {
+            $service->setPin($request->user(), $data['password'], $data['pin']);
+        } catch (AccessControlException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['message' => 'PIN de ponche guardado. Con él puede ponchar en el teléfono de un compañero.']);
     }
 
     public function mark(Request $request, AttendanceService $service): JsonResponse

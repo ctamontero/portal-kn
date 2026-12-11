@@ -25,28 +25,36 @@ class PushNotifier
 
     public function orderAssigned(WorkOrder $order): int
     {
-        $user = $order->technician?->user;
-        if (! $user) {
-            return 0;
+        $sent = 0;
+        foreach ($this->workers($order) as $userId) {
+            $sent += $this->toUser($userId, 'Nueva orden asignada', trim($order->code.' · '.($order->client_name ?? $order->title)),
+                ['type' => 'order_assigned', 'order_id' => (string) $order->id, 'code' => $order->code]);
         }
 
-        return $this->toUser($user->id, 'Nueva orden asignada', trim($order->code.' · '.($order->client_name ?? $order->title)),
-            ['type' => 'order_assigned', 'order_id' => (string) $order->id, 'code' => $order->code]);
+        return $sent;
+    }
+
+    /** 2.33 · Usuarios del técnico principal y de sus compañeros de brigada en la orden. */
+    private function workers(WorkOrder $order): array
+    {
+        return collect([$order->technician?->user?->id])->concat($order->members->map(fn ($e) => $e->user?->id))
+            ->filter()->unique()->values()->all();
     }
 
     /** 2.32 · Recordatorio de una orden vencida o asignada sin salir (se repite cada N minutos y reemplaza el aviso anterior). */
     public function orderAlert(WorkOrder $order, string $kind): int
     {
-        $user = $order->technician?->user;
-        if (! $user) {
-            return 0;
-        }
         [$title, $body] = $kind === 'overdue'
             ? ['🚩 Orden vencida', $order->code.' · '.($order->client_name ?? $order->title).' · venció '.$order->due_at?->format('d/m h:i A')]
             : ['⏰ Orden sin salir', $order->code.' · '.($order->client_name ?? $order->title).' · márquela «En camino» cuando salga'];
 
-        return $this->toUser($user->id, $title, $body, ['type' => 'order_alert', 'kind' => $kind, 'order_id' => (string) $order->id, 'code' => $order->code],
-            'ordenes', 'order-'.$order->id);
+        $sent = 0;
+        foreach ($this->workers($order) as $userId) {
+            $sent += $this->toUser($userId, $title, $body, ['type' => 'order_alert', 'kind' => $kind, 'order_id' => (string) $order->id, 'code' => $order->code],
+                'ordenes', 'order-'.$order->id);
+        }
+
+        return $sent;
     }
 
     /** Envía a todos los teléfonos activos del usuario. Devuelve cuántos aceptó Firebase. */

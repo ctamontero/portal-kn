@@ -159,7 +159,8 @@
                     @if ($order->isOverdue())<div class="flag-overdue">🚩 Vencida</div>@endif
                     @if ($unstarted)<div class="badge warn">⏰ Sin salir: asignada hace más de {{ $unstartedHours }} h</div>@endif</td></tr>
                 @if ($order->en_route_at)<tr><th>En camino</th><td>{{ $order->en_route_at->format('d/m/Y H:i') }}</td></tr>@endif
-                <tr><th>Técnico</th><td>{{ $order->technician?->fullName() ?? 'Sin asignar' }}</td></tr>
+                <tr><th>Técnico</th><td>{{ $order->technician?->fullName() ?? 'Sin asignar' }}
+                    @if ($order->members->isNotEmpty())<div class="small">Con: {{ $order->members->map->fullName()->implode(', ') }}{{ $order->brigade ? ' ('.$order->brigade->name.')' : '' }}</div>@endif</td></tr>
                 @if ($order->started_at)<tr><th>Inicio</th><td>{{ $order->started_at->format('d/m/Y H:i') }}</td></tr>@endif
                 @if ($order->status === 'postponed')<tr><th>Pospuesta hasta</th><td>{{ $order->postponed_until?->format('d/m/Y') }} — {{ $order->postpone_reason }}</td></tr>@endif
                 @if ($order->completed_at)<tr><th>{{ $order->status === 'cancelled' ? 'Cancelada' : 'Completada' }}</th><td>{{ $order->completed_at->format('d/m/Y H:i') }}<div style="white-space:pre-line">{{ $order->resolution }}</div></td></tr>@endif
@@ -209,9 +210,16 @@
                 <h2>Oficina</h2>
                 <form method="post" action="{{ route('orders.assign', $order) }}" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
                     @csrf @method('PUT')
-                    <select name="employee_id" aria-label="Técnico" required style="flex:1;min-width:180px">
-                        <option value="">Elegir técnico…</option>
-                        @foreach ($technicians as $t)<option value="{{ $t->id }}" @selected($order->assigned_employee_id === $t->id)>{{ $t->fullName() }}{{ $t->position_title ? ' · '.$t->position_title : '' }}</option>@endforeach
+                    <select name="assignee" aria-label="Técnico o brigada" required style="flex:1;min-width:180px">
+                        <option value="">Elegir brigada o técnico…</option>
+                        @if ($brigades->isNotEmpty())
+                            <optgroup label="Brigadas de hoy">
+                                @foreach ($brigades as $b)<option value="b:{{ $b->id }}" @selected($order->brigade_id === $b->id)>{{ $b->label() }}</option>@endforeach
+                            </optgroup>
+                        @endif
+                        <optgroup label="Técnico solo">
+                            @foreach ($technicians as $t)<option value="e:{{ $t->id }}" @selected(! $order->brigade_id && $order->assigned_employee_id === $t->id)>{{ $t->fullName() }}{{ $t->position_title ? ' · '.$t->position_title : '' }}</option>@endforeach
+                        </optgroup>
                     </select>
                     <button class="btn" type="submit">{{ $order->assigned_employee_id ? 'Reasignar' : 'Asignar' }}</button>
                 </form>

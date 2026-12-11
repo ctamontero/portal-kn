@@ -25,7 +25,8 @@ class PerformanceService
     {
         $from = $month->copy()->startOfMonth();
         $to = $month->copy()->endOfMonth();
-        $done = WorkOrder::where('assigned_employee_id', $employee->id)->where('status', 'completed')
+        $done = WorkOrder::forEmployee($employee->id)->where('status', 'completed')   // 2.33 · también como compañero de brigada
+           
             ->whereBetween('completed_at', [$from, $to])->get(['id', 'assigned_at', 'started_at', 'completed_at', 'due_at']);
         $onTime = $done->filter(fn ($o) => ! $o->due_at || $o->completed_at->lte($o->due_at))->count();
         $avg = function ($pairs) {
@@ -33,7 +34,7 @@ class PerformanceService
 
             return $h->isEmpty() ? null : round($h->avg(), 1);
         };
-        $overdueOpen = WorkOrder::where('assigned_employee_id', $employee->id)->overdue()->count();
+        $overdueOpen = WorkOrder::forEmployee($employee->id)->overdue()->count();
         $att = $this->attendance->summary($employee, $from, $to);
 
         return [

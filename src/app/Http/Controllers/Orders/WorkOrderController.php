@@ -36,13 +36,13 @@ class WorkOrderController extends Controller
         $type = $request->integer('tipo') ?: null;
         $q = trim((string) $request->query('q', ''));
 
-        $list = WorkOrder::with(['type', 'technician'])
+        $list = WorkOrder::with(['type', 'technician', 'members'])
             ->when($tab === 'abiertas', fn ($w) => $w->open())
             ->when($tab === 'ejecucion', fn ($w) => $w->inExecution())
             ->when($tab === 'vencidas', fn ($w) => $w->overdue())
             ->when($tab === 'sin-salir', fn ($w) => $w->whereIn('id', $clock->alerts()['unstarted']->pluck('id')->all() ?: [0]))
             ->when(array_key_exists($tab, WorkOrder::STATUSES), fn ($w) => $w->where('status', $tab))
-            ->when($tech, fn ($w) => $w->where('assigned_employee_id', $tech))
+            ->when($tech, fn ($w) => $w->forEmployee($tech))
             ->when($type, fn ($w) => $w->where('work_order_type_id', $type))
             ->when($q !== '', fn ($w) => $w->where(fn ($s) => $s->where('code', 'like', "%{$q}%")->orWhere('nic', 'like', "%{$q}%")
                 ->orWhere('client_name', 'like', "%{$q}%")->orWhere('address', 'like', "%{$q}%")
@@ -72,7 +72,7 @@ class WorkOrderController extends Controller
     public function mine(Request $request): View
     {
         $employeeId = $request->user()->employee_id;
-        $list = WorkOrder::with('type')->where('assigned_employee_id', $employeeId ?: 0)
+        $list = WorkOrder::with(['type', 'technician', 'members'])->forEmployee($employeeId)
             ->technicianVisible()
             ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'en_route' THEN 1 WHEN 'assigned' THEN 2 WHEN 'postponed' THEN 3 ELSE 4 END")
             ->orderBy('due_at')->get();
@@ -117,6 +117,7 @@ class WorkOrderController extends Controller
             'canManage' => $request->user()->hasPermission('orders.manage'),
             'canWork' => WorkOrderService::canWork($request->user(), $order),
             'technicians' => Employee::where('status', 'active')->orderBy('first_name')->get(),
+            'brigades' => app(\App\Domain\Orders\Brigades::class)->forDate(today()),
             'lookup' => $lookup,
             'domispReady' => $domisp->isReady(),
             'office' => $office,
@@ -142,9 +143,23 @@ class WorkOrderController extends Controller
 
     public function assign(Request $request, WorkOrder $order): RedirectResponse
     {
-        $data = $request->validate(['employee_id' => ['required', 'integer', 'exists:employees,id'], 'comment' => ['nullable', 'string', 'max:500']]);
+        // 2.33 · «assignee»: e:ID (técnico solo) o b:ID (brigada del día: el jefe y sus compañeros)
+        if (preg_match('/^([eb]):(\d+)$/', (string) $request->input('assignee'), $m)) {
+            $request->merge($m[1] === 'e' ? ['employee_id' => (int) $m[2]] : ['brigade_id' => (int) $m[2]]);
+        }
+        $data = $request->validate([
+            'employee_id' => ['required_without:brigade_id', 'nullable', 'integer', 'exists:employees,id'],
+            'brigade_id' => ['nullable', 'integer', 'exists:brigades,id'],
+            'comment' => ['nullable', 'string', 'max:500'],
+        ], ['employee_id.required_without' => 'Elija un técnico o una brigada.']);
+        $brigade = isset($data['brigade_id']) ? \App\Models\Brigade::with(['leader', 'members'])->findOrFail($data['brigade_id']) : null;
+        if ($brigade && ! $brigade->work_date->isToday()) {
+            return back()->withErrors(['access' => 'Esa brigada no es de hoy.']);
+        }
+        $tech = $brigade ? $brigade->leader : Employee::findOrFail($data['employee_id']);
 
-        return $this->attempt(fn () => $this->orders->assign($request->user(), $order, Employee::findOrFail($data['employee_id']), $data['comment'] ?? null), $order, 'Orden asignada.');
+        return $this->attempt(fn () => $this->orders->assign($request->user(), $order, $tech, $data['comment'] ?? null, $brigade), $order,
+            $brigade ? 'Orden asignada a la '.$brigade->label().'.' : 'Orden asignada.');
     }
 
     public function advance(Request $request, WorkOrder $order): RedirectResponse

@@ -113,6 +113,20 @@
                 @can('employees.manage')<form method="post" action="{{ route('people.employees.sicf-link-one', $employee) }}" style="margin-top:8px">@csrf<button class="btn ghost sm" type="submit">Enlazar ahora</button></form>@endcan
             @endif
         </div>
+
+        {{-- 2.33 · PIN para ponchar en el teléfono de un compañero --}}
+        <div class="card">
+            <h2>PIN de ponche</h2>
+            @if ($employee->hasPunchPin())
+                <p style="margin:0"><span class="badge ok">Configurado</span> Puede ponchar en el teléfono de un compañero con su PIN y una foto.</p>
+                @can('employees.manage')
+                    <form method="post" action="{{ route('people.employees.pin.clear', $employee) }}" style="margin-top:8px" onsubmit="return confirm('¿Borrar el PIN? El empleado tendrá que crear uno nuevo en su app.')">@csrf @method('DELETE')
+                        <button class="btn ghost sm" type="submit">Borrar PIN (olvidado)</button></form>
+                @endcan
+            @else
+                <p class="muted" style="margin:0">Sin PIN. El empleado lo crea en su app: Asistencia → Mi PIN de ponche.</p>
+            @endif
+        </div>
     </div>
 </div>
 @endsection

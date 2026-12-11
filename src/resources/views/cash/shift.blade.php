@@ -48,6 +48,12 @@
             <form method="post" action="{{ route('cash.shift.reopen', $shift) }}" style="margin-top:10px" onsubmit="return confirm('¿Reabrir la apertura del {{ $shift->shift_date->format('d/m/Y') }}? Quedará en el registro de auditoría.')">@csrf
                 <button class="btn ghost sm" type="submit">🔓 Reabrir turno (superusuario)</button></form>
         @endif
+        {{-- 2.33 · brigadas del día (se arman aparte; no dependen de la confirmación) --}}
+        @if ($isToday && $me->hasPermission('orders.manage'))
+            @php($todayBrigades = app(\App\Domain\Orders\Brigades::class)->forDate(today()))
+            <p style="margin:10px 0 0"><a class="btn ghost sm" href="{{ route('orders.brigades') }}">👥 Brigadas del día ({{ $todayBrigades->count() }})</a>
+                @if ($todayBrigades->isEmpty())<span class="muted small">Arme quién sale con quién hoy para asignar las órdenes a las brigadas.</span>@endif</p>
+        @endif
     @endif
 </div>
 

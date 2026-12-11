@@ -43,7 +43,7 @@ class DashboardController extends Controller
                 'done_today' => WorkOrder::where('status', 'completed')->where('completed_at', '>=', today())->count(),
             ];
         } elseif ($user->hasPermission('orders.own') && $user->employee_id) {
-            $orders = ['mine' => WorkOrder::open()->where('assigned_employee_id', $user->employee_id)->count()];
+            $orders = ['mine' => WorkOrder::open()->forEmployee($user->employee_id)->count()];
         }
 
         return view('dashboard', ['stats' => $stats, 'people' => $people, 'orders' => $orders]);

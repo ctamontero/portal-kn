@@ -51,6 +51,7 @@ class WorkOrder extends Model
         // 2.32
         'en_route_at', 'postponed_at', 'signature_path', 'signer_name', 'signed_at', 'client_absent_reason',
         'no_signature_approved_at', 'no_signature_approved_by', 'alert_sent_at',
+        'brigade_id',   // 2.33
     ];
 
     protected function casts(): array
@@ -79,6 +80,48 @@ class WorkOrder extends Model
     public function isInstallation(): bool
     {
         return $this->type?->slug === 'instalacion';
+    }
+
+    /** 2.33 · Compañeros de la brigada que van con el técnico principal (también ven y trabajan la orden). */
+    public function members(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Employee::class, 'work_order_members');
+    }
+
+    public function brigade(): BelongsTo
+    {
+        return $this->belongsTo(Brigade::class);
+    }
+
+    /** ¿Trabaja esta orden ese empleado (principal o compañero)? */
+    public function hasWorker(?int $employeeId): bool
+    {
+        if (! $employeeId) {
+            return false;
+        }
+
+        return $this->assigned_employee_id === $employeeId
+            || ($this->relationLoaded('members') ? $this->members->contains('id', $employeeId) : $this->members()->whereKey($employeeId)->exists());
+    }
+
+    /** Órdenes de un empleado: como técnico principal o como compañero de brigada. */
+    public function scopeForEmployee($query, ?int $employeeId)
+    {
+        $id = $employeeId ?: 0;
+
+        return $query->where(fn ($q) => $q->where('assigned_employee_id', $id)
+            ->orWhereExists(fn ($e) => $e->selectRaw('1')->from('work_order_members')
+                ->whereColumn('work_order_members.work_order_id', 'work_orders.id')->where('work_order_members.employee_id', $id)));
+    }
+
+    /** «Juan Pérez + Pedro Díaz» */
+    public function crewLabel(): ?string
+    {
+        if (! $this->technician) {
+            return null;
+        }
+
+        return collect([$this->technician->fullName()])->concat($this->members->map->fullName())->implode(' + ');
     }
 
     public function technician(): BelongsTo

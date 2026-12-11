@@ -121,8 +121,8 @@ class MobileApiController extends Controller
         if ($user->isSuperuser()) {
             // 2.8 · Superusuario: todas las órdenes (abiertas, o cerradas hoy) para gestionarlas desde la app.
             $scope = $request->query('scope', 'open');
-            $list = WorkOrder::with(['type', 'technician'])
-                ->when($scope === 'mine', fn ($q) => $q->where('assigned_employee_id', $user->employee_id ?: 0))
+            $list = WorkOrder::with(['type', 'technician', 'members', 'brigade'])
+                ->when($scope === 'mine', fn ($q) => $q->forEmployee($user->employee_id))
                 ->when($scope === 'unassigned', fn ($q) => $q->whereNull('assigned_employee_id')->open())
                 ->when($scope === 'overdue', fn ($q) => $q->overdue())
                 ->when(! in_array($scope, ['overdue', 'unassigned'], true), fn ($q) => $q->technicianVisible())
@@ -134,7 +134,7 @@ class MobileApiController extends Controller
         if (! $user->isFieldTechnician()) {
             return response()->json(['manage' => false, 'field' => false, 'data' => []]);   // 2.13 · usuario de oficina: sin órdenes
         }
-        $list = WorkOrder::with('type')->where('assigned_employee_id', $user->employee_id)
+        $list = WorkOrder::with(['type', 'technician', 'members'])->forEmployee($user->employee_id)
             ->technicianVisible()
             ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'en_route' THEN 1 WHEN 'assigned' THEN 2 WHEN 'postponed' THEN 3 ELSE 4 END")
             ->orderBy('due_at')->get();
@@ -313,7 +313,7 @@ class MobileApiController extends Controller
         if ($request->user()->isSuperuser()) {
             return;
         }
-        abort_unless($order->assigned_employee_id && $order->assigned_employee_id === $request->user()->employee_id && $order->visibleToTechnician(), 404);
+        abort_unless($order->hasWorker($request->user()->employee_id) && $order->visibleToTechnician(), 404);
     }
 
     /* ------------------------------ red FTTH (2.10) ------------------------------ */
@@ -371,7 +371,7 @@ class MobileApiController extends Controller
         return response()->json(['data' => Employee::where('status', 'active')->whereHas('user', fn ($q) => $q->where('is_active', true))
             ->orderBy('first_name')->get()->filter(fn ($e) => $e->user?->hasPermission('orders.own'))->values()
             ->map(fn ($e) => ['id' => $e->id, 'name' => $e->fullName(), 'position' => $e->position_title,
-                'open_orders' => WorkOrder::where('assigned_employee_id', $e->id)->open()->count()])]);
+                'open_orders' => WorkOrder::forEmployee($e->id)->open()->count()])]);
     }
 
     public function manage(Request $request, WorkOrder $order): JsonResponse
@@ -447,6 +447,9 @@ class MobileApiController extends Controller
             'zone' => $o->zone, 'plan' => $o->plan_name,
             'technician' => $manage ? $o->technician?->fullName() : null,
             'technician_id' => $manage ? $o->assigned_employee_id : null,
+            // 2.33 · brigada: quién va en la orden
+            'crew' => $o->crewLabel(), 'brigade' => $o->brigade?->name, 'is_helper' => $o->assigned_employee_id !== request()->user()?->employee_id
+                && request()->user()?->employee_id && $o->hasWorker(request()->user()->employee_id),
             'id' => $o->id, 'code' => $o->code, 'type' => $o->type?->name, 'title' => $o->title,
             'client_name' => $o->client_name, 'nic' => $o->nic,
             'status' => $o->status, 'status_label' => $o->statusLabel(),

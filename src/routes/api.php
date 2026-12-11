@@ -77,6 +77,10 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         // 2.7 · Asistencia
         Route::get('/attendance', [$s, 'attendance'])->name('attendance');
         Route::post('/attendance', [$s, 'mark'])->middleware('throttle:10,1,app-attendance')->name('attendance.mark');
+        // 2.33 · ponche del compañero (PIN + foto) y PIN propio
+        Route::get('/attendance/partners', [$s, 'partners'])->name('attendance.partners');
+        Route::post('/attendance/partner', [$s, 'markPartner'])->middleware('throttle:10,1,app-attendance-partner')->name('attendance.partner');
+        Route::put('/attendance/pin', [$s, 'setPin'])->middleware('throttle:6,1,app-attendance-pin')->name('attendance.pin');
         // 2.22 · avisos de ponche tarde (bandera roja)
         Route::get('/late-punches', [$s, 'latePunches'])->name('late-punches');
         Route::post('/late-punches/{warning}/ack', [$s, 'latePunchAck'])->whereNumber('warning')->name('late-punches.ack');

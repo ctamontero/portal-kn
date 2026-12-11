@@ -52,8 +52,12 @@ class WorkOrderService
             $order->forceFill(['code' => self::codeFor($order->id)])->save();
             $this->event($order, null, 'imported', null, 'pending', 'Ticket DomISP #'.$order->domisp_order_id);
             if ($technician && $technician->isActive()) {
-                $order->forceFill(['status' => 'assigned', 'assigned_employee_id' => $technician->id, 'assigned_at' => now()])->save();
-                $this->event($order, null, 'assigned', 'pending', 'assigned', 'Asignada en DomISP a '.$technician->fullName());
+                // 2.33 · si el técnico va en una brigada hoy, sus compañeros también quedan en la orden
+                $brigade = app(Brigades::class)->of($technician->id);
+                $order->forceFill(['status' => 'assigned', 'assigned_employee_id' => $technician->id, 'assigned_at' => now(), 'brigade_id' => $brigade?->id])->save();
+                $order->members()->sync($brigade ? $brigade->partners()->reject(fn ($e) => $e->id === $technician->id)->pluck('id')->all() : []);
+                $this->event($order, null, 'assigned', 'pending', 'assigned', 'Asignada en DomISP a '.$technician->fullName()
+                    .($brigade ? ' ('.$brigade->name.')' : ''));
             }
 
             return $order;
@@ -65,11 +69,11 @@ class WorkOrderService
         return $order;
     }
 
-    /** Aviso a la app del técnico. Nunca interrumpe la asignación. */
+    /** Aviso a la app del técnico (y de sus compañeros de brigada). Nunca interrumpe la asignación. */
     private function notifyAssigned(WorkOrder $order): void
     {
         try {
-            app(\App\Integration\Push\PushNotifier::class)->orderAssigned($order->fresh(['technician.user']));
+            app(\App\Integration\Push\PushNotifier::class)->orderAssigned($order->fresh(['technician.user', 'members.user']));
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::warning('Portal KN push: '.$e->getMessage());
         }
@@ -80,27 +84,46 @@ class WorkOrderService
         return 'OT-'.str_pad((string) $id, 6, '0', STR_PAD_LEFT);
     }
 
-    public function assign(User $actor, WorkOrder $order, Employee $technician, ?string $comment = null): void
+    /**
+     * Asigna la orden a un técnico solo, o a una brigada (2.33): el jefe queda como técnico principal y los compañeros
+     * también la ven y la trabajan.
+     */
+    public function assign(User $actor, WorkOrder $order, Employee $technician, ?string $comment = null, ?\App\Models\Brigade $brigade = null): void
     {
         $this->assertManage($actor);
         $this->assertOpen($order);
         if (! $technician->isActive()) {
             throw new AccessControlException('Solo se puede asignar a un empleado activo.');
         }
+        $partners = $brigade ? $brigade->partners()->reject(fn ($e) => $e->id === $technician->id)->pluck('id')->sort()->values()->all() : [];
         $previous = $order->technician;
-        if ($previous && $previous->is($technician)) {
+        if ($previous && $previous->is($technician) && $order->brigade_id === $brigade?->id
+            && $order->members()->pluck('employees.id')->sort()->values()->all() === $partners) {
             return;
         }
-        DB::transaction(function () use ($actor, $order, $technician, $previous, $comment) {
+        if ($previous && $previous->is($technician)) {
+            // mismo técnico, cambia la brigada: solo se actualizan los compañeros
+            DB::transaction(function () use ($actor, $order, $brigade, $partners) {
+                $order->forceFill(['brigade_id' => $brigade?->id])->save();
+                $order->members()->sync($partners);
+                $this->event($order, $actor, 'note', null, null, $brigade ? 'Brigada: '.$brigade->label() : 'Sin compañeros: solo el técnico principal');
+            });
+            $this->notifyAssigned($order);
+
+            return;
+        }
+        DB::transaction(function () use ($actor, $order, $technician, $previous, $comment, $brigade, $partners) {
+            $order->members()->sync($partners);
             $from = $order->status;
             $order->forceFill([
                 'assigned_employee_id' => $technician->id, 'assigned_at' => now(), 'status' => 'assigned',
                 'postponed_until' => null, 'postpone_reason' => null, 'status_before_postpone' => null, 'step_at' => now(),
                 // 2.32 · el SLA vuelve a empezar cuando el nuevo técnico marque «En camino»
                 'en_route_at' => null, 'due_at' => null, 'postponed_at' => null, 'alert_sent_at' => null,
+                'brigade_id' => $brigade?->id,
             ])->save();
             $this->event($order, $actor, 'assigned', $from, 'assigned', $comment,
-                ['from' => $previous?->fullName(), 'to' => $technician->fullName()]);
+                ['from' => $previous?->fullName(), 'to' => $brigade ? $brigade->label() : $technician->fullName()]);
         });
         $this->notifyAssigned($order);
     }
@@ -454,7 +477,7 @@ class WorkOrderService
     public static function canWork(User $user, WorkOrder $order): bool
     {
         return $user->hasPermission('orders.manage')
-            || ($user->hasPermission('orders.own') && $user->employee_id && $user->employee_id === $order->assigned_employee_id);
+            || ($user->hasPermission('orders.own') && $user->employee_id && $order->hasWorker($user->employee_id));   // 2.33 · también los compañeros
     }
 
     private function assertCanWork(User $actor, WorkOrder $order, bool $allowClosed = false): void

@@ -78,6 +78,85 @@ class AttendanceService
         return $mark;
     }
 
+    /**
+     * 2.33 · Ponche del compañero: quien no anda con su teléfono poncha en el de un compañero, con su PIN personal y una foto.
+     * Mismas reglas de lugar (GPS del teléfono, dentro del radio de la oficina). 5 PIN fallidos bloquean 15 minutos.
+     */
+    public function markPartner(User $phoneOwner, Employee $employee, string $pin, ?array $gps, ?string $ip, UploadedFile $photo): AttendanceMark
+    {
+        $owner = $phoneOwner->employee;
+        if (! $owner || ! $owner->isActive()) {
+            throw new AccessControlException('Su usuario no está enlazado con una ficha activa.');
+        }
+        if ($employee->id === $owner->id) {
+            throw new AccessControlException('Para su propio ponche use «Marcar entrada».');
+        }
+        if (! $employee->isActive() || $employee->punches === false) {
+            throw new AccessControlException($employee->fullName().' no poncha o no está activo.');
+        }
+        if (! $employee->hasPunchPin()) {
+            throw new AccessControlException($employee->fullName().' todavía no tiene PIN de ponche: debe crearlo en su app (Asistencia → Mi PIN de ponche) o pedirlo a la oficina.');
+        }
+        if ($employee->punch_pin_locked_until && $employee->punch_pin_locked_until->isFuture()) {
+            throw new AccessControlException('PIN bloqueado por intentos fallidos. Intente después de las '.$employee->punch_pin_locked_until->format('h:i A').'.');
+        }
+        if (! \Illuminate\Support\Facades\Hash::check($pin, $employee->punch_pin)) {
+            $fails = $employee->punch_pin_failures + 1;
+            $employee->forceFill(['punch_pin_failures' => $fails >= 5 ? 0 : $fails, 'punch_pin_locked_until' => $fails >= 5 ? now()->addMinutes(15) : null])->save();
+            $this->audit->record('attendance.partner_pin_failed', $phoneOwner, $employee, null, ['attempt' => $fails]);
+            throw new AccessControlException($fails >= 5 ? 'PIN incorrecto. Se bloqueó por 15 minutos.' : 'PIN incorrecto ('.(5 - $fails).' intento(s) más antes de bloquearse).');
+        }
+        $employee->forceFill(['punch_pin_failures' => 0, 'punch_pin_locked_until' => null])->save();
+        $settings = AttendanceSetting::current();
+        $place = $this->checkPlace($settings, 'app', $gps, $ip);   // sin excepciones de GPS: el lugar lo da el teléfono del compañero
+
+        $mark = DB::transaction(function () use ($phoneOwner, $owner, $employee, $gps, $ip, $photo, $place) {
+            Employee::whereKey($employee->id)->lockForUpdate()->first();
+            $now = now();
+            if (AttendanceMark::valid()->where('employee_id', $employee->id)->where('marked_at', '>', $now->copy()->subMinute())->exists()) {
+                throw new AccessControlException($employee->fullName().' ya marcó hace menos de un minuto.');
+            }
+            $mark = AttendanceMark::create([
+                'employee_id' => $employee->id, 'user_id' => $phoneOwner->id, 'partner_employee_id' => $owner->id,
+                'type' => $this->nextType($employee, $now), 'marked_at' => $now, 'source' => 'app', 'ip' => $ip,
+                'photo_path' => $photo->store('attendance/'.$now->format('Y-m'), 'local'),
+                'latitude' => $gps['lat'] ?? null, 'longitude' => $gps['lng'] ?? null, 'accuracy_m' => $gps['acc'] ?? null,
+                'distance_m' => $place['distance'], 'note' => 'Con el teléfono de '.$owner->fullName().' (PIN y foto)',
+            ]);
+            $mark->setRelation('employee', $employee);
+
+            return $mark;
+        });
+        $this->audit->record('attendance.partner_mark', $phoneOwner, $employee, null, ['type' => $mark->type, 'at' => $mark->marked_at->format('Y-m-d H:i')]);
+        $mark->setRelation('lateWarning', app(LatePunches::class)->check($mark));
+
+        return $mark;
+    }
+
+    /** 2.33 · El empleado crea o cambia su PIN de ponche (4 dígitos) confirmando la contraseña de su usuario. */
+    public function setPin(User $user, string $password, string $pin): void
+    {
+        $employee = $user->employee;
+        if (! $employee) {
+            throw new AccessControlException('Su usuario no está enlazado con una ficha.');
+        }
+        if (! \Illuminate\Support\Facades\Hash::check($password, (string) $user->password)) {
+            throw new AccessControlException('La contraseña no es correcta.');
+        }
+        if (! preg_match('/^\d{4}$/', $pin) || in_array($pin, ['0000', '1111', '1234', '4321', '2222', '9999'], true)) {
+            throw new AccessControlException('El PIN debe tener 4 números y no ser tan fácil (como 1234 o 0000).');
+        }
+        $employee->forceFill(['punch_pin' => \Illuminate\Support\Facades\Hash::make($pin), 'punch_pin_failures' => 0, 'punch_pin_locked_until' => null])->save();
+        $this->audit->record('attendance.pin_set', $user, $employee);
+    }
+
+    /** 2.33 · La oficina borra el PIN (olvidado): el empleado crea uno nuevo en su app. */
+    public function clearPin(User $by, Employee $employee): void
+    {
+        $employee->forceFill(['punch_pin' => null, 'punch_pin_failures' => 0, 'punch_pin_locked_until' => null])->save();
+        $this->audit->record('attendance.pin_cleared', $by, $employee);
+    }
+
     /** @return array{distance: ?int, note: ?string} */
     private function checkPlace(AttendanceSetting $s, string $source, ?array $gps, ?string $ip, ?User $user = null): array
     {

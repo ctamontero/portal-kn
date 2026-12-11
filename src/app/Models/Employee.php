@@ -36,15 +36,24 @@ class Employee extends Model
         'legacy_employee_id', 'sicf_employee_id', 'sicf_linked_at', 'work_schedule_id', 'attendance_code',
     ];
 
+    /** 2.33 · el PIN de ponche (cifrado) nunca sale en respuestas */
+    protected $hidden = ['punch_pin'];
+
     protected function casts(): array
     {
         return [
+            'punch_pin_locked_until' => 'datetime',
             'hire_date' => 'date',
             'termination_date' => 'date',
             'sicf_linked_at' => 'datetime',
             'punches' => 'boolean',
             'shift_visible' => 'boolean',
         ];
+    }
+
+    public function hasPunchPin(): bool
+    {
+        return $this->punch_pin !== null;
     }
 
     public function user(): HasOne
