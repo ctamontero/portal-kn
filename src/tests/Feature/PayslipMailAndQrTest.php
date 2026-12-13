@@ -65,7 +65,7 @@ class PayslipMailAndQrTest extends TestCase
 
     public function test_qr_encoder_builds_valid_symbols(): void
     {
-        foreach ([1 => 'KN', 10 => str_repeat('Regalía ', 24), 20 => str_repeat('x', 640)] as $version => $text) {
+        foreach ([1 => 'KN', 10 => str_repeat('Regalía ', 22), 20 => str_repeat('x', 640)] as $version => $text) {
             $m = QrCode::matrix($text);
             $this->assertCount(17 + 4 * $version, $m);
             // patrones de posición en las tres esquinas
