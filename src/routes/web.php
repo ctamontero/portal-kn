@@ -364,6 +364,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/empleados/{employee}/comprobantes', [$ps, 'employee'])->whereNumber('employee')->name('payslips.employee');
             Route::get('/empleados/{employee}/comprobantes/{payslip}', [$ps, 'show'])->whereNumber(['employee', 'payslip'])->name('payslips.show');
             Route::get('/empleados/{employee}/comprobantes/anterior/{entry}', [$ps, 'legacy'])->whereNumber(['employee', 'entry'])->name('payslips.legacy');
+            // 2.39 · PDF electrónico (QR) y envío por correo, individual y masivo
+            Route::get('/empleados/{employee}/comprobantes/{payslip}/pdf', [$ps, 'pdf'])->whereNumber(['employee', 'payslip'])->name('payslips.pdf');
+            Route::post('/empleados/{employee}/comprobantes/{source}/{ref}/correo', [$ps, 'send'])->whereNumber(['employee', 'ref'])->whereIn('source', ['sicf', 'anterior'])
+                ->middleware('throttle:30,1,payslip-mail')->name('payslips.send');
+            Route::post('/comprobantes/correo', [$ps, 'sendBatch'])->middleware('throttle:6,1,payslip-mail-batch')->name('payslips.send-batch');
         });
         Route::middleware('permission:employees.view')->group(function () {
             Route::get('/empleados', [EmployeeController::class, 'index'])->name('employees.index');
@@ -441,6 +446,14 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::put('/', [DomispSettingsController::class, 'update'])->name('integrations.domisp.update');
         Route::post('/probar', [DomispSettingsController::class, 'test'])->name('integrations.domisp.test');
         Route::put('/personal', [DomispSettingsController::class, 'mapStaff'])->name('integrations.domisp.staff');
+    });
+
+    // 2.39 · Servidor de correo (SMTP) para comprobantes de pago, cierres y avisos
+    Route::prefix('integraciones/correo')->name('integrations.mail')->middleware('permission:integrations.manage')->group(function () {
+        $m = \App\Http\Controllers\Messaging\MailSettingsController::class;
+        Route::get('/', [$m, 'edit'])->name('');
+        Route::put('/', [$m, 'update'])->name('.update');
+        Route::post('/probar', [$m, 'test'])->middleware('throttle:6,1,mail-test')->name('.test');
     });
 
     Route::prefix('admin')->name('admin.')->group(function () {

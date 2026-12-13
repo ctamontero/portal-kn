@@ -34,5 +34,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(fn (User $user, string $ability) => $user->hasPermission($ability) ? true : null);
 
         Paginator::useBootstrapFive();
+
+        // 2.39 · El servidor de correo de Configuraciones (si está activo) manda sobre el .env
+        $this->app->afterResolving('mail.manager', fn () => \App\Integration\Mail\MailSettings::apply());
     }
 }

@@ -89,6 +89,7 @@ class PayslipService
         return [
             'id' => (int) ($p['id'] ?? 0),
             'period' => (string) ($p['period'] ?? ''),
+            'kind' => isset($p['kind']) ? (string) $p['kind'] : null,   // 2.39 · QUINCENA, REGALIA o LIQUIDACION (contrato v2 del SICF)
             'period_start' => $p['period_start'] ?? null,
             'period_end' => $p['period_end'] ?? null,
             'pay_date' => $p['pay_date'] ?? null,

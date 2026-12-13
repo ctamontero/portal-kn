@@ -31,7 +31,7 @@
             <tr><th>Período</th><th>Fecha de pago</th><th style="text-align:right">Bruto</th><th style="text-align:right">Descuentos</th><th style="text-align:right">Neto</th><th></th></tr>
             @foreach ($legacy as $p)
                 <tr>
-                    <td><b>{{ $p['period'] }}</b><div class="muted small">{{ \Illuminate\Support\Carbon::parse($p['period_start'])->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($p['period_end'])->format('d/m/Y') }}</div></td>
+                    <td><b>{{ $p['period'] }}</b>@unless (\App\Domain\SelfService\PayslipDocument::isChristmas($p))<div class="muted small">{{ \Illuminate\Support\Carbon::parse($p['period_start'])->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($p['period_end'])->format('d/m/Y') }}</div>@endunless</td>
                     <td>{{ \Illuminate\Support\Carbon::parse($p['pay_date'])->format('d/m/Y') }}</td>
                     <td class="mono" style="text-align:right">{{ number_format((float) $p['gross'], 2) }}</td>
                     <td class="mono" style="text-align:right">{{ number_format((float) $p['deductions'], 2) }}</td>

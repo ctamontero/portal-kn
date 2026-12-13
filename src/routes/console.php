@@ -25,3 +25,7 @@ Schedule::command('portalkn:sicf-link')->dailyAt('06:10')->withoutOverlapping(10
 Schedule::command('portalkn:fleet-alerts')->dailyAt('07:35')->withoutOverlapping(10);
 // 2.32 · Órdenes vencidas y asignadas sin salir: aviso al técnico cada N minutos (en horario laboral).
 Schedule::command('portalkn:order-alerts')->everyMinute()->withoutOverlapping(5);
+
+// 2.39 · Comprobantes de pago por correo que quedaron en cola (los envíos masivos salen al momento; esto es el respaldo)
+Schedule::command('portalkn:payslip-mail')->everyMinute()->withoutOverlapping(30)
+    ->when(fn () => \App\Models\PayslipMail::where('status', 'pending')->exists());

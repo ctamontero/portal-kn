@@ -13,8 +13,9 @@
     .slip-cols .r { text-align: right; }
     .slip-cols tr.tot th { border-top: 1.5px solid #333; }
     .slip-net { font-size: 19px; margin: 16px 0 6px; text-align: right; }
-    .slip-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; margin: 46px 10px 8px; text-align: center; font-size: 12px; color: #5b6b85; }
-    .slip-sign div { border-top: 1px solid #333; padding-top: 4px; }
+    .slip-qr { display: flex; gap: 16px; align-items: center; margin: 22px 0 6px; }
+    .slip-qr svg { flex: none; width: 132px; height: 132px; }
+    .slip-qr b { color: #173d91; }
     .slip-foot { font-size: 10px; color: #8a96a8; text-align: center; margin-top: 10px; }
     @media print {
         .no-print, .alert { display: none !important; }

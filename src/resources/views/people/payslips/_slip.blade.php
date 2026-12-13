@@ -1,4 +1,4 @@
-{{-- 2.29 · Un comprobante de pago listo para imprimir. $employee, $p (forma del SICF), $source --}}
+{{-- 2.29 · Un comprobante de pago listo para imprimir (2.39: electrónico, con QR y sin firmas). $employee, $p (forma del SICF), $source --}}
 @php($d = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('d/m/Y') : '—')
 <div class="slip">
     <div class="slip-head">
@@ -10,7 +10,7 @@
     <table class="slip-info">
         <tr><th>Empleado</th><td>{{ $employee->fullName() }}</td><th>Código</th><td class="mono">{{ $employee->code ?: '—' }}</td></tr>
         <tr><th>Cédula</th><td class="mono">{{ $employee->document_number ?: '—' }}</td><th>Puesto</th><td>{{ $employee->position_title ?: '—' }}</td></tr>
-        <tr><th>Período</th><td>{{ $p['period'] ?: '' }} {{ ($p['period_start'] ?? null) ? '('.$d($p['period_start']).' al '.$d($p['period_end'] ?? null).')' : '' }}</td>
+        <tr><th>Concepto</th><td>{{ \App\Domain\SelfService\PayslipDocument::concept($p) }}</td>
             <th>Fecha de pago</th><td>{{ $d($p['pay_date'] ?? null) }}</td></tr>
     </table>
     <div class="slip-cols">
@@ -27,6 +27,8 @@
     </div>
     <div class="slip-net">Neto a pagar: <b class="mono">{{ $p['currency'] === 'DOP' ? 'RD$' : $p['currency'] }} {{ number_format((float) $p['net'], 2) }}</b></div>
     @if (! empty($p['notes']))<p class="muted small">{{ $p['notes'] }}</p>@endif
-    <div class="slip-sign"><div>Recibido conforme</div><div>Firma autorizada</div></div>
+    {{-- 2.39 · comprobante electrónico: QR con los datos del empleado, el monto pagado y el concepto, en lugar de firmas --}}
+    <div class="slip-qr">{!! \App\Domain\SelfService\PayslipDocument::qrSvg($employee, $p) !!}
+        <div><b>Comprobante electrónico</b><div class="muted small">No requiere firma. El código QR contiene los datos del empleado, el monto pagado y el concepto de este comprobante.</div></div></div>
     <div class="slip-foot">Portal KN · impreso el {{ now()->format('d/m/Y h:i A') }} por {{ auth()->user()->name }}</div>
 </div>
