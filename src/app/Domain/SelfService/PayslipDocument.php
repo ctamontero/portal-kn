@@ -154,11 +154,8 @@ class PayslipDocument
             }
         }
         $tx = $L + $box + 16;
-        $pdf->color(29, 36, 51)->font('B', 11)->text($tx, $y + 30, 'Comprobante electrónico');
-        $pdf->color(91, 100, 117)->font('H', 9)->paragraph($tx, $y + 47, $R - $tx,
-            'No requiere firma. El código QR contiene los datos del empleado, el monto pagado y el concepto de este comprobante.');
-
-        $pdf->color(138, 150, 168)->font('I', 7.5)->text($L, $pdf->h - 28, 'Portal KN · comprobante generado el '.now()->format('d/m/Y h:i A'));
+        $pdf->color(29, 36, 51)->font('B', 11)->text($tx, $y + $box / 2 + 4, 'Comprobante electrónico');
+        $pdf->color(138, 150, 168)->font('I', 7.5)->text($L, $pdf->h - 28, 'Fecha de impresión: '.now()->format('d/m/Y h:i A'));
 
         return ['name' => self::fileName($employee, $p), 'pdf' => $pdf->output()];
     }

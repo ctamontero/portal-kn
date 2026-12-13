@@ -30,7 +30,7 @@
         @if ($p['notes'])<p class="muted small">{{ $p['notes'] }}</p>@endif
         {{-- 2.39 · comprobante electrónico con QR --}}
         <div style="display:flex;gap:14px;align-items:center;margin-top:16px">{!! \App\Domain\SelfService\PayslipDocument::qrSvg($employee, $p, 120) !!}
-            <div class="muted small"><b>Comprobante electrónico.</b> No requiere firma: el código QR contiene sus datos, el monto pagado y el concepto.</div></div>
+            <div class="muted small"><b>Comprobante electrónico</b></div></div>
     </div>
 @endif
 @endsection

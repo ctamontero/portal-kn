@@ -88,7 +88,8 @@ class PayslipMailAndQrTest extends TestCase
         $this->actingAs($this->userWithRoles('superusuario'));
         $this->get(route('people.payslips.show', [$ana, 570]))->assertOk()->assertSee('Regalía pascual 2026')
             ->assertDontSee('01/12/2026 al 13/12/2026')->assertDontSee('Firma autorizada')->assertDontSee('Recibido conforme')
-            ->assertSee('Comprobante electrónico')->assertSee('<svg', false);
+            ->assertSee('Comprobante electrónico')->assertSee('<svg', false)
+            ->assertDontSee('No requiere firma')->assertDontSee('impreso el')->assertSee('Fecha de impresión: '.now()->format('d/m/Y'));
         $this->get(route('people.payslips.index'))->assertOk()->assertSee('Regalía pascual 2026')->assertDontSee('01/12/2026 – 13/12/2026');
 
         $text = PayslipDocument::qrText($ana, ['id' => 570, 'period' => 'Regalía pascual 2026', 'kind' => 'REGALIA', 'net' => 21500, 'pay_date' => '2026-12-18']);

@@ -29,6 +29,6 @@
     @if (! empty($p['notes']))<p class="muted small">{{ $p['notes'] }}</p>@endif
     {{-- 2.39 · comprobante electrónico: QR con los datos del empleado, el monto pagado y el concepto, en lugar de firmas --}}
     <div class="slip-qr">{!! \App\Domain\SelfService\PayslipDocument::qrSvg($employee, $p) !!}
-        <div><b>Comprobante electrónico</b><div class="muted small">No requiere firma. El código QR contiene los datos del empleado, el monto pagado y el concepto de este comprobante.</div></div></div>
-    <div class="slip-foot">Portal KN · impreso el {{ now()->format('d/m/Y h:i A') }} por {{ auth()->user()->name }}</div>
+        <div><b>Comprobante electrónico</b></div></div>
+    <div class="slip-foot">Fecha de impresión: {{ now()->format('d/m/Y h:i A') }}</div>
 </div>
