@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Ftth;
 
 use App\Domain\Audit\AuditLogger;
+use App\Domain\Ftth\FtthNetwork;
 use App\Domain\Ftth\FtthService;
 use App\Domain\Ftth\KmlImporter;
 use App\Domain\Identity\AccessControlException;
@@ -16,15 +17,15 @@ use App\Models\WorkOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /** Operación → Mapa FTTH: mapa, elementos, puertos de las NAP, factibilidad, importación y ajustes. */
 class FtthController extends Controller
 {
-    public function __construct(private readonly FtthService $ftth)
-    {
-    }
+    public function __construct(private readonly FtthService $ftth) {}
 
     /* ------------------------------ mapa ------------------------------ */
 
@@ -121,7 +122,7 @@ class FtthController extends Controller
             ->orderBy('type')->orderBy('code')->orderBy('name');
         if ($state = $f['puertos'] ?? null) {
             $all = $query->where('type', 'nap')->get()->filter(fn (FtthElement $e) => $e->portState() === $state)->values();
-            $elements = new \Illuminate\Pagination\LengthAwarePaginator($all->forPage($request->integer('page', 1), 50), $all->count(), 50, null, ['path' => $request->url(), 'query' => $request->query()]);
+            $elements = new LengthAwarePaginator($all->forPage($request->integer('page', 1), 50), $all->count(), 50, null, ['path' => $request->url(), 'query' => $request->query()]);
         } else {
             $elements = $query->paginate(50)->withQueryString();
         }
@@ -140,7 +141,7 @@ class FtthController extends Controller
             'splices.inCable', 'splices.outCable']);
         // 2.25 · hilos con su código de colores (se crean al verlos, también para las fibras importadas de Google Earth)
         if ($element->isCable()) {
-            app(\App\Domain\Ftth\FtthNetwork::class)->ensureStrands($element);
+            app(FtthNetwork::class)->ensureStrands($element);
             $element->load('strands');
         }
         $office = $request->user()->hasPermission('ftth.manage');
@@ -183,7 +184,7 @@ class FtthController extends Controller
     {
         try {
             $element = $this->ftth->saveElement($request->user(), $request->validate(self::rules()));
-            app(\App\Domain\Ftth\FtthNetwork::class)->ensureStrands($element);
+            app(FtthNetwork::class)->ensureStrands($element);
         } catch (AccessControlException $e) {
             return back()->withInput()->withErrors(['type' => $e->getMessage()]);
         }
@@ -200,7 +201,7 @@ class FtthController extends Controller
     {
         try {
             $this->ftth->saveElement($request->user(), $request->validate(self::rules()), $element);
-            app(\App\Domain\Ftth\FtthNetwork::class)->ensureStrands($element->fresh());
+            app(FtthNetwork::class)->ensureStrands($element->fresh());
         } catch (AccessControlException $e) {
             return back()->withInput()->withErrors(['type' => $e->getMessage()]);
         }
@@ -270,7 +271,28 @@ class FtthController extends Controller
             'zoom' => ['required', 'integer', 'between:3,19'],
             'default_service_radius_m' => ['required', 'integer', 'between:20,5000'],
             'nearby_radius_m' => ['required', 'integer', 'between:50,10000'],
-        ]);
+            // 2.40 · troncales (feeder): cuántas y cuántos hilos tiene cada una
+            'feeder_count' => ['nullable', 'integer', 'between:0,48'],
+            'feeder_name' => ['nullable', 'array'], 'feeder_name.*' => ['nullable', 'string', 'max:20'],
+            'feeder_strands' => ['nullable', 'array'], 'feeder_strands.*' => ['nullable', 'integer', Rule::in(FtthElement::FIBER_COUNTS)],
+        ], [], ['feeder_strands.*' => 'hilos de la troncal']);
+        $withFeeders = $request->has('feeder_count');   // un formulario sin la sección de troncales no las toca
+        $count = (int) ($data['feeder_count'] ?? 0);
+        $feeders = [];
+        for ($n = 1; $n <= $count; $n++) {
+            $feeders[] = ['no' => $n, 'name' => trim((string) ($data['feeder_name'][$n] ?? '')) ?: 'F'.$n, 'strands' => (int) ($data['feeder_strands'][$n] ?? 12) ?: 12];
+        }
+        if ($withFeeders) {
+            try {
+                app(FtthNetwork::class)->applyFeeders($request->user(), $feeders);
+            } catch (AccessControlException $e) {
+                return back()->withInput()->withErrors(['feeder_count' => $e->getMessage()]);
+            }
+        }
+        unset($data['feeder_count'], $data['feeder_name'], $data['feeder_strands']);
+        if ($withFeeders) {
+            $data['feeders'] = $feeders;
+        }
         $s = FtthSetting::current();
         $before = $s->only(array_keys($data));
         $s->fill($data + ['updated_by' => $request->user()->id])->save();
@@ -290,7 +312,7 @@ class FtthController extends Controller
         $n = FtthElement::query()->where('type', 'nap')->whereNull('total_ports')
             ->when($data['ftth_layer_id'] ?? null, fn ($q, $v) => $q->where('ftth_layer_id', $v))
             ->update(['total_ports' => $data['total_ports'], 'reserved_ports' => $data['reserved_ports'],
-                'splitter' => \Illuminate\Support\Facades\DB::raw("COALESCE(splitter, '1x".$data['total_ports']."')"), 'updated_by' => $request->user()->id, 'updated_at' => now()]);
+                'splitter' => DB::raw("COALESCE(splitter, '1x".$data['total_ports']."')"), 'updated_by' => $request->user()->id, 'updated_at' => now()]);
         $audit->record('ftth.bulk_ports', $request->user(), null, null, $data + ['naps' => $n]);
 
         return back()->with('status', "Puertos asignados a {$n} NAP.");
@@ -398,6 +420,8 @@ class FtthController extends Controller
             'notes' => ['nullable', 'string', 'max:5000'],
             // 2.16 · datos técnicos para el expediente
             'network_level' => ['nullable', Rule::in(array_keys(FtthElement::LEVELS))],
+            'feeder_no' => ['nullable', 'integer', 'min:1', 'max:48'],   // 2.40 · troncal (feeder)
+            'street' => ['nullable', 'string', 'max:160'],
             'parent_id' => ['nullable', 'integer', 'exists:ftth_elements,id'],
             'brand' => ['nullable', 'string', 'max:80'],
             'model' => ['nullable', 'string', 'max:80'],

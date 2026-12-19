@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Ftth\FtthService;
 use App\Models\Employee;
 use App\Models\FtthElement;
 use App\Models\FtthPhoto;
 use App\Models\FtthProject;
+use App\Models\FtthSetting;
 use App\Models\FtthSplice;
 use App\Models\FtthStrand;
 use App\Models\User;
@@ -266,7 +268,7 @@ class FtthNetworkTest extends TestCase
     {
         $tech = $this->tech();
         $gerente = $this->userWithRoles('gerente');
-        $svc = app(\App\Domain\Ftth\FtthService::class);
+        $svc = app(FtthService::class);
         $near = $svc->saveElement($gerente, ['type' => 'nap', 'code' => 'NAP-CERCA', 'status' => 'active', 'latitude' => 18.4500, 'longitude' => -69.6000, 'total_ports' => 8, 'reserved_ports' => 0]);
         $mid = $svc->saveElement($gerente, ['type' => 'nap', 'code' => 'NAP-MEDIA', 'status' => 'active', 'latitude' => 18.4520, 'longitude' => -69.6000, 'total_ports' => 4, 'reserved_ports' => 0]);
         $svc->saveElement($gerente, ['type' => 'nap', 'code' => 'NAP-LEJOS', 'status' => 'active', 'latitude' => 18.4550, 'longitude' => -69.6000, 'total_ports' => 16, 'reserved_ports' => 0]);
@@ -292,4 +294,68 @@ class FtthNetworkTest extends TestCase
         $this->getJson(route('ftth.near', ['lat' => 18.45, 'lng' => -69.6]))->assertUnauthorized();
     }
 
+    public function test_feeders_set_strands_and_the_map_gets_strands_streets_splices_and_phases(): void
+    {
+        $boss = $this->userWithRoles('gerente');
+        $this->actingAs($boss);
+        $base = ['center_lat' => 18.45, 'center_lng' => -69.68, 'zoom' => 15, 'default_service_radius_m' => 150, 'nearby_radius_m' => 500];
+
+        // Ajustes: dos troncales, la segunda de 24 hilos
+        $this->get(route('ftth.settings'))->assertOk()->assertSee('Troncales (feeder)')->assertSee('Cantidad de troncales');
+        $this->put(route('ftth.settings.update'), $base + ['feeder_count' => 2, 'feeder_name' => [1 => 'Troncal Norte', 2 => ''],
+            'feeder_strands' => [1 => 12, 2 => 24]])->assertSessionHasNoErrors();
+        $feeders = FtthSetting::current()->feederList();
+        $this->assertSame(['Troncal Norte', 'F2'], [$feeders[1]['name'], $feeders[2]['name']]);
+        $this->assertSame(24, $feeders[2]['strands']);
+
+        $odf = $this->reg(['type' => 'odf', 'code' => 'ODF-1', 'latitude' => 18.4500, 'longitude' => -69.6800, 'total_ports' => 24])->json('id');
+        $mufa = $this->reg(['type' => 'mufa', 'code' => 'MUF-1', 'latitude' => 18.4530, 'longitude' => -69.6800, 'splice_capacity' => 48])->json('id');
+        $f1 = FtthElement::findOrFail($this->reg(['type' => 'cable', 'code' => 'TR-01', 'fiber_count' => 12,
+            'points' => [[18.4500, -69.6800], [18.4530, -69.6800]]])->assertCreated()->json('id'));
+        $d1 = FtthElement::findOrFail($this->reg(['type' => 'cable', 'code' => 'DS-01', 'fiber_count' => 12,
+            'points' => [[18.4530, -69.6800], [18.4550, -69.6820]]])->assertCreated()->json('id'));
+
+        // el tramo de nivel troncal toma los hilos de su troncal; la calle sale de la dirección si no se escribe
+        $this->put(route('ftth.elements.update', $f1), ['type' => 'cable', 'status' => 'active', 'code' => 'TR-01', 'geometry' => json_encode($f1->geometry),
+            'fiber_count' => 12, 'network_level' => 'feeder', 'feeder_no' => 2, 'address' => 'calle duarte, Andrés'])->assertSessionHasNoErrors();
+        $f1->refresh();
+        $this->assertSame([2, 24, 'Calle Duarte'], [$f1->feeder_no, (int) $f1->fiber_count, $f1->streetName()]);
+        $this->assertSame(24, FtthStrand::where('cable_id', $f1->id)->count());
+        $this->put(route('ftth.elements.update', $f1), ['type' => 'cable', 'status' => 'active', 'code' => 'TR-01', 'geometry' => json_encode($f1->geometry),
+            'fiber_count' => 24, 'network_level' => 'feeder', 'feeder_no' => 7])->assertSessionHasErrors();
+        // fuera del nivel troncal no guarda troncal
+        $this->put(route('ftth.elements.update', $d1), ['type' => 'cable', 'status' => 'active', 'code' => 'DS-01', 'geometry' => json_encode($d1->geometry),
+            'fiber_count' => 12, 'network_level' => 'distribution', 'feeder_no' => 1, 'street' => 'Calle Sánchez'])->assertSessionHasNoErrors();
+        $this->assertNull($d1->fresh()->feeder_no);
+        $this->assertSame('Calle Sánchez', $d1->fresh()->streetName());
+
+        // empalme en la mufa: troncal hilo 20 → distribución hilo 3
+        $this->post(route('ftth.splices.store', $mufa), ['kind' => 'fusion', 'in_cable_id' => $f1->id, 'in_strand' => 20,
+            'out_cable_id' => $d1->id, 'out_strand' => 3])->assertSessionHasNoErrors();
+
+        // no se puede quitar la troncal en uso ni dejarla sin el hilo 20
+        $this->put(route('ftth.settings.update'), $base + ['feeder_count' => 1, 'feeder_strands' => [1 => 12]])->assertSessionHasErrors('feeder_count');
+        $this->put(route('ftth.settings.update'), $base + ['feeder_count' => 2, 'feeder_strands' => [1 => 12, 2 => 12]])->assertSessionHasErrors('feeder_count');
+        $this->assertSame(24, (int) $f1->fresh()->fiber_count);
+        // sí se puede subirla: el tramo toma los hilos nuevos
+        $this->put(route('ftth.settings.update'), $base + ['feeder_count' => 2, 'feeder_strands' => [1 => 12, 2 => 48]])->assertSessionHasNoErrors();
+        $this->assertSame(48, (int) $f1->fresh()->fiber_count);
+        $this->assertSame(48, FtthStrand::where('cable_id', $f1->id)->count());
+        // un formulario sin la sección de troncales no las borra
+        $this->put(route('ftth.settings.update'), $base)->assertSessionHasNoErrors();
+        $this->assertCount(2, FtthSetting::current()->feederList());
+
+        // datos del mapa: troncales, hilos con estado, empalmes, calles y fases
+        $data = $this->getJson(route('ftth.data'))->assertOk()->assertJsonPath('feeders.1.strands', 48)->json();
+        $el = collect($data['elements'])->keyBy('id');
+        $this->assertSame([2, 48, 'Calle Duarte', 'feeder'], [$el[$f1->id]['f'], $el[$f1->id]['fb'], $el[$f1->id]['st'], $el[$f1->id]['lv']]);
+        $this->assertSame([$mufa, $f1->id, 20, $d1->id, 3], array_slice($data['splices'][0], 0, 5));
+        $this->assertSame('u', collect($data['strands'][$f1->id])->firstWhere(0, 20)[1]);
+        $this->assertArrayHasKey('projects', $data);
+
+        // el mapa trae las vistas y los iconos
+        $this->get(route('ftth.map'))->assertOk()->assertSee('Por hilo (troncal y su hilo)')->assertSee('Por splitter')->assertSee('Por fase (despliegue)')
+            ->assertSee('ftth-symbols.js');
+        $this->get(route('ftth.elements.edit', $f1))->assertOk()->assertSee('Troncal (feeder)')->assertSee('F2 · 48 hilos');
+    }
 }

@@ -418,6 +418,9 @@
             h += '<div><label>Tipo de cable</label><select id="e-cable_type"' + dis + '><option value="">—</option>' + opts(cfg.cableTypes, f.cable_type) + '</select></div>';
             h += '<div><label>Hilos</label><input id="e-fiber_count" type="number" min="1" max="864" value="' + esc(f.fiber_count) + '"' + dis + '></div>';
             h += '<div><label>Nivel de la red</label><select id="e-network_level"' + dis + '><option value="">—</option>' + opts(cfg.levels, f.network_level) + '</select></div>';
+            // 2.40 · troncal (feeder): fija los hilos del tramo
+            h += '<div><label>Troncal (feeder)</label><select id="e-feeder_no"' + dis + '><option value="">—</option>' + (cfg.feeders || []).map(function (x) {
+                return '<option value="' + x.no + '"' + (Number(f.feeder_no) === Number(x.no) ? ' selected' : '') + '>' + esc(x.name + ' · ' + x.strands + ' hilos') + '</option>'; }).join('') + '</select></div>';
             h += '<div><label>Reserva / cocas (m)</label><input id="e-slack_m" type="number" min="0" max="5000" value="' + esc(f.slack_m) + '"' + dis + '></div>';
         } else {
             h += '<div><label>Montaje</label><select id="e-mounting"' + dis + '><option value="">—</option>' + opts(cfg.mountings, f.mounting) + '</select></div>';
@@ -437,6 +440,7 @@
         h += '<div><label>Marca</label><input id="e-brand" maxlength="80" value="' + esc(f.brand) + '"' + dis + '></div>';
         h += '<div><label>Modelo</label><input id="e-model" maxlength="80" value="' + esc(f.model) + '"' + dis + '></div>';
         h += '<div class="full"><label>Dirección / referencia</label><input id="e-address" maxlength="500" value="' + esc(f.address) + '"' + dis + '></div>';
+        h += '<div class="full"><label>Calle</label><input id="e-street" maxlength="160" value="' + esc(f.street) + '" placeholder="si se deja vacía, sale de la dirección"' + dis + '></div>';
         h += '<div class="full"><label>Notas</label><textarea id="e-notes" rows="2" maxlength="5000"' + dis + '>' + esc(f.notes) + '</textarea></div>';
         if (!ro) { h += '<div class="full"><label>Agregar foto</label><input id="e-photo" type="file" accept="image/*" capture="environment"></div>'; }
         h += '</div>';
@@ -452,10 +456,10 @@
         $('e-save').onclick = function () {
             var b = this; b.disabled = true; b.textContent = 'Guardando…';
             var body = {};
-            ['code', 'name', 'status', 'cable_type', 'network_level', 'mounting', 'splitter', 'brand', 'model', 'address', 'notes'].forEach(function (k) {
+            ['code', 'name', 'status', 'cable_type', 'network_level', 'mounting', 'splitter', 'brand', 'model', 'address', 'street', 'notes'].forEach(function (k) {
                 if ($('e-' + k)) { body[k] = val('e-' + k) || null; }
             });
-            ['fiber_count', 'slack_m', 'total_ports', 'reserved_ports', 'splice_capacity'].forEach(function (k) { if ($('e-' + k)) { body[k] = num('e-' + k); } });
+            ['fiber_count', 'feeder_no', 'slack_m', 'total_ports', 'reserved_ports', 'splice_capacity'].forEach(function (k) { if ($('e-' + k)) { body[k] = num('e-' + k); } });
             body.ftth_project_id = val('e-project') || null;
             var photo = $('e-photo') && $('e-photo').files[0];
             req('PUT', elUrl(d.id), body).then(function (j) {

@@ -295,6 +295,7 @@
 <script type="application/json" id="db-config">@json($config)</script>
 <script src="{{ asset('vendor/leaflet/leaflet.js') }}?v=1.9.4"></script>
 <script src="{{ asset('js/ftth-export.js') }}?v={{ config('portalkn.version') }}"></script>
+<script src="{{ asset('js/ftth-symbols.js') }}?v={{ config('portalkn.version') }}"></script>
 <script src="{{ asset('js/ftth-dashboard.js') }}?v={{ config('portalkn.version') }}"></script>
 </body>
 </html>

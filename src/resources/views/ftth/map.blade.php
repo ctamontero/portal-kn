@@ -61,6 +61,25 @@
                 </select> y toque el mapa.
             </div>
         </div>
+        {{-- 2.40 · seccionar la vista --}}
+        <div class="card">
+            <h2>Ver</h2>
+            <div style="display:grid;gap:6px">
+                <select id="ftth-view-mode">
+                    <option value="all">Todo</option>
+                    <option value="hilo">Por hilo (troncal y su hilo)</option>
+                    <option value="calle">Por calle</option>
+                    <option value="segmento">Por segmento (tramo)</option>
+                    <option value="splitter">Por splitter</option>
+                    <option value="fase">Por fase (despliegue)</option>
+                </select>
+                <select id="ftth-view-pick" hidden></select>
+                <select id="ftth-view-strand" hidden></select>
+            </div>
+            <div id="ftth-view-note" class="small muted" style="margin-top:6px"></div>
+            <label class="ftth-row small" style="margin-top:8px"><input type="checkbox" id="ftth-view-colors" checked> Hilos con su color (zoom cercano)</label>
+            <div id="ftth-fiber-legend" class="small" style="margin-top:6px"></div>
+        </div>
         <div class="card">
             <h2>Capas</h2>
             <div id="ftth-layers" class="small"></div>
@@ -83,5 +102,6 @@
 <script id="ftth-config" type="application/json">{!! json_encode($cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) !!}</script>
 <script src="{{ asset('vendor/leaflet/leaflet.js') }}?v=1.9.4"></script>
 <script src="{{ asset('js/ftth-locate.js') }}?v={{ config('portalkn.version') }}"></script>
+<script src="{{ asset('js/ftth-symbols.js') }}?v={{ config('portalkn.version') }}"></script>
 <script src="{{ asset('js/ftth-map.js') }}?v={{ config('portalkn.version') }}"></script>
 @endsection

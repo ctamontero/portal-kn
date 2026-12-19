@@ -6,20 +6,23 @@ use App\Domain\Audit\AuditLogger;
 use App\Domain\Identity\AccessControlException;
 use App\Models\FtthElement;
 use App\Models\FtthLayer;
+use App\Models\FtthPhoto;
 use App\Models\FtthPort;
+use App\Models\FtthProject;
 use App\Models\FtthSetting;
+use App\Models\FtthSplice;
+use App\Models\FtthStrand;
 use App\Models\User;
 use App\Models\WorkOrder;
 use App\Models\WorkOrderEvent;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /** 2.10 · Mapa FTTH: elementos, puertos de las NAP, factibilidad y datos del mapa. */
 class FtthService
 {
-    public function __construct(private readonly AuditLogger $audit)
-    {
-    }
+    public function __construct(private readonly AuditLogger $audit) {}
 
     /* ------------------------------ elementos ------------------------------ */
 
@@ -99,9 +102,10 @@ class FtthService
             foreach (FtthElement::TECH as $f) {
                 if (array_key_exists($f, $data)) {
                     $v = $data[$f];
-                    $element->{$f} = $v === '' || $v === null ? null : (in_array($f, ['brand', 'model', 'datasheet_url'], true) ? $this->clean((string) $v, 300) : $v);
+                    $element->{$f} = $v === '' || $v === null ? null : (in_array($f, ['brand', 'model', 'datasheet_url', 'street'], true) ? $this->clean((string) $v, $f === 'street' ? 160 : 300) : $v);
                 }
             }
+            $this->applyFeeder($element);
             if ($element->parent_id && $element->exists && (int) $element->parent_id === (int) $element->id) {
                 throw new AccessControlException('Un elemento no se alimenta de sí mismo.');
             }
@@ -113,6 +117,34 @@ class FtthService
         });
     }
 
+    /**
+     * 2.40 · Troncales: un tramo de nivel «alimentación» puede indicar su troncal (F1…Fn, según los ajustes);
+     * entonces lleva los hilos de esa troncal. Fuera del nivel troncal no lleva número de troncal.
+     */
+    private function applyFeeder(FtthElement $element): void
+    {
+        if ($element->type !== 'cable' || $element->network_level !== 'feeder') {
+            $element->feeder_no = null;
+
+            return;
+        }
+
+        if (! $element->feeder_no) {
+            return;
+        }
+
+        $feeders = FtthSetting::current()->feederList();
+        $feeder = $feeders[(int) $element->feeder_no] ?? null;
+
+        if (! $feeder) {
+            throw new AccessControlException($feeders === []
+                ? 'Primero indique en Ajustes del mapa cuántas troncales (feeder) hay y cuántos hilos tiene cada una.'
+                : 'La troncal '.$element->feeder_no.' no existe: hay '.count($feeders).' troncal(es) configurada(s).');
+        }
+
+        $element->fiber_count = $feeder['strands'];
+    }
+
     public function deleteElement(User $by, FtthElement $element): void
     {
         if ($element->activePorts()->exists()) {
@@ -120,10 +152,10 @@ class FtthService
         }
         DB::transaction(function () use ($by, $element) {
             $this->audit->record('ftth.element_deleted', $by, $element, $element->only(['type', 'code', 'name', 'geometry']), null);
-            $photos = \App\Models\FtthPhoto::where('ftth_element_id', $element->id)->pluck('path')->all();
+            $photos = FtthPhoto::where('ftth_element_id', $element->id)->pluck('path')->all();
             $element->delete();
             // 2.25 · las fotos del elemento se borran con él
-            DB::afterCommit(fn () => \Illuminate\Support\Facades\Storage::disk('local')->delete($photos));
+            DB::afterCommit(fn () => Storage::disk('local')->delete($photos));
         });
     }
 
@@ -358,13 +390,25 @@ class FtthService
             'types' => collect(FtthElement::TYPES)->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'color' => FtthElement::COLORS[$key]])->values(),
             'elements' => FtthElement::query()
                 ->withCount(['ports as used_ports_count' => fn ($q) => $q->where('status', 'active')])
-                ->get(['id', 'ftth_layer_id', 'type', 'code', 'name', 'geometry_type', 'geometry', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter', 'length_m', 'created_by'])
+                ->get(['id', 'ftth_layer_id', 'type', 'code', 'name', 'geometry_type', 'geometry', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter', 'length_m', 'created_by',
+                    'network_level', 'feeder_no', 'fiber_count', 'street', 'address', 'parent_id', 'from_element_id', 'to_element_id', 'ftth_project_id'])
                 ->map(fn (FtthElement $e) => [
                     'id' => $e->id, 'l' => $e->ftth_layer_id, 't' => $e->type, 'n' => $e->label(), 's' => $e->status,
                     'g' => $e->geometry_type, 'c' => $e->geometry, 'k' => $e->color,
                     'p' => $e->total_ports ? [$e->usedPorts(), $e->total_ports, $e->reserved_ports, $e->portState()] : null,
                     'sp' => $e->splitter, 'm' => $e->length_m, 'cd' => $e->code, 'cb' => $e->created_by,
+                    // 2.40 · nivel, troncal, hilos, calle, de quién se alimenta, extremos del tramo y fase (proyecto)
+                    'lv' => $e->network_level, 'f' => $e->feeder_no, 'fb' => $e->fiber_count, 'st' => $e->streetName(),
+                    'pa' => $e->parent_id, 'a' => $e->from_element_id, 'b' => $e->to_element_id, 'pj' => $e->ftth_project_id,
                 ])->values(),
+            // 2.40 · troncales, fases, empalmes (para seguir un hilo) y estado de cada hilo por tramo (una letra por hilo)
+            'feeders' => array_values(FtthSetting::current()->feederList()),
+            'projects' => FtthProject::orderBy('name')->get(['id', 'code', 'name', 'status'])
+                ->map(fn ($p) => ['id' => $p->id, 'n' => trim(($p->code ? $p->code.' · ' : '').$p->name), 's' => $p->status])->values(),
+            'splices' => FtthSplice::query()->get(['ftth_element_id', 'kind', 'in_cable_id', 'in_strand', 'out_cable_id', 'out_strand'])
+                ->map(fn ($x) => [$x->ftth_element_id, $x->in_cable_id, $x->in_strand, $x->out_cable_id, $x->out_strand, $x->kind])->values(),
+            'strands' => FtthStrand::query()->orderBy('cable_id')->orderBy('number')->get(['cable_id', 'number', 'status', 'destination'])
+                ->groupBy('cable_id')->map(fn ($g) => $g->map(fn ($x) => [$x->number, substr((string) $x->status, 0, 1), $x->destination])->values()),
         ];
     }
 

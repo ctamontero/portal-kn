@@ -486,13 +486,51 @@
     /* ================= cobertura (mapa) ================= */
     var map = null, layerSel = null, routeLayer = null, netLayer = null;
     var ZPAL = ['#1e6fd9', '#2e9e4f', '#8e5bd6', '#f5a623', '#17b5d4', '#e53935', '#00897b'];
+    /* 2.40 · los tramos: una línea azul de lejos; de cerca, un hilo por color (TIA-598) */
+    var cableLayer = null, shownCables = [];
+    function drawCables() {
+        if (!cableLayer) { return; }
+        cableLayer.clearLayers();
+        var SYM = window.FtthSymbols, near = map.getZoom() >= 16;
+        shownCables.forEach(function (c) {
+            if (SYM && near && Number(c.fibers)) {
+                SYM.bundle(map, cableLayer, c.c, { count: Number(c.fibers), label: c.code || ('Tramo ' + c.id) });
+            } else {
+                L.polyline(c.c, { color: '#3d6fb6', weight: 2, opacity: 0.65, interactive: false }).addTo(cableLayer);
+            }
+        });
+    }
+    function napState(it) {
+        var cap = Number(it.capn) || 0, used = Number(it.used) || 0;
+        if (!cap) { return 'none'; }
+        var free = cap - used;
+        return free <= 0 ? 'full' : (free <= Math.max(1, Math.round(cap * 0.2)) ? 'few' : 'ok');
+    }
+
     function coverage() {
         var host = $('covmap');
         if (!host) { return; }
         if (!map) {
             map = L.map(host, { zoomControl: true, attributionControl: true, preferCanvas: false, zoomAnimation: false, fadeAnimation: false });
-            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-                { maxZoom: 20, maxNativeZoom: 16, attribution: '© Esri' }).addTo(map);
+            // 2.40 · base clara, calles o satélite (con nombres), recordada en este navegador
+            var gray = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 20, maxNativeZoom: 16, attribution: '© Esri' });
+            var streetsB = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                { maxZoom: 20, maxNativeZoom: 19, attribution: 'Calles © Esri' });
+            var sat = L.layerGroup([
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19, attribution: 'Imágenes © Esri' }),
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 20, maxNativeZoom: 19 })
+            ]);
+            var bases = { gray: gray, streets: streetsB, sat: sat };
+            var first = gray;
+            try { first = bases[localStorage.getItem('ftth-dash-base')] || gray; } catch (e) { /* sin almacenamiento */ }
+            first.addTo(map);
+            L.control.layers({ 'Mapa claro': gray, 'Calles': streetsB, 'Satélite': sat }, null, { position: 'topright' }).addTo(map);
+            map.on('baselayerchange', function (ev) {
+                try { localStorage.setItem('ftth-dash-base', ev.layer === sat ? 'sat' : (ev.layer === streetsB ? 'streets' : 'gray')); } catch (e) { /* nada */ }
+            });
+            cableLayer = L.featureGroup().addTo(map);
+            map.on('zoomend', drawCables);
             netLayer = L.featureGroup().addTo(map);
             routeLayer = L.featureGroup().addTo(map);
         }
@@ -510,14 +548,18 @@
         var list = filtered(true).filter(function (it) { return it.k === 'e' && it.lat; });
         var ids = {};
         list.forEach(function (it) { ids[it.eid] = true; });
-        (data.cables || []).forEach(function (c) {
-            if (!c.c || c.c.length < 2) { return; }
-            if ((filters.zone || filters.node || filters.q || filters.st) && !(ids[c.a] || ids[c.b])) { return; }
-            L.polyline(c.c, { color: '#3d6fb6', weight: 2, opacity: 0.65, interactive: false }).addTo(netLayer);
+        shownCables = (data.cables || []).filter(function (c) {
+            if (!c.c || c.c.length < 2) { return false; }
+            return !((filters.zone || filters.node || filters.q || filters.st) && !(ids[c.a] || ids[c.b]));
         });
+        drawCables();
+        var SYM = window.FtthSymbols;
         list.forEach(function (it) {
-            var m;
-            if (it.t === 'central') {
+            var m, sym = SYM && (it.t === 'nap' || it.t === 'mufa' || it.t === 'splitter' || it.t === 'distribucion')
+                ? SYM.icon(it.t, it.t === 'nap' ? napState(it) : null, false) : null;
+            if (sym) {
+                m = L.marker([it.lat, it.lng], { icon: sym });   // 2.40 · iconos propios de NAP, caja de empalme y splitter
+            } else if (it.t === 'central') {
                 m = L.marker([it.lat, it.lng], { icon: L.divIcon({ className: '', iconSize: [120, 54], iconAnchor: [60, 27], html: '<div class="noc">' + ic('building') + esc('Oficina / NOC') + '<br>' + esc(it.name || 'Kamsys Network') + '</div>' }) });
             } else if (it.t === 'nap') {
                 m = L.marker([it.lat, it.lng], { icon: L.divIcon({ className: 'mk-nap', iconSize: [16, 16], iconAnchor: [8, 8], html: ic('wifi') }) });

@@ -32,6 +32,33 @@
                 <div class="field"><label>«Red cercana» (m)</label><input type="number" name="nearby_radius_m" min="50" max="10000" value="{{ old('nearby_radius_m', $settings->nearby_radius_m) }}" required>
                     <div class="muted small">Hasta dónde se avisa que hay red cerca.</div></div>
             </div>
+            {{-- 2.40 · troncales (feeder): cuántas hay y cuántos hilos tiene cada una --}}
+            @php($troncales = $settings->feederList())
+            @php($cantidad = (int) old('feeder_count', count($troncales)))
+            <fieldset style="border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0 12px">
+                <legend><b>Troncales (feeder)</b></legend>
+                <div class="field" style="max-width:260px"><label>Cantidad de troncales</label>
+                    <input type="number" name="feeder_count" id="feeder-count" min="0" max="48" value="{{ $cantidad }}">
+                    @error('feeder_count')<div class="alert bad small">{{ $message }}</div>@enderror</div>
+                <p class="muted small">Cada tramo de fibra de nivel «Alimentación / transporte» indica a qué troncal pertenece y toma sus hilos.
+                    En el mapa, cada hilo se dibuja con su color (código TIA-598: azul, naranja, verde, marrón, gris, blanco, rojo, negro, amarillo, violeta, rosa, aguamarina).</p>
+                <table id="feeder-rows" style="max-width:520px"><thead><tr><th>Troncal</th><th>Nombre</th><th>Hilos</th></tr></thead><tbody>
+                    @for ($n = 1; $n <= 48; $n++)
+                        <tr data-n="{{ $n }}" @if ($n > $cantidad) hidden @endif>
+                            <td>{{ $n }}</td>
+                            <td><input type="text" name="feeder_name[{{ $n }}]" maxlength="20" value="{{ old('feeder_name.'.$n, $troncales[$n]['name'] ?? 'F'.$n) }}" style="max-width:140px"></td>
+                            <td><select name="feeder_strands[{{ $n }}]">@foreach (\App\Models\FtthElement::FIBER_COUNTS as $c)<option value="{{ $c }}" @selected((int) old('feeder_strands.'.$n, $troncales[$n]['strands'] ?? 12) === $c)>{{ $c }}</option>@endforeach</select></td>
+                        </tr>
+                    @endfor
+                </tbody></table>
+                <script>
+                    (function () {
+                        var c = document.getElementById('feeder-count');
+                        function show() { var n = Number(c.value) || 0; document.querySelectorAll('#feeder-rows tr[data-n]').forEach(function (r) { r.hidden = Number(r.getAttribute('data-n')) > n; }); }
+                        c.addEventListener('input', show);
+                    })();
+                </script>
+            </fieldset>
             <button class="btn" type="submit">Guardar ajustes</button>
         </form>
     </div>

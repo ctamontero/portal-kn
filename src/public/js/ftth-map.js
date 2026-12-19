@@ -1,4 +1,4 @@
-/* Portal KN 2.10 · Mapa FTTH (Leaflet, servido desde el propio portal). */
+/* Portal KN 2.10 · Mapa FTTH (Leaflet, servido desde el propio portal). 2.40 · hilos por color, iconos y vistas. */
 (function () {
     'use strict';
     var cfgEl = document.getElementById('ftth-config');
@@ -64,17 +64,26 @@
         return h;
     }
 
+    var SYM = window.FtthSymbols || null;
+    var BUNDLE_ZOOM = 15;   // 2.40 · desde este zoom cada tramo se dibuja hilo por hilo con su color
+
     function build(e) {
         var c = colorOf(e);
         var dashed = e.s === 'planned' ? '6 6' : null;
         var lyr;
         if (e.g === 'Point') {
-            var fill = e.t === 'nap' ? PORT_COLORS[e.p ? e.p[3] : 'none'] : c;
-            lyr = L.circleMarker(e.c, {
-                radius: e.t === 'olt' ? 9 : (e.t === 'nap' ? 7 : (e.t === 'poste' ? 4 : 6)),
-                color: e.t === 'nap' ? '#0d47a1' : '#fff', weight: e.t === 'nap' ? 2 : 1.5, fillColor: fill,
-                fillOpacity: e.s === 'retired' ? 0.35 : 0.95, dashArray: dashed
-            });
+            // 2.40 · NAP, caja de empalme, splitter y caja de distribución con icono propio
+            var ic = SYM ? SYM.icon(e.t, e.p ? e.p[3] : 'none', e.s === 'retired') : null;
+            if (ic) {
+                lyr = L.marker(e.c, { icon: ic, riseOnHover: true });
+            } else {
+                var fill = e.t === 'nap' ? PORT_COLORS[e.p ? e.p[3] : 'none'] : c;
+                lyr = L.circleMarker(e.c, {
+                    radius: e.t === 'olt' ? 9 : (e.t === 'nap' ? 7 : (e.t === 'poste' ? 4 : 6)),
+                    color: e.t === 'nap' ? '#0d47a1' : '#fff', weight: e.t === 'nap' ? 2 : 1.5, fillColor: fill,
+                    fillOpacity: e.s === 'retired' ? 0.35 : 0.95, dashArray: dashed
+                });
+            }
         } else if (e.g === 'LineString') {
             lyr = L.polyline(e.c, { color: c, weight: 3, opacity: e.s === 'retired' ? 0.4 : 0.9, dashArray: dashed });
         } else {
@@ -89,14 +98,175 @@
         return shown.types[e.t] !== false && (!e.l || shown.layers[e.l] !== false);
     }
 
+    /* ---------------- 2.40 · vista: todo, por hilo, por calle, por segmento, por splitter o por fase ---------------- */
+    var net = { feeders: [], projects: [], splices: [], strands: {} };
+    var view = { mode: 'all', pick: '', strand: 1, colors: true };
+    var focusSet = null;      // ids a mostrar (null = todo)
+    var strandOf = null;      // cableId → hilo resaltado (modo hilo)
+
+    function isFiber(e) { return e.t === 'cable' && e.g === 'LineString'; }
+    function strandStatuses(id) {
+        var out = {};
+        (net.strands[id] || []).forEach(function (x) { out[x[0]] = [x[1], x[2]]; });
+        return out;
+    }
+    function addEnds(set) {
+        items.forEach(function (it) {
+            if (set[it.el.id] && isFiber(it.el)) { if (it.el.a) { set[it.el.a] = true; } if (it.el.b) { set[it.el.b] = true; } }
+        });
+    }
+    function computeView() {
+        focusSet = null; strandOf = null;
+        var m = view.mode, pick = view.pick, set = {};
+        if (m === 'all' || !pick) { return; }
+        if (m === 'hilo') {
+            // la troncal y su hilo, siguiendo los empalmes hacia la red de distribución
+            strandOf = {};
+            var queue = [];
+            items.forEach(function (it) {
+                if (isFiber(it.el) && String(it.el.f) === String(pick)) { strandOf[it.el.id] = Number(view.strand); queue.push([it.el.id, Number(view.strand)]); }
+            });
+            var seen = {};
+            while (queue.length) {
+                var cur = queue.shift(), key = cur[0] + ':' + cur[1];
+                if (seen[key]) { continue; }
+                seen[key] = true;
+                set[cur[0]] = true;
+                net.splices.forEach(function (x) {
+                    var next = null;
+                    if (x[1] === cur[0] && Number(x[2]) === cur[1] && x[3]) { next = [x[3], Number(x[4])]; }
+                    else if (x[3] === cur[0] && Number(x[4]) === cur[1] && x[1]) { next = [x[1], Number(x[2])]; }
+                    if (next) {
+                        set[x[0]] = true;
+                        if (!strandOf[next[0]]) { strandOf[next[0]] = next[1]; }
+                        queue.push(next);
+                    }
+                });
+            }
+            addEnds(set);
+        } else if (m === 'calle') {
+            items.forEach(function (it) { if (it.el.st === pick) { set[it.el.id] = true; } });
+        } else if (m === 'segmento') {
+            var id = Number(pick);
+            set[id] = true;
+            net.splices.forEach(function (x) { if (x[1] === id || x[3] === id) { set[x[0]] = true; } });
+            addEnds(set);
+        } else if (m === 'splitter') {
+            var root = Number(pick);
+            set[root] = true;
+            var p = byId[root] && byId[root].el.pa;
+            while (p && !set[p]) { set[p] = true; p = byId[p] && byId[p].el.pa; }   // de dónde cuelga
+            var grew = true;
+            while (grew) {   // lo que cuelga de él, y los tramos que lo conectan
+                grew = false;
+                items.forEach(function (it) {
+                    var e = it.el;
+                    if (set[e.id]) { return; }
+                    if ((e.pa && set[e.pa]) || (isFiber(e) && ((e.a && set[e.a]) || (e.b && set[e.b])))) { set[e.id] = true; grew = true; }
+                });
+            }
+        } else if (m === 'fase') {
+            items.forEach(function (it) { if (String(it.el.pj) === String(pick)) { set[it.el.id] = true; } });
+        }
+        focusSet = set;
+    }
+
+    function fiberLayer(it) {
+        var e = it.el;
+        var only = strandOf ? strandOf[e.id] : null;
+        var count = Number(e.fb) || 0;
+        if (!SYM || !count || !view.colors || (!only && map.getZoom() < BUNDLE_ZOOM)) { return it.lyr; }
+        var g = L.featureGroup();
+        SYM.bundle(map, g, e.c, { count: count, only: only, statuses: strandStatuses(e.id), label: e.n + (e.f ? ' · troncal ' + e.f : '') });
+        g.bindPopup(function () { return popup(e); });
+        return g;
+    }
+
     function refresh() {
         group.clearLayers();
         // zonas abajo, luego rutas, luego puntos
         ['Polygon', 'LineString', 'Point'].forEach(function (g) {
             items.forEach(function (it) {
-                if (it.el.g === g && visible(it.el)) { group.addLayer(it.lyr); }
+                if (it.el.g !== g) { return; }
+                if (focusSet ? !focusSet[it.el.id] : !visible(it.el)) { return; }
+                group.addLayer(g === 'LineString' && isFiber(it.el) ? fiberLayer(it) : it.lyr);
             });
         });
+    }
+    map.on('zoomend', function () { if (items.length) { refresh(); } });
+
+    function opt(v, t, sel) { return '<option value="' + esc(v) + '"' + (String(v) === String(sel) ? ' selected' : '') + '>' + esc(t) + '</option>'; }
+    function viewPanel() {
+        var modeSel = document.getElementById('ftth-view-mode');
+        if (!modeSel) { return; }
+        var pickSel = document.getElementById('ftth-view-pick');
+        var strandSel = document.getElementById('ftth-view-strand');
+        var note = document.getElementById('ftth-view-note');
+        function fillPick() {
+            var m = view.mode, h = '', list = [];
+            pickSel.hidden = m === 'all';
+            strandSel.hidden = m !== 'hilo';
+            if (m === 'hilo') {
+                if (!net.feeders.length) { h = opt('', 'Configure las troncales en Ajustes'); }
+                net.feeders.forEach(function (f) { h += opt(f.no, f.name + ' · ' + f.strands + ' hilos', view.pick); });
+            } else if (m === 'calle') {
+                var streets = {};
+                items.forEach(function (it) { if (it.el.st) { streets[it.el.st] = (streets[it.el.st] || 0) + 1; } });
+                list = Object.keys(streets).sort();
+                h = opt('', list.length ? '— elija la calle —' : 'Sin calles registradas');
+                list.forEach(function (k) { h += opt(k, k + ' (' + streets[k] + ')', view.pick); });
+            } else if (m === 'segmento') {
+                h = opt('', '— elija el tramo —');
+                items.filter(function (it) { return isFiber(it.el); }).sort(function (a, b) { return String(a.el.n).localeCompare(String(b.el.n)); })
+                    .forEach(function (it) { h += opt(it.el.id, it.el.n + (it.el.fb ? ' · ' + it.el.fb + 'h' : ''), view.pick); });
+            } else if (m === 'splitter') {
+                h = opt('', '— elija el splitter —');
+                items.filter(function (it) { return it.el.t === 'splitter' || (it.el.sp && it.el.g === 'Point'); })
+                    .sort(function (a, b) { return String(a.el.n).localeCompare(String(b.el.n)); })
+                    .forEach(function (it) { h += opt(it.el.id, it.el.n + (it.el.sp ? ' · ' + it.el.sp : ''), view.pick); });
+            } else if (m === 'fase') {
+                h = opt('', net.projects.length ? '— elija la fase —' : 'Sin despliegues registrados');
+                net.projects.forEach(function (p) { h += opt(p.id, p.n, view.pick); });
+            }
+            pickSel.innerHTML = h;
+            if (m === 'hilo' && !view.pick && net.feeders.length) { view.pick = String(net.feeders[0].no); pickSel.value = view.pick; }
+            fillStrands();
+        }
+        function fillStrands() {
+            if (view.mode !== 'hilo') { return; }
+            var f = net.feeders.filter(function (x) { return String(x.no) === String(view.pick); })[0];
+            var n = f ? f.strands : 12, h = '';
+            for (var i = 1; i <= n; i++) {
+                var c = SYM ? SYM.color(((i - 1) % SYM.perTube(n)) + 1) : ['', ''];
+                h += opt(i, 'Hilo ' + i + (c[0] ? ' · ' + c[0] : ''), view.strand);
+            }
+            strandSel.innerHTML = h;
+            if (Number(view.strand) > n) { view.strand = 1; strandSel.value = '1'; }
+        }
+        function apply(fit) {
+            computeView();
+            refresh();
+            var count = focusSet ? Object.keys(focusSet).filter(function (k) { return byId[k]; }).length : null;
+            note.textContent = focusSet ? (count ? count + ' elemento(s) en esta vista.' : 'Nada que mostrar con esta selección.') : '';
+            if (fit && focusSet && count) {
+                var b = group.getBounds();
+                if (b.isValid()) { map.fitBounds(b, { padding: [30, 30], maxZoom: 18 }); }
+            }
+        }
+        modeSel.addEventListener('change', function () { view.mode = modeSel.value; view.pick = ''; fillPick(); apply(true); });
+        pickSel.addEventListener('change', function () { view.pick = pickSel.value; fillStrands(); apply(true); });
+        strandSel.addEventListener('change', function () { view.strand = Number(strandSel.value); apply(true); });
+        var colors = document.getElementById('ftth-view-colors');
+        if (colors) { colors.addEventListener('change', function () { view.colors = colors.checked; refresh(); }); }
+        fillPick();
+    }
+
+    function legend() {
+        var box = document.getElementById('ftth-fiber-legend');
+        if (!box || !SYM) { return; }
+        box.innerHTML = SYM.TIA.map(function (c, i) {
+            return '<span class="ftth-hilo"><i style="background:' + c[1] + '"></i>' + (i + 1) + ' ' + c[0] + '</span>';
+        }).join('');
     }
 
     function checkbox(container, label, color, checked, onChange) {
@@ -139,6 +309,10 @@
                     checkbox(tc, t.label + ' (' + counts[t.key] + ')', t.color, shown.types[t.key], function (on) { shown.types[t.key] = on; refresh(); });
                 });
                 items = data.elements.map(function (e) { var it = { el: e, lyr: build(e) }; byId[e.id] = it; return it; });
+                net.feeders = data.feeders || []; net.projects = data.projects || [];
+                net.splices = data.splices || []; net.strands = data.strands || {};
+                viewPanel();
+                legend();
                 refresh();
                 if (cfg.focus && byId[cfg.focus]) {
                     var f = byId[cfg.focus];

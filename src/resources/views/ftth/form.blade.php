@@ -48,6 +48,11 @@
                 <div class="field f-cable"><label>Tipo de cable</label><select name="cable_type"><option value="">—</option>
                     @foreach (\App\Models\FtthElement::CABLE_TYPES as $k => $v)<option value="{{ $k }}" @selected(old('cable_type', $element->cable_type) === $k)>{{ $v }}</option>@endforeach</select></div>
                 <div class="field f-cable"><label>Hilos de fibra</label><input type="number" min="1" max="864" name="fiber_count" value="{{ old('fiber_count', $element->fiber_count) }}" placeholder="12, 24, 48…"></div>
+                {{-- 2.40 · troncal (feeder): solo en tramos de nivel «Alimentación / transporte»; toma los hilos de la troncal --}}
+                @php($troncales = \App\Models\FtthSetting::current()->feederList())
+                <div class="field f-cable"><label>Troncal (feeder)</label><select name="feeder_no"><option value="">—</option>
+                    @foreach ($troncales as $t)<option value="{{ $t['no'] }}" @selected((int) old('feeder_no', $element->feeder_no) === $t['no'])>{{ $t['name'] }} · {{ $t['strands'] }} hilos</option>@endforeach</select>
+                    <div class="muted small">{{ $troncales ? 'Solo para tramos de nivel troncal; fija los hilos.' : 'Configure las troncales en Ajustes del mapa.' }}</div></div>
                 <div class="field f-cable"><label>Reserva / cocas (m)</label><input type="number" min="0" max="5000" name="slack_m" id="f-slack" value="{{ old('slack_m', $element->slack_m) }}"></div>
                 <div class="field f-cable"><label>Fibra del tramo</label><div class="small" id="f-length" style="padding-top:8px">{{ $element->length_m ? number_format($element->length_m).' m medidos' : 'se calcula al dibujar' }}</div></div>
                 <div class="field f-box"><label>Montaje</label><select name="mounting"><option value="">—</option>
@@ -57,7 +62,10 @@
                 <div class="field f-splice"><label>Empalmes hechos</label><input type="number" min="0" max="1000" name="splices_used" value="{{ old('splices_used', $element->splices_used) }}"></div>
             </div>
         </details>
-        <div class="field"><label>Dirección o referencia</label><input type="text" name="address" value="{{ old('address', $element->address) }}" maxlength="500"></div>
+        <div class="grid" style="grid-template-columns:2fr 1fr;gap:10px">
+            <div class="field"><label>Dirección o referencia</label><input type="text" name="address" value="{{ old('address', $element->address) }}" maxlength="500"></div>
+            <div class="field"><label>Calle</label><input type="text" name="street" value="{{ old('street', $element->street) }}" maxlength="160" placeholder="si se deja vacía, sale de la dirección"></div>
+        </div>
         <div class="field"><label>Notas</label><textarea name="notes" rows="3">{{ old('notes', $element->notes) }}</textarea></div>
         <button class="btn" type="submit">Guardar</button>
     </form>

@@ -27,9 +27,7 @@ class FtthNetwork
     /** Metros para reconocer la caja / ODF / central donde empieza o termina una fibra. */
     public const END_M = 25;
 
-    public function __construct(private readonly FtthService $ftth, private readonly AuditLogger $audit)
-    {
-    }
+    public function __construct(private readonly FtthService $ftth, private readonly AuditLogger $audit) {}
 
     /* ------------------------------------------------------------------ registro */
 
@@ -189,7 +187,7 @@ class FtthNetwork
 
     /** Campos que se pueden cambiar desde el popup del editor. */
     public const EDITABLE = ['code', 'name', 'status', 'notes', 'address', 'total_ports', 'reserved_ports', 'splitter', 'network_level',
-        'brand', 'model', 'cable_type', 'fiber_count', 'slack_m', 'splice_capacity', 'mounting', 'ftth_project_id', 'parent_id'];
+        'brand', 'model', 'cable_type', 'fiber_count', 'slack_m', 'splice_capacity', 'mounting', 'ftth_project_id', 'parent_id', 'feeder_no', 'street'];
 
     /** Cambia los datos (no la ubicación) conservando todo lo demás. */
     public function updateProps(User $by, FtthElement $element, array $changes): FtthElement
@@ -342,6 +340,45 @@ class FtthNetwork
     }
 
     /* ------------------------------------------------------------------ hilos */
+
+    /**
+     * 2.40 · Al cambiar las troncales en los ajustes: los tramos de cada troncal toman sus hilos. No se puede
+     * quitar una troncal que tiene tramos ni dejar fuera hilos en uso, reservados o con destino.
+     *
+     * @param  list<array{no: int, name: string, strands: int}>  $feeders
+     */
+    public function applyFeeders(User $by, array $feeders): void
+    {
+        $byNo = collect($feeders)->keyBy('no');
+        $cables = FtthElement::where('type', 'cable')->where('network_level', 'feeder')->whereNotNull('feeder_no')->get();
+
+        foreach ($cables->groupBy('feeder_no') as $no => $group) {
+            if (! $byNo->has((int) $no)) {
+                throw new AccessControlException("La troncal {$no} tiene ".$group->count().' tramo(s): reasígnelos antes de reducir la cantidad de troncales.');
+            }
+
+            $strands = (int) $byNo[(int) $no]['strands'];
+            $busy = FtthStrand::whereIn('cable_id', $group->pluck('id'))->where('number', '>', $strands)
+                ->where(fn ($q) => $q->where('status', '!=', 'free')->orWhereNotNull('destination'))->min('number');
+
+            if ($busy) {
+                throw new AccessControlException("La troncal {$no} usa el hilo {$busy}: no puede quedar con {$strands} hilos.");
+            }
+        }
+
+        DB::transaction(function () use ($cables, $byNo) {
+            foreach ($cables as $cable) {
+                $strands = (int) $byNo[(int) $cable->feeder_no]['strands'];
+
+                if ((int) $cable->fiber_count !== $strands) {
+                    $cable->fiber_count = $strands;
+                    $cable->save();
+                }
+
+                $this->ensureStrands($cable);
+            }
+        });
+    }
 
     /** Crea los hilos que falten según los hilos del cable; quita los sobrantes que estén libres y sin destino. */
     public function ensureStrands(FtthElement $cable): void

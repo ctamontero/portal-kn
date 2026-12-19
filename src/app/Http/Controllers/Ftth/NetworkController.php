@@ -16,6 +16,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,9 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** 2.25 · Registro de la red (editor web y app) y documentación: despliegues, hilos, empalmes, fotos, diagrama. */
 class NetworkController extends Controller
 {
-    public function __construct(private readonly FtthNetwork $network, private readonly FtthService $ftth)
-    {
-    }
+    public function __construct(private readonly FtthNetwork $network, private readonly FtthService $ftth) {}
 
     /* ------------------------------------------------------------------ editor */
 
@@ -43,7 +42,7 @@ class NetworkController extends Controller
                 'photo' => route('ftth.photos.store', 0), 'snap' => FtthNetwork::SNAP_M,
                 'types' => $types, 'cableTypes' => FtthElement::CABLE_TYPES, 'fiberCounts' => FtthElement::FIBER_COUNTS,
                 'levels' => FtthElement::LEVELS, 'mountings' => FtthElement::MOUNTINGS, 'statuses' => FtthElement::STATUSES,
-                'colors' => FtthElement::COLORS,
+                'colors' => FtthElement::COLORS, 'feeders' => array_values(FtthSetting::current()->feederList()),   // 2.40
                 'projects' => FtthProject::where('status', '<>', 'done')->orderBy('name')->get(['id', 'code', 'name'])
                     ->map(fn ($p) => ['id' => $p->id, 'label' => $p->label()])->values(),
                 'app' => (bool) $request->session()->get('kamsys_app'),
@@ -100,6 +99,8 @@ class NetworkController extends Controller
             'reserved_ports' => ['nullable', 'integer', 'min:0', 'max:256'],
             'splitter' => ['nullable', 'string', 'max:40'],
             'network_level' => ['nullable', Rule::in(array_keys(FtthElement::LEVELS))],
+            'feeder_no' => ['nullable', 'integer', 'min:1', 'max:48'],   // 2.40 · troncal (feeder)
+            'street' => ['nullable', 'string', 'max:160'],
             'brand' => ['nullable', 'string', 'max:80'],
             'model' => ['nullable', 'string', 'max:80'],
             'cable_type' => ['nullable', Rule::in(array_keys(FtthElement::CABLE_TYPES))],
@@ -187,7 +188,7 @@ class NetworkController extends Controller
         $request->validate(['items' => ['required', 'array', 'min:1', 'max:500']]);
         $items = [];
         foreach (array_values((array) $request->input('items')) as $i => $item) {
-            $v = \Illuminate\Support\Facades\Validator::make(is_array($item) ? $item : [], $this->registerRules());
+            $v = Validator::make(is_array($item) ? $item : [], $this->registerRules());
             if ($v->fails()) {
                 return response()->json(['message' => '#'.($i + 1).': '.$v->errors()->first()], 422);
             }

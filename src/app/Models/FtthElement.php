@@ -44,7 +44,7 @@ class FtthElement extends Model
     public const MOUNTINGS = ['poste' => 'En poste', 'pared' => 'En pared / fachada', 'subterraneo' => 'Subterráneo / registro', 'interior' => 'Interior / rack'];
 
     /** Datos técnicos (expediente) que se guardan tal cual. */
-    public const TECH = ['network_level', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
+    public const TECH = ['network_level', 'feeder_no', 'street', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
         'splice_capacity', 'splices_used', 'installed_at', 'mounting', 'ftth_project_id'];
 
     /** Geometría que corresponde a cada tipo (null = cualquiera). */
@@ -61,7 +61,7 @@ class FtthElement extends Model
     protected $fillable = ['ftth_layer_id', 'type', 'code', 'name', 'geometry_type', 'geometry', 'latitude', 'longitude',
         'min_lat', 'max_lat', 'min_lng', 'max_lng', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter',
         'service_radius_m', 'length_m', 'address', 'notes', 'source_fingerprint', 'created_by', 'updated_by',
-        'network_level', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
+        'network_level', 'feeder_no', 'street', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
         'splice_capacity', 'splices_used', 'installed_at', 'mounting',
         'ftth_project_id', 'poles', 'from_element_id', 'to_element_id', 'gps_accuracy_m', 'captured_with', 'checked_at', 'checked_by',
         'condition', 'condition_notes', 'power_dbm', 'power_level', 'power_at'];
@@ -70,8 +70,16 @@ class FtthElement extends Model
     {
         return ['geometry' => 'array', 'latitude' => 'float', 'longitude' => 'float', 'total_ports' => 'integer',
             'reserved_ports' => 'integer', 'service_radius_m' => 'integer', 'length_m' => 'integer',
-            'fiber_count' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date', 'checked_at' => 'datetime', 'power_at' => 'datetime', 'power_dbm' => 'float',
+            'fiber_count' => 'integer', 'feeder_no' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date', 'checked_at' => 'datetime', 'power_at' => 'datetime', 'power_dbm' => 'float',
             'poles' => 'array', 'gps_accuracy_m' => 'integer'];
+    }
+
+    /** 2.40 · Calle del elemento: la indicada, o la primera parte de la dirección (hasta la coma). */
+    public function streetName(): ?string
+    {
+        $s = trim((string) ($this->street ?: strtok((string) $this->address, ',')));
+
+        return $s === '' ? null : mb_convert_case(preg_replace('/\s+/', ' ', $s), MB_CASE_TITLE);
     }
 
     public static function geometryFor(string $type): ?string
@@ -272,12 +280,12 @@ class FtthElement extends Model
 
     /* ---------------- 2.16 · datos técnicos ---------------- */
 
-    public function parent(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');
     }
 
-    public function children(): \Illuminate\Database\Eloquent\Relations\HasMany
+    public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id');
     }
