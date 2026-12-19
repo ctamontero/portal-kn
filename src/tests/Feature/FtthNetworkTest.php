@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Domain\Ftth\FtthService;
+use App\Domain\Identity\AccessControlException;
 use App\Models\Employee;
 use App\Models\FtthElement;
 use App\Models\FtthPhoto;
@@ -357,5 +358,66 @@ class FtthNetworkTest extends TestCase
         $this->get(route('ftth.map'))->assertOk()->assertSee('Por hilo (troncal y su hilo)')->assertSee('Por splitter')->assertSee('Por fase (despliegue)')
             ->assertSee('ftth-symbols.js');
         $this->get(route('ftth.elements.edit', $f1))->assertOk()->assertSee('Troncal (feeder)')->assertSee('F2 · 48 hilos');
+    }
+
+    public function test_naps_and_splitters_get_their_strand_color_and_splice_boxes_derive_strands(): void
+    {
+        $boss = $this->userWithRoles('gerente');
+        $this->actingAs($boss);
+        $svc = app(FtthService::class);
+        $this->post(route('ftth.projects.store'), ['code' => 'dsp-09', 'name' => 'Expansión Mella', 'zone' => 'Andrés', 'status' => 'building']);
+        $project = FtthProject::firstOrFail();
+        $pt = fn (string $type, string $code, array $more = []) => $svc->saveElement($boss, ['type' => $type, 'code' => $code, 'status' => 'active',
+            'latitude' => 18.45, 'longitude' => -69.68, 'total_ports' => $type === 'nap' ? 8 : null] + $more);
+
+        // despliegue: cada caja toma el primer hilo libre entre sus hermanas, o el que se elija si está libre
+        $spl = $pt('splitter', 'SPL-1', ['ftth_project_id' => $project->id]);
+        $this->assertSame(1, $spl->strand_no);
+        $n1 = $pt('nap', 'NAP-1', ['parent_id' => $spl->id]);
+        $n2 = $pt('nap', 'NAP-2', ['parent_id' => $spl->id]);
+        $n3 = $pt('nap', 'NAP-3', ['parent_id' => $spl->id, 'strand_no' => 5]);
+        $n4 = $pt('nap', 'NAP-4', ['parent_id' => $spl->id]);
+        $this->assertSame([1, 2, 5, 3], [$n1->strand_no, $n2->strand_no, $n3->strand_no, $n4->strand_no]);
+        $this->assertSame(['Verde', '#2e7d32'], $n4->strandColor());
+        try {
+            $pt('nap', 'NAP-5', ['parent_id' => $spl->id, 'strand_no' => 2]);
+            $this->fail('Hilo repetido');
+        } catch (AccessControlException $e) {
+            $this->assertStringContainsString('Naranja', $e->getMessage());
+            $this->assertStringContainsString('NAP-2', $e->getMessage());
+        }
+        $this->assertNull($pt('mufa', 'MUF-X')->strand_no);
+        // en la ficha se elige a mano; el hilo de una hermana sale ocupado
+        $this->get(route('ftth.elements.edit', $n1))->assertOk()->assertSee('Hilo que la alimenta (color)')->assertSee('lo usa NAP-2', false);
+        $this->put(route('ftth.elements.update', $n1), ['type' => 'nap', 'status' => 'active', 'code' => 'NAP-1', 'latitude' => 18.45, 'longitude' => -69.68,
+            'total_ports' => 8, 'parent_id' => $spl->id, 'strand_no' => 3])->assertSessionHasErrors();
+        $this->put(route('ftth.elements.update', $n1), ['type' => 'nap', 'status' => 'active', 'code' => 'NAP-1', 'latitude' => 18.45, 'longitude' => -69.68,
+            'total_ports' => 8, 'parent_id' => $spl->id, 'strand_no' => 7])->assertSessionHasNoErrors();
+        $this->assertSame(7, $n1->fresh()->strand_no);
+
+        // derivar hilos en la caja de empalme
+        $this->reg(['type' => 'odf', 'code' => 'ODF-9', 'latitude' => 18.4600, 'longitude' => -69.6800, 'total_ports' => 24]);
+        $mufa = $this->reg(['type' => 'mufa', 'code' => 'MUF-9', 'latitude' => 18.4630, 'longitude' => -69.6800, 'splice_capacity' => 48])->json('id');
+        $in = $this->reg(['type' => 'cable', 'code' => 'TR-9', 'fiber_count' => 12, 'points' => [[18.4600, -69.6800], [18.4630, -69.6800]]])->json('id');
+        $out = $this->reg(['type' => 'cable', 'code' => 'DS-9', 'fiber_count' => 6, 'points' => [[18.4630, -69.6800], [18.4650, -69.6820]]])->json('id');
+        $this->get(route('ftth.elements.show', $mufa))->assertOk()->assertSee('Derivar hilos')->assertSee('Automático (los primeros libres)');
+
+        $this->post(route('ftth.splices.derive', $mufa), ['in_cable_id' => $in, 'out_cable_id' => $out, 'quantity' => 3, 'mode' => 'auto'])
+            ->assertSessionHasNoErrors()->assertSessionHas('status', fn ($m) => str_contains($m, '1 (Azul) → 1'));
+        $this->post(route('ftth.splices.derive', $mufa), ['in_cable_id' => $in, 'out_cable_id' => $out, 'mode' => 'manual', 'strands' => [8, 6]])
+            ->assertSessionHasNoErrors();
+        $pairs = FtthSplice::where('ftth_element_id', $mufa)->orderBy('id')->get()->map(fn ($x) => [$x->in_strand, $x->out_strand])->all();
+        $this->assertSame([[1, 1], [2, 2], [3, 3], [6, 4], [8, 5]], $pairs);
+        $this->assertSame('used', FtthStrand::where('cable_id', $in)->where('number', 8)->value('status'));
+        $this->post(route('ftth.splices.derive', $mufa), ['in_cable_id' => $in, 'out_cable_id' => $out, 'mode' => 'manual', 'strands' => [2]])
+            ->assertSessionHasErrors('derive');
+        $this->post(route('ftth.splices.derive', $mufa), ['in_cable_id' => $in, 'out_cable_id' => $out, 'quantity' => 2, 'mode' => 'auto'])
+            ->assertSessionHasErrors('derive');   // al cable que sale solo le queda un hilo
+        $this->post(route('ftth.splices.derive', $mufa), ['in_cable_id' => $in, 'out_cable_id' => $out, 'mode' => 'manual'])->assertSessionHasErrors('derive');
+        $this->assertSame(5, FtthSplice::where('ftth_element_id', $mufa)->count());
+
+        // el mapa recibe el hilo de cada caja
+        $el = collect($this->getJson(route('ftth.data'))->assertOk()->json('elements'))->keyBy('id');
+        $this->assertSame([7, 1], [$el[$n1->id]['hn'], $el[$spl->id]['hn']]);
     }
 }

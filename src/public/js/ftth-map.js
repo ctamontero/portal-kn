@@ -73,7 +73,7 @@
         var lyr;
         if (e.g === 'Point') {
             // 2.40 · NAP, caja de empalme, splitter y caja de distribución con icono propio
-            var ic = SYM ? SYM.icon(e.t, e.p ? e.p[3] : 'none', e.s === 'retired') : null;
+            var ic = SYM ? SYM.icon(e.t, e.p ? e.p[3] : 'none', e.s === 'retired', e.hn) : null;
             if (ic) {
                 lyr = L.marker(e.c, { icon: ic, riseOnHover: true });
             } else {
@@ -171,13 +171,28 @@
         focusSet = set;
     }
 
+    /** 2.41 · Hilo del splitter o NAP al que llega el tramo (la NAP manda sobre el splitter; si no, el extremo final). */
+    function feedStrand(e) {
+        var ends = [byId[e.b], byId[e.a]].filter(function (x) { return x && x.el.hn && (x.el.t === 'nap' || x.el.t === 'splitter'); });
+        var nap = ends.filter(function (x) { return x.el.t === 'nap'; })[0];
+        return (nap || ends[0] || { el: {} }).el.hn || null;
+    }
+
     function fiberLayer(it) {
         var e = it.el;
         var only = strandOf ? strandOf[e.id] : null;
         var count = Number(e.fb) || 0;
-        if (!SYM || !count || !view.colors || (!only && map.getZoom() < BUNDLE_ZOOM)) { return it.lyr; }
-        var g = L.featureGroup();
-        SYM.bundle(map, g, e.c, { count: count, only: only, statuses: strandStatuses(e.id), label: e.n + (e.f ? ' · troncal ' + e.f : '') });
+        if (!SYM || !view.colors) { return it.lyr; }
+        var g = L.featureGroup(), label = e.n + (e.f ? ' · troncal ' + e.f : '') + (count ? ' · ' + count + ' hilos' : '');
+        if (!only && e.lv === 'feeder') {
+            SYM.feeder(g, e.c, label);   // troncal: negra con línea blanca
+        } else if (!only && feedStrand(e)) {
+            SYM.strandLine(g, e.c, feedStrand(e), label);   // alimenta un splitter o una NAP: color de su hilo
+        } else if (!count || (!only && map.getZoom() < BUNDLE_ZOOM)) {
+            return it.lyr;
+        } else {
+            SYM.bundle(map, g, e.c, { count: count, only: only, statuses: strandStatuses(e.id), label: label });
+        }
         g.bindPopup(function () { return popup(e); });
         return g;
     }
@@ -264,9 +279,10 @@
     function legend() {
         var box = document.getElementById('ftth-fiber-legend');
         if (!box || !SYM) { return; }
-        box.innerHTML = SYM.TIA.map(function (c, i) {
-            return '<span class="ftth-hilo"><i style="background:' + c[1] + '"></i>' + (i + 1) + ' ' + c[0] + '</span>';
-        }).join('');
+        box.innerHTML = '<span class="ftth-hilo"><i style="background:linear-gradient(#111 35%,#fff 35%,#fff 65%,#111 65%);height:7px"></i>Troncal (feeder)</span><br>' +
+            SYM.TIA.map(function (c, i) {
+                return '<span class="ftth-hilo"><i style="background:' + c[1] + '"></i>' + (i + 1) + ' ' + c[0] + '</span>';
+            }).join('') + '<div class="muted" style="margin-top:4px">El círculo de cada NAP o splitter es el color del hilo que la alimenta.</div>';
     }
 
     function checkbox(container, label, color, checked, onChange) {

@@ -92,6 +92,69 @@
                 <button class="btn" type="submit">Agregar empalme</button>
             </form>
             <p class="muted small" style="margin:6px 0 0">Los cables que empiezan o terminan aquí salen primero. Al empalmar, los dos hilos quedan «En uso» con su destino.</p>
+            {{-- 2.41 · derivar varios hilos de una vez: el sistema elige los colores que siguen o se eligen a mano --}}
+            @php($derNet = app(\App\Domain\Ftth\FtthNetwork::class))
+            @php($derCables = $cablesHere->filter(fn ($c) => (int) $c->fiber_count > 0)->values())
+            <h3 style="margin:16px 0 6px">Derivar hilos</h3>
+            @error('derive')<p class="err">{{ $message }}</p>@enderror
+            @if ($derCables->count() < 2)
+                <p class="muted small">Para derivar hilos, registre al menos dos cables que lleguen o salgan de aquí.</p>
+            @else
+                @php($derFree = $derCables->mapWithKeys(fn ($c) => [$c->id => ['n' => $c->label(), 'h' => (int) $c->fiber_count, 'free' => $derNet->freeStrands($c)]]))
+                <form method="post" action="{{ route('ftth.splices.derive', $element) }}" id="derive-form" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;align-items:end">
+                    @csrf
+                    <div class="field" style="margin:0"><label>Cable que entra</label><select name="in_cable_id" id="der-in">
+                        @foreach ($derCables as $c)<option value="{{ $c->id }}" @selected((int) old('in_cable_id') === $c->id)>{{ $c->label() }} ({{ $c->fiber_count }}h)</option>@endforeach</select></div>
+                    <div class="field" style="margin:0"><label>Cable que sale</label><select name="out_cable_id" id="der-out">
+                        @foreach ($derCables as $i => $c)<option value="{{ $c->id }}" @selected(old('out_cable_id') ? (int) old('out_cable_id') === $c->id : $i === 1)>{{ $c->label() }} ({{ $c->fiber_count }}h)</option>@endforeach</select></div>
+                    <div class="field" style="margin:0"><label>Hilos que siguen</label><input type="number" name="quantity" id="der-qty" min="1" max="144" value="{{ old('quantity', 1) }}"></div>
+                    <div class="field" style="margin:0"><label>Colores</label><select name="mode" id="der-mode">
+                        <option value="auto" @selected(old('mode', 'auto') === 'auto')>Automático (los primeros libres)</option>
+                        <option value="manual" @selected(old('mode') === 'manual')>Elegir a mano</option></select></div>
+                    <div class="field" style="margin:0"><label>Tipo</label><select name="kind">@foreach (\App\Models\FtthSplice::KINDS as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach</select></div>
+                    <div style="grid-column:1/-1">
+                        <div class="small muted" style="margin-bottom:4px">Hilos libres del cable que entra (marcados = los que siguen):</div>
+                        <div id="der-strands" class="ftth-strand-pick"></div>
+                        <div id="der-preview" class="small" style="margin-top:6px"></div>
+                    </div>
+                    <button class="btn" type="submit">Derivar hilos</button>
+                </form>
+                <script type="application/json" id="der-data">{!! json_encode(['cables' => $derFree, 'colors' => array_values(\App\Models\FtthElement::FIBER_COLORS), 'old' => array_map('intval', (array) old('strands', []))], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+                <script>
+                    (function () {
+                        var d = JSON.parse(document.getElementById('der-data').textContent);
+                        var inSel = document.getElementById('der-in'), outSel = document.getElementById('der-out'), qty = document.getElementById('der-qty');
+                        var mode = document.getElementById('der-mode'), box = document.getElementById('der-strands'), prev = document.getElementById('der-preview');
+                        function col(n, h) { var per = Math.max(1, Math.min(12, h || 12)); return d.colors[(n - 1) % per]; }
+                        function chosen() { return Array.prototype.slice.call(box.querySelectorAll('input:checked')).map(function (i) { return Number(i.value); }); }
+                        function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+                        function chip(n, h) { var c = col(n, h); return '<span class="ftth-hilo"><i style="background:' + c[1] + '"></i>' + n + ' ' + esc(c[0]) + '</span>'; }
+                        function draw(keep) {
+                            var cin = d.cables[inSel.value] || { free: [], h: 12 }, manual = mode.value === 'manual';
+                            var pick = keep ? chosen() : (d.old.length ? d.old : []);
+                            d.old = [];
+                            var q = Math.max(1, Number(qty.value) || 1);
+                            box.innerHTML = cin.free.length ? cin.free.map(function (n, i) {
+                                var on = manual ? pick.indexOf(n) >= 0 : i < q;
+                                return '<label class="ftth-hilo"><input type="checkbox" name="strands[]" value="' + n + '"' + (on ? ' checked' : '') + (manual ? '' : ' disabled') + '>' + chip(n, cin.h).replace(/^<span class="ftth-hilo">|<\/span>$/g, '') + '</label>';
+                            }).join('') : '<span class="muted">No le quedan hilos libres.</span>';
+                            preview();
+                        }
+                        function preview() {
+                            var cin = d.cables[inSel.value] || { free: [], h: 12 }, cout = d.cables[outSel.value] || { free: [], h: 12 };
+                            var ins = mode.value === 'manual' ? chosen() : cin.free.slice(0, Math.max(1, Number(qty.value) || 1));
+                            if (mode.value === 'manual') { qty.value = ins.length || 1; }
+                            if (inSel.value === outSel.value) { prev.innerHTML = '<span class="badge bad">El cable que sale debe ser otro.</span>'; return; }
+                            if (ins.length > cout.free.length) { prev.innerHTML = '<span class="badge bad">' + esc(cout.n) + ' solo tiene ' + cout.free.length + ' hilo(s) libre(s).</span>'; return; }
+                            prev.innerHTML = ins.length ? 'Quedará: ' + ins.map(function (n, i) { return chip(n, cin.h) + '→ ' + chip(cout.free[i], cout.h); }).join(' · ') : '';
+                        }
+                        [inSel, outSel, mode].forEach(function (el) { el.addEventListener('change', function () { draw(el !== inSel); }); });
+                        qty.addEventListener('input', function () { if (mode.value === 'auto') { draw(true); } });
+                        box.addEventListener('change', preview);
+                        draw(false);
+                    })();
+                </script>
+            @endif
         @endif
     </div>
 @endif

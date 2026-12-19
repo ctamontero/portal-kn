@@ -429,6 +429,10 @@
                 h += '<div><label>Puertos de reserva</label><input id="e-reserved_ports" type="number" min="0" max="256" value="' + esc(f.reserved_ports) + '"' + dis + '></div>';
                 h += '<div><label>Splitter</label><input id="e-splitter" maxlength="40" placeholder="1x16" value="' + esc(f.splitter) + '"' + dis + '></div>';
             }
+            if (type === 'nap' || type === 'splitter') {   // 2.41 · hilo (color) que la alimenta
+                h += '<div><label>Hilo que la alimenta</label><select id="e-strand_no"' + dis + '><option value="">Automático</option>' +
+                    (cfg.fiberColors || []).map(function (c, i) { return '<option value="' + (i + 1) + '"' + (Number(f.strand_no) === i + 1 ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(c[0]) + '</option>'; }).join('') + '</select></div>';
+            }
             if (t.splices || f.splice_capacity) {
                 h += '<div><label>Capacidad de empalmes</label><input id="e-splice_capacity" type="number" min="0" max="1000" value="' + esc(f.splice_capacity) + '"' + dis + '></div>';
             }
@@ -459,7 +463,7 @@
             ['code', 'name', 'status', 'cable_type', 'network_level', 'mounting', 'splitter', 'brand', 'model', 'address', 'street', 'notes'].forEach(function (k) {
                 if ($('e-' + k)) { body[k] = val('e-' + k) || null; }
             });
-            ['fiber_count', 'feeder_no', 'slack_m', 'total_ports', 'reserved_ports', 'splice_capacity'].forEach(function (k) { if ($('e-' + k)) { body[k] = num('e-' + k); } });
+            ['fiber_count', 'feeder_no', 'strand_no', 'slack_m', 'total_ports', 'reserved_ports', 'splice_capacity'].forEach(function (k) { if ($('e-' + k)) { body[k] = num('e-' + k); } });
             body.ftth_project_id = val('e-project') || null;
             var photo = $('e-photo') && $('e-photo').files[0];
             req('PUT', elUrl(d.id), body).then(function (j) {

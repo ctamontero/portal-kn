@@ -99,7 +99,7 @@ class FtthDashboard
                 'status' => $e->status, 'lat' => (float) $e->latitude, 'lng' => (float) $e->longitude, 'zone' => $zone,
                 'loc' => $e->address ?: trim(($zone ?: '').($pole ? ($zone ? ' - ' : '').'Poste '.($pole->code ?: $pole->id) : '')) ?: null,
                 'pa' => $pa, 'to' => $pa && $points->has($pa) ? $points[$pa]->label() : null,
-                'cap' => $cap, 'capn' => $capN, 'used' => $used, 'unit' => $unit,
+                'cap' => $cap, 'capn' => $capN, 'used' => $used, 'unit' => $unit, 'hn' => $e->strand_no,
                 'ports' => $e->total_ports ? 'P1 – P'.$e->total_ports : null,
                 'free' => $this->freeStrands($touching[$e->id] ?? [], $cableById, $strands),
                 'clients' => $e->type === 'nap' ? (int) $e->used_ports_count : null,
@@ -143,7 +143,7 @@ class FtthDashboard
                 return ['id' => $z->id, 'name' => $this->zoneName($z), 'color' => $z->displayColor(), 'rings' => $z->geometry,
                     'clients' => (int) $inside->sum(fn ($e) => $e->type === 'nap' ? (int) $e->used_ports_count : 1)];
             })->values(),
-            'cables' => $cables->map(fn (FtthElement $c) => ['id' => $c->id, 'code' => $c->code, 'fibers' => $c->fiber_count, 'm' => $c->length_m,
+            'cables' => $cables->map(fn (FtthElement $c) => ['id' => $c->id, 'code' => $c->code, 'fibers' => $c->fiber_count, 'lv' => $c->network_level, 'm' => $c->length_m,
                 'a' => $cableEnds[$c->id][0], 'b' => $cableEnds[$c->id][1], 'c' => $c->geometry, 'status' => $c->status])->values(),
             'poles' => $points->where('type', 'poste')->count(),
             'center' => $center ? [(float) $center->latitude, (float) $center->longitude] : null,

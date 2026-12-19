@@ -43,6 +43,7 @@ class NetworkController extends Controller
                 'types' => $types, 'cableTypes' => FtthElement::CABLE_TYPES, 'fiberCounts' => FtthElement::FIBER_COUNTS,
                 'levels' => FtthElement::LEVELS, 'mountings' => FtthElement::MOUNTINGS, 'statuses' => FtthElement::STATUSES,
                 'colors' => FtthElement::COLORS, 'feeders' => array_values(FtthSetting::current()->feederList()),   // 2.40
+                'fiberColors' => array_values(FtthElement::FIBER_COLORS),   // 2.41
                 'projects' => FtthProject::where('status', '<>', 'done')->orderBy('name')->get(['id', 'code', 'name'])
                     ->map(fn ($p) => ['id' => $p->id, 'label' => $p->label()])->values(),
                 'app' => (bool) $request->session()->get('kamsys_app'),
@@ -100,6 +101,7 @@ class NetworkController extends Controller
             'splitter' => ['nullable', 'string', 'max:40'],
             'network_level' => ['nullable', Rule::in(array_keys(FtthElement::LEVELS))],
             'feeder_no' => ['nullable', 'integer', 'min:1', 'max:48'],   // 2.40 · troncal (feeder)
+            'strand_no' => ['nullable', 'integer', 'min:1', 'max:144'],   // 2.41 · hilo (color) de la NAP o splitter
             'street' => ['nullable', 'string', 'max:160'],
             'brand' => ['nullable', 'string', 'max:80'],
             'model' => ['nullable', 'string', 'max:80'],
@@ -266,6 +268,32 @@ class NetworkController extends Controller
         }
 
         return back()->with('status', 'Empalme registrado.');
+    }
+
+    /** 2.41 · Derivar varios hilos de una vez (automático o eligiendo los colores libres). */
+    public function deriveSplices(Request $request, FtthElement $element): RedirectResponse
+    {
+        $data = $request->validate([
+            'in_cable_id' => ['required', 'integer'], 'out_cable_id' => ['required', 'integer'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:144'], 'mode' => ['required', Rule::in(['auto', 'manual'])],
+            'strands' => ['nullable', 'array'], 'strands.*' => ['integer', 'min:1', 'max:864'],
+            'kind' => ['nullable', Rule::in(array_keys(FtthSplice::KINDS))],
+        ], [], ['in_cable_id' => 'cable que entra', 'out_cable_id' => 'cable que sale', 'quantity' => 'cantidad de hilos']);
+        if (! $element->isSplicePoint()) {
+            return back()->withErrors(['derive' => 'Aquí no se registran empalmes.']);
+        }
+        if ($data['mode'] === 'manual' && empty($data['strands'])) {
+            return back()->withInput()->withErrors(['derive' => 'Marque los colores (hilos) que siguen.']);
+        }
+        try {
+            $pairs = $this->network->deriveStrands($request->user(), $element, (int) $data['in_cable_id'], (int) $data['out_cable_id'],
+                (int) ($data['quantity'] ?? 0), $data['mode'] === 'manual' ? $data['strands'] : null, $data['kind'] ?? null);
+        } catch (AccessControlException $e) {
+            return back()->withInput()->withErrors(['derive' => $e->getMessage()]);
+        }
+        $txt = collect($pairs)->map(fn ($p) => $p[0].' ('.FtthElement::fiberColor($p[0])[0].') → '.$p[1])->implode(', ');
+
+        return back()->with('status', count($pairs).' hilo(s) derivado(s): '.$txt.'.');
     }
 
     public function destroySplice(Request $request, FtthSplice $splice): RedirectResponse

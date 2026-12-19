@@ -106,6 +106,7 @@ class FtthService
                 }
             }
             $this->applyFeeder($element);
+            $this->applyStrand($element);
             if ($element->parent_id && $element->exists && (int) $element->parent_id === (int) $element->id) {
                 throw new AccessControlException('Un elemento no se alimenta de sí mismo.');
             }
@@ -121,6 +122,71 @@ class FtthService
      * 2.40 · Troncales: un tramo de nivel «alimentación» puede indicar su troncal (F1…Fn, según los ajustes);
      * entonces lleva los hilos de esa troncal. Fuera del nivel troncal no lleva número de troncal.
      */
+    /**
+     * 2.41 · Cada NAP y cada splitter lleva el hilo (color) que lo alimenta. Si no se elige, se asigna el primero libre
+     * entre los que cuelgan del mismo elemento (o, si no cuelga de ninguno, del mismo despliegue). Dos hermanos no
+     * pueden usar el mismo hilo.
+     */
+    private function applyStrand(FtthElement $element): void
+    {
+        if (! in_array($element->type, FtthElement::STRAND_TYPES, true)) {
+            $element->strand_no = null;
+
+            return;
+        }
+
+        $siblings = $this->strandSiblings($element);
+
+        if ($siblings === null) {
+            return;   // sin padre ni despliegue: se queda como lo dejaron
+        }
+
+        $taken = $siblings->pluck('strand_no', 'id')->filter()->map(fn ($n) => (int) $n);
+
+        if ($element->strand_no) {
+            $other = $siblings->first(fn (FtthElement $s) => (int) $s->strand_no === (int) $element->strand_no);
+
+            if ($other) {
+                [$name] = FtthElement::fiberColor((int) $element->strand_no);
+                throw new AccessControlException("El hilo {$element->strand_no} ({$name}) ya alimenta a {$other->label()}: elija otro.");
+            }
+
+            return;
+        }
+
+        $n = 1;
+        while ($taken->contains($n)) {
+            $n++;
+        }
+        $element->strand_no = $n;
+    }
+
+    /** Asigna el hilo después de guardar (cuando el despliegue o el padre se fijan aparte, como al registrar desde el mapa). */
+    public function assignStrand(FtthElement $element): void
+    {
+        if (in_array($element->type, FtthElement::STRAND_TYPES, true) && ! $element->strand_no) {
+            $this->applyStrand($element);
+            if ($element->isDirty('strand_no')) {
+                $element->save();
+            }
+        }
+    }
+
+    /** Los que comparten padre (o despliegue) con el elemento y llevan hilo; null si no hay con quién comparar. */
+    public function strandSiblings(FtthElement $element): ?Collection
+    {
+        if (! $element->parent_id && ! $element->ftth_project_id) {
+            return null;
+        }
+
+        return FtthElement::query()->whereIn('type', FtthElement::STRAND_TYPES)
+            ->when($element->exists, fn ($q) => $q->whereKeyNot($element->id))
+            ->when($element->parent_id,
+                fn ($q) => $q->where('parent_id', $element->parent_id),
+                fn ($q) => $q->whereNull('parent_id')->where('ftth_project_id', $element->ftth_project_id))
+            ->whereNotNull('strand_no')->get();
+    }
+
     private function applyFeeder(FtthElement $element): void
     {
         if ($element->type !== 'cable' || $element->network_level !== 'feeder') {
@@ -391,14 +457,14 @@ class FtthService
             'elements' => FtthElement::query()
                 ->withCount(['ports as used_ports_count' => fn ($q) => $q->where('status', 'active')])
                 ->get(['id', 'ftth_layer_id', 'type', 'code', 'name', 'geometry_type', 'geometry', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter', 'length_m', 'created_by',
-                    'network_level', 'feeder_no', 'fiber_count', 'street', 'address', 'parent_id', 'from_element_id', 'to_element_id', 'ftth_project_id'])
+                    'network_level', 'feeder_no', 'strand_no', 'fiber_count', 'street', 'address', 'parent_id', 'from_element_id', 'to_element_id', 'ftth_project_id'])
                 ->map(fn (FtthElement $e) => [
                     'id' => $e->id, 'l' => $e->ftth_layer_id, 't' => $e->type, 'n' => $e->label(), 's' => $e->status,
                     'g' => $e->geometry_type, 'c' => $e->geometry, 'k' => $e->color,
                     'p' => $e->total_ports ? [$e->usedPorts(), $e->total_ports, $e->reserved_ports, $e->portState()] : null,
                     'sp' => $e->splitter, 'm' => $e->length_m, 'cd' => $e->code, 'cb' => $e->created_by,
                     // 2.40 · nivel, troncal, hilos, calle, de quién se alimenta, extremos del tramo y fase (proyecto)
-                    'lv' => $e->network_level, 'f' => $e->feeder_no, 'fb' => $e->fiber_count, 'st' => $e->streetName(),
+                    'lv' => $e->network_level, 'f' => $e->feeder_no, 'hn' => $e->strand_no, 'fb' => $e->fiber_count, 'st' => $e->streetName(),
                     'pa' => $e->parent_id, 'a' => $e->from_element_id, 'b' => $e->to_element_id, 'pj' => $e->ftth_project_id,
                 ])->values(),
             // 2.40 · troncales, fases, empalmes (para seguir un hilo) y estado de cada hilo por tramo (una letra por hilo)

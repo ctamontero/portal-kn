@@ -89,6 +89,7 @@ class FtthNetwork
             if ($type === 'cable') {
                 $this->ensureStrands($element);
             }
+            $this->ftth->assignStrand($element);   // 2.41 · NAP o splitter del despliegue: su hilo (color)
 
             return $element->fresh();
         })();
@@ -187,7 +188,7 @@ class FtthNetwork
 
     /** Campos que se pueden cambiar desde el popup del editor. */
     public const EDITABLE = ['code', 'name', 'status', 'notes', 'address', 'total_ports', 'reserved_ports', 'splitter', 'network_level',
-        'brand', 'model', 'cable_type', 'fiber_count', 'slack_m', 'splice_capacity', 'mounting', 'ftth_project_id', 'parent_id', 'feeder_no', 'street'];
+        'brand', 'model', 'cable_type', 'fiber_count', 'slack_m', 'splice_capacity', 'mounting', 'ftth_project_id', 'parent_id', 'feeder_no', 'strand_no', 'street'];
 
     /** Cambia los datos (no la ubicación) conservando todo lo demás. */
     public function updateProps(User $by, FtthElement $element, array $changes): FtthElement
@@ -469,6 +470,73 @@ class FtthNetwork
 
             return $splice;
         });
+    }
+
+    /**
+     * 2.41 · Derivar hilos en una caja de empalme: se indica cuántos hilos siguen por el cable que sale; el sistema toma
+     * los primeros libres del cable que entra (azul, naranja, verde…) o los que se elijan a mano, y los empalma con los
+     * primeros libres del cable que sale, en orden.
+     *
+     * @param  list<int>|null  $strands  hilos del cable que entra elegidos a mano (null = automático)
+     * @return list<array{0: int, 1: int}> pares [hilo que entra, hilo que sale]
+     */
+    public function deriveStrands(User $by, FtthElement $at, int $inId, int $outId, int $quantity, ?array $strands = null, ?string $kind = null): array
+    {
+        $in = FtthElement::where('type', 'cable')->find($inId);
+        $out = FtthElement::where('type', 'cable')->find($outId);
+        if (! $in || ! $out) {
+            throw new AccessControlException('Elija el cable que entra y el que sale.');
+        }
+        if ($in->id === $out->id) {
+            throw new AccessControlException('El cable que sale debe ser otro.');
+        }
+        $this->ensureStrands($in);
+        $this->ensureStrands($out);
+        $freeIn = $this->freeStrands($in);
+        $freeOut = $this->freeStrands($out);
+
+        if ($strands !== null && $strands !== []) {
+            $strands = array_values(array_unique(array_map('intval', $strands)));
+            sort($strands);
+            $busy = array_diff($strands, $freeIn);
+            if ($busy) {
+                throw new AccessControlException('El hilo '.implode(', ', $busy).' de '.$in->label().' no está libre.');
+            }
+            $quantity = count($strands);
+        } else {
+            if ($quantity < 1) {
+                throw new AccessControlException('Indique cuántos hilos siguen.');
+            }
+            if ($quantity > count($freeIn)) {
+                throw new AccessControlException($in->label().' solo tiene '.count($freeIn).' hilo(s) libre(s).');
+            }
+            $strands = array_slice($freeIn, 0, $quantity);
+        }
+        if ($quantity > count($freeOut)) {
+            throw new AccessControlException($out->label().' solo tiene '.count($freeOut).' hilo(s) libre(s): '.$quantity.' no caben.');
+        }
+
+        $pairs = [];
+        DB::transaction(function () use ($by, $at, $in, $out, $strands, $freeOut, $kind, &$pairs) {
+            foreach ($strands as $i => $n) {
+                $this->addSplice($by, $at, ['kind' => $kind ?: 'fusion', 'in_cable_id' => $in->id, 'in_strand' => $n,
+                    'out_cable_id' => $out->id, 'out_strand' => $freeOut[$i]]);
+                $pairs[] = [$n, $freeOut[$i]];
+            }
+        });
+
+        return $pairs;
+    }
+
+    /** Números de los hilos libres de un cable (sin empalme, reserva ni destino), en orden. */
+    public function freeStrands(FtthElement $cable): array
+    {
+        $taken = FtthSplice::where(fn ($q) => $q->where('in_cable_id', $cable->id)->orWhere('out_cable_id', $cable->id))->get()
+            ->flatMap(fn (FtthSplice $s) => array_filter([$s->in_cable_id === $cable->id ? $s->in_strand : null, $s->out_cable_id === $cable->id ? $s->out_strand : null]))
+            ->map(fn ($n) => (int) $n)->all();
+
+        return FtthStrand::where('cable_id', $cable->id)->where('status', 'free')->whereNull('destination')->orderBy('number')->pluck('number')
+            ->map(fn ($n) => (int) $n)->reject(fn ($n) => in_array($n, $taken, true))->values()->all();
     }
 
     public function deleteSplice(User $by, FtthSplice $splice): void

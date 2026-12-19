@@ -493,7 +493,9 @@
         cableLayer.clearLayers();
         var SYM = window.FtthSymbols, near = map.getZoom() >= 16;
         shownCables.forEach(function (c) {
-            if (SYM && near && Number(c.fibers)) {
+            if (SYM && c.lv === 'feeder') {
+                SYM.feeder(cableLayer, c.c, (c.code || ('Tramo ' + c.id)) + ' · troncal');
+            } else if (SYM && near && Number(c.fibers)) {
                 SYM.bundle(map, cableLayer, c.c, { count: Number(c.fibers), label: c.code || ('Tramo ' + c.id) });
             } else {
                 L.polyline(c.c, { color: '#3d6fb6', weight: 2, opacity: 0.65, interactive: false }).addTo(cableLayer);
@@ -556,7 +558,7 @@
         var SYM = window.FtthSymbols;
         list.forEach(function (it) {
             var m, sym = SYM && (it.t === 'nap' || it.t === 'mufa' || it.t === 'splitter' || it.t === 'distribucion')
-                ? SYM.icon(it.t, it.t === 'nap' ? napState(it) : null, false) : null;
+                ? SYM.icon(it.t, it.t === 'nap' ? napState(it) : null, false, it.hn) : null;
             if (sym) {
                 m = L.marker([it.lat, it.lng], { icon: sym });   // 2.40 · iconos propios de NAP, caja de empalme y splitter
             } else if (it.t === 'central') {

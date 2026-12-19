@@ -44,7 +44,7 @@ class FtthElement extends Model
     public const MOUNTINGS = ['poste' => 'En poste', 'pared' => 'En pared / fachada', 'subterraneo' => 'Subterráneo / registro', 'interior' => 'Interior / rack'];
 
     /** Datos técnicos (expediente) que se guardan tal cual. */
-    public const TECH = ['network_level', 'feeder_no', 'street', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
+    public const TECH = ['network_level', 'feeder_no', 'strand_no', 'street', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
         'splice_capacity', 'splices_used', 'installed_at', 'mounting', 'ftth_project_id'];
 
     /** Geometría que corresponde a cada tipo (null = cualquiera). */
@@ -61,7 +61,7 @@ class FtthElement extends Model
     protected $fillable = ['ftth_layer_id', 'type', 'code', 'name', 'geometry_type', 'geometry', 'latitude', 'longitude',
         'min_lat', 'max_lat', 'min_lng', 'max_lng', 'color', 'status', 'total_ports', 'reserved_ports', 'splitter',
         'service_radius_m', 'length_m', 'address', 'notes', 'source_fingerprint', 'created_by', 'updated_by',
-        'network_level', 'feeder_no', 'street', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
+        'network_level', 'feeder_no', 'strand_no', 'street', 'parent_id', 'brand', 'model', 'datasheet_url', 'cable_type', 'fiber_count', 'slack_m',
         'splice_capacity', 'splices_used', 'installed_at', 'mounting',
         'ftth_project_id', 'poles', 'from_element_id', 'to_element_id', 'gps_accuracy_m', 'captured_with', 'checked_at', 'checked_by',
         'condition', 'condition_notes', 'power_dbm', 'power_level', 'power_at'];
@@ -70,11 +70,20 @@ class FtthElement extends Model
     {
         return ['geometry' => 'array', 'latitude' => 'float', 'longitude' => 'float', 'total_ports' => 'integer',
             'reserved_ports' => 'integer', 'service_radius_m' => 'integer', 'length_m' => 'integer',
-            'fiber_count' => 'integer', 'feeder_no' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date', 'checked_at' => 'datetime', 'power_at' => 'datetime', 'power_dbm' => 'float',
+            'fiber_count' => 'integer', 'feeder_no' => 'integer', 'strand_no' => 'integer', 'slack_m' => 'integer', 'splice_capacity' => 'integer', 'splices_used' => 'integer', 'installed_at' => 'date', 'checked_at' => 'datetime', 'power_at' => 'datetime', 'power_dbm' => 'float',
             'poles' => 'array', 'gps_accuracy_m' => 'integer'];
     }
 
     /** 2.40 · Calle del elemento: la indicada, o la primera parte de la dirección (hasta la coma). */
+    /** 2.41 · Tipos que llevan el color del hilo que los alimenta. */
+    public const STRAND_TYPES = ['nap', 'splitter'];
+
+    /** [nombre, hex] del hilo que alimenta esta NAP o splitter (null si no tiene). */
+    public function strandColor(): ?array
+    {
+        return $this->strand_no ? self::fiberColor((int) $this->strand_no) : null;
+    }
+
     public function streetName(): ?string
     {
         $s = trim((string) ($this->street ?: strtok((string) $this->address, ',')));

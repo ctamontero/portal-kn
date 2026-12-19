@@ -19,16 +19,23 @@
     function svg(w, h, body) {
         return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' + body + '</svg>';
     }
+    // 2.41 · insignia con el color (y número) del hilo que alimenta la caja
+    function badge(n, x, y) {
+        if (!n) { return ''; }
+        var c = color(n)[1], dark = ['#f5f5f5', '#fdd835', '#26c6da', '#90a4ae', '#f06292'].indexOf(c) >= 0;
+        return '<circle cx="' + x + '" cy="' + y + '" r="6.2" fill="' + c + '" stroke="#263238" stroke-width="1.2"/>' +
+            '<text x="' + x + '" y="' + (y + 2.6) + '" text-anchor="middle" font-family="Arial" font-size="7" font-weight="bold" fill="' + (dark ? '#263238' : '#fff') + '">' + n + '</text>';
+    }
     // Caja NAP: caja gris con tapa, borde del color de su ocupación y los puertos abajo.
-    function napSvg(state, faded) {
+    function napSvg(state, faded, n) {
         var c = PORT[state] || PORT.none;
         var ports = '';
         for (var i = 0; i < 4; i++) { ports += '<rect x="' + (7 + i * 5) + '" y="18.5" width="3" height="3" rx=".6" fill="#37474f"/>'; }
-        return svg(32, 28, '<g opacity="' + (faded ? 0.45 : 1) + '">' +
+        return svg(38, 28, '<g opacity="' + (faded ? 0.45 : 1) + '">' +
             '<path d="M16 1v4" stroke="#455a64" stroke-width="2"/>' +
             '<rect x="3" y="5" width="26" height="19" rx="3" fill="#eceff1" stroke="' + c + '" stroke-width="2.6"/>' +
             '<rect x="3" y="5" width="26" height="5" rx="2" fill="' + c + '"/>' +
-            '<text x="16" y="16.5" text-anchor="middle" font-family="Arial" font-size="6.5" font-weight="bold" fill="#263238">NAP</text>' + ports + '</g>');
+            '<text x="16" y="16.5" text-anchor="middle" font-family="Arial" font-size="6.5" font-weight="bold" fill="#263238">NAP</text>' + ports + badge(n, 30, 7) + '</g>');
     }
     // Caja de empalme (mufa): cierre cilíndrico con bandas y fibras entrando por ambos lados.
     function spliceSvg(faded) {
@@ -39,11 +46,11 @@
             '<text x="18" y="13.6" text-anchor="middle" font-family="Arial" font-size="6.5" font-weight="bold" fill="#fff">E</text></g>');
     }
     // Splitter: un hilo entra y se reparte.
-    function splitterSvg(faded) {
-        return svg(28, 24, '<g opacity="' + (faded ? 0.45 : 1) + '">' +
+    function splitterSvg(faded, n) {
+        return svg(34, 24, '<g opacity="' + (faded ? 0.45 : 1) + '">' +
             '<path d="M3 12h6" stroke="#00695c" stroke-width="2"/>' +
             '<path d="M9 4.5 23 9v6L9 19.5z" fill="#00897b" stroke="#004d40" stroke-width="1.4"/>' +
-            '<path d="M23 9.5h3M23 12h3M23 14.5h3" stroke="#004d40" stroke-width="1.4"/></g>');
+            '<path d="M23 9.5h3M23 12h3M23 14.5h3" stroke="#004d40" stroke-width="1.4"/>' + badge(n, 27, 6.5) + '</g>');
     }
     // Caja de distribución: como la NAP, en azul y más alta.
     function distSvg(faded) {
@@ -55,11 +62,11 @@
     }
 
     /** Icono de Leaflet para el tipo (null si el tipo no tiene icono propio). */
-    function icon(type, state, faded) {
+    function icon(type, state, faded, strand) {
         var html, size;
-        if (type === 'nap') { html = napSvg(state, faded); size = [32, 28]; }
+        if (type === 'nap') { html = napSvg(state, faded, strand); size = [38, 28]; }
         else if (type === 'mufa') { html = spliceSvg(faded); size = [36, 22]; }
-        else if (type === 'splitter') { html = splitterSvg(faded); size = [28, 24]; }
+        else if (type === 'splitter') { html = splitterSvg(faded, strand); size = [34, 24]; }
         else if (type === 'distribucion') { html = distSvg(faded); size = [30, 30]; }
         else { return null; }
         return L.divIcon({ className: 'ftth-sym', html: html, iconSize: size, iconAnchor: [size[0] / 2, size[1] / 2], tooltipAnchor: [0, -size[1] / 2] });
@@ -119,6 +126,23 @@
         }
         return made;
     }
+    /** 2.41 · Troncal (feeder): negra con una línea blanca al centro. */
+    function feeder(into, latlngs, label) {
+        into.addLayer(L.polyline(latlngs, { color: '#111111', weight: 7, opacity: 1, lineCap: 'butt' }));
+        var w = L.polyline(latlngs, { color: '#ffffff', weight: 1.6, opacity: 1, lineCap: 'butt' });
+        w.bindTooltip(label, { sticky: true });
+        into.addLayer(w);
+        return w;
+    }
+    /** 2.41 · El tramo que alimenta un splitter o una NAP va del color de su hilo. */
+    function strandLine(into, latlngs, n, label) {
+        var c = color(n);
+        into.addLayer(L.polyline(latlngs, { color: '#263238', weight: 6.5, opacity: 0.7 }));
+        var l = L.polyline(latlngs, { color: c[1], weight: 4, opacity: 1 });
+        l.bindTooltip(label + ' · hilo ' + n + ' (' + c[0] + ')', { sticky: true });
+        into.addLayer(l);
+        return l;
+    }
     var STATUS = { f: 'libre', u: 'en uso', r: 'reservado', d: 'dañado' };
     function statusText(statuses, n) {
         var s = statuses && statuses[n];
@@ -126,5 +150,5 @@
         return ' · ' + (STATUS[s[0]] || s[0]) + (s[1] ? ' → ' + s[1] : '');
     }
 
-    window.FtthSymbols = { TIA: TIA, color: color, perTube: perTube, icon: icon, bundle: bundle, offset: offset, PORT: PORT };
+    window.FtthSymbols = { TIA: TIA, color: color, perTube: perTube, icon: icon, bundle: bundle, feeder: feeder, strandLine: strandLine, offset: offset, PORT: PORT };
 })();

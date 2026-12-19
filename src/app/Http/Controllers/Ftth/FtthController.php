@@ -421,6 +421,7 @@ class FtthController extends Controller
             // 2.16 · datos técnicos para el expediente
             'network_level' => ['nullable', Rule::in(array_keys(FtthElement::LEVELS))],
             'feeder_no' => ['nullable', 'integer', 'min:1', 'max:48'],   // 2.40 · troncal (feeder)
+            'strand_no' => ['nullable', 'integer', 'min:1', 'max:144'],   // 2.41 · hilo (color) de la NAP o splitter
             'street' => ['nullable', 'string', 'max:160'],
             'parent_id' => ['nullable', 'integer', 'exists:ftth_elements,id'],
             'brand' => ['nullable', 'string', 'max:80'],

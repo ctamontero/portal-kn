@@ -128,6 +128,7 @@ input[type=month],input[type=time]{padding:8px 10px;border:1px solid #c9d2e1;bor
 .ftth-row{display:flex;align-items:center;gap:6px;margin:3px 0}.ftth-row input{margin:0}
 /* 2.40 · iconos FTTH y leyenda de colores de hilos */
 .ftth-sym{background:none;border:0}.ftth-sym svg{display:block;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45))}
+.ftth-strand-pick label{cursor:pointer}.ftth-strand-pick input{margin:0 3px 0 0}
 .ftth-hilo{display:inline-flex;align-items:center;gap:3px;margin:0 8px 3px 0;white-space:nowrap}.ftth-hilo i{display:inline-block;width:16px;height:5px;border-radius:2px;border:1px solid #607d8b}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle;margin:0 2px 0 6px}
 .ftth-ports{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}

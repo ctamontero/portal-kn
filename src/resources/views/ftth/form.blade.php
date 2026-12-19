@@ -55,6 +55,15 @@
                     <div class="muted small">{{ $troncales ? 'Solo para tramos de nivel troncal; fija los hilos.' : 'Configure las troncales en Ajustes del mapa.' }}</div></div>
                 <div class="field f-cable"><label>Reserva / cocas (m)</label><input type="number" min="0" max="5000" name="slack_m" id="f-slack" value="{{ old('slack_m', $element->slack_m) }}"></div>
                 <div class="field f-cable"><label>Fibra del tramo</label><div class="small" id="f-length" style="padding-top:8px">{{ $element->length_m ? number_format($element->length_m).' m medidos' : 'se calcula al dibujar' }}</div></div>
+                {{-- 2.41 · hilo (color) que alimenta la NAP o el splitter --}}
+                @php($hUsed = $element->exists ? (app(\App\Domain\Ftth\FtthService::class)->strandSiblings($element) ?? collect())->keyBy('strand_no') : collect())
+                <div class="field f-strand"><label>Hilo que la alimenta (color)</label><select name="strand_no">
+                    <option value="">Automático (el primero libre)</option>
+                    @for ($h = 1; $h <= 24; $h++)
+                        @php($hc = \App\Models\FtthElement::fiberColor($h))
+                        <option value="{{ $h }}" @selected((int) old('strand_no', $element->strand_no) === $h) @disabled($hUsed->has($h))>Hilo {{ $h }} · {{ $hc[0] }}{{ $h > 12 ? ' (tubo 2)' : '' }}{{ $hUsed->has($h) ? ' — lo usa '.$hUsed[$h]->label() : '' }}</option>
+                    @endfor</select>
+                    <div class="muted small">Entre las cajas que cuelgan del mismo elemento (o del mismo despliegue) no se repite.</div></div>
                 <div class="field f-box"><label>Montaje</label><select name="mounting"><option value="">—</option>
                     @foreach (\App\Models\FtthElement::MOUNTINGS as $k => $v)<option value="{{ $k }}" @selected(old('mounting', $element->mounting) === $k)>{{ $v }}</option>@endforeach</select></div>
                 <div class="field f-box"><label>Fecha de instalación</label><input type="date" name="installed_at" value="{{ old('installed_at', $element->installed_at?->toDateString()) }}" max="{{ today()->toDateString() }}"></div>
@@ -94,6 +103,7 @@
         document.getElementById('f-ports').hidden = !(type.value === 'nap' || type.value === 'splitter' || type.value === 'olt' || type.value === 'distribucion');
         document.querySelectorAll('.f-cable').forEach(function (el) { el.hidden = g !== 'LineString'; });
         document.querySelectorAll('.f-box').forEach(function (el) { el.hidden = g === 'LineString' || g === 'Polygon'; });
+        document.querySelectorAll('.f-strand').forEach(function (el) { el.hidden = !(type.value === 'nap' || type.value === 'splitter'); });
         document.querySelectorAll('.f-splice').forEach(function (el) { el.hidden = !(type.value === 'mufa' || type.value === 'distribucion' || type.value === 'olt'); });
         if (window.ftthEditShape) { window.ftthEditShape(g); }
         document.getElementById('f-map-help').hidden = shape;
