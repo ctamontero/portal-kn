@@ -1,53 +1,16 @@
 <?php
 
 use App\Http\Controllers\Admin\AuditController;
-use App\Http\Controllers\Admin\DeviceController;
-use App\Http\Controllers\Admin\ReadinessController;
 use App\Http\Controllers\Admin\RoleController;
-use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\Attendance\AttendanceController;
-use App\Http\Controllers\Attendance\AttendanceSettingsController;
-use App\Http\Controllers\Attendance\PerformanceController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
-use App\Http\Controllers\Cash\DailyClosingController;
-use App\Http\Controllers\Cash\ShiftOpeningController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\Fleet\FleetController;
-use App\Http\Controllers\Fleet\FleetExpenseController;
-use App\Http\Controllers\Fleet\MyVehicleController;
-use App\Http\Controllers\Ftth\DossierController;
-use App\Http\Controllers\Ftth\FtthController;
-use App\Http\Controllers\Ftth\FtthDashboardController;
-use App\Http\Controllers\Ftth\FtthReportController;
-use App\Http\Controllers\Ftth\FtthSurveyController;
-use App\Http\Controllers\Ftth\NapCheckController;
-use App\Http\Controllers\Ftth\NetworkController;
-use App\Http\Controllers\Ftth\OrderFtthController;
-use App\Http\Controllers\Library\KbController;
-use App\Http\Controllers\Library\LibraryController;
-use App\Http\Controllers\Messaging\MailSettingsController;
-use App\Http\Controllers\Messaging\WhatsAppController;
-use App\Http\Controllers\Migration\MigrationController;
-use App\Http\Controllers\Mobile\MobileWebLoginController;
-use App\Http\Controllers\Orders\BrigadeController;
 use App\Http\Controllers\Orders\DomispSettingsController;
-use App\Http\Controllers\Orders\OrderBoardController;
 use App\Http\Controllers\Orders\WorkOrderController;
 use App\Http\Controllers\People\EmployeeController;
-use App\Http\Controllers\People\EmployeePayslipController;
 use App\Http\Controllers\People\MyProfileController;
-use App\Http\Controllers\SelfService\AccountController;
-use App\Http\Controllers\SelfService\IncidentController;
-use App\Http\Controllers\SelfService\LeaveAdminController;
-use App\Http\Controllers\SelfService\LeaveLetterController;
-use App\Http\Controllers\SelfService\MyAttendanceController;
-use App\Http\Controllers\Site\PublicSiteController;
-use App\Http\Controllers\Site\SiteAdminController;
 use App\Http\Controllers\Tracking\LocationController;
-use App\Http\Controllers\Tracking\RouteController;
-use App\Models\LibraryDocument;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -56,12 +19,12 @@ Route::middleware('guest')->group(function () {
 });
 
 // 2.25 · La app Kamsys Agents abre páginas del portal (registro de la red) con un enlace firmado de un solo uso
-Route::get('/m/entrar', [MobileWebLoginController::class, 'enter'])
+Route::get('/m/entrar', [\App\Http\Controllers\Mobile\MobileWebLoginController::class, 'enter'])
     ->middleware(['signed', 'throttle:20,1,app-web-login'])->name('mobile.web-login');
 
 // 2.11 · Fase 10: sitio público (sin iniciar sesión)
 Route::prefix('sitio')->name('site.')->group(function () {
-    $p = PublicSiteController::class;
+    $p = \App\Http\Controllers\Site\PublicSiteController::class;
     Route::get('/', [$p, 'home'])->name('home');
     Route::post('/cobertura', [$p, 'coverage'])->middleware('throttle:30,1,site-coverage')->name('coverage');
     Route::post('/solicitud', [$p, 'submit'])->middleware(['throttle:5,1,site-request', 'throttle:20,1440,site-request-day'])->name('submit');
@@ -76,7 +39,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/cuenta/mi-ficha', MyProfileController::class)->name('my-profile');
     // 2.6 · Mi cuenta: volantes, permisos/vacaciones e incidentes propios (todo usuario activo)
     Route::prefix('cuenta')->name('account.')->group(function () {
-        $a = AccountController::class;
+        $a = \App\Http\Controllers\SelfService\AccountController::class;
         Route::get('/volantes', [$a, 'payslips'])->name('payslips');
         Route::get('/volantes/{payslip}', [$a, 'payslip'])->whereNumber('payslip')->name('payslip');
         Route::get('/volantes/anterior/{entry}', [$a, 'legacyPayslip'])->whereNumber('entry')->name('payslip.legacy');
@@ -84,19 +47,19 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/permisos', [$a, 'storeLeave'])->middleware('throttle:20,1,web-leave')->name('leave.store');
         Route::put('/permisos/{leave}/cancelar', [$a, 'cancelLeave'])->whereNumber('leave')->name('leave.cancel');
         // 2.16 · cartas de vacaciones en PDF (solo las propias)
-        Route::get('/permisos/{leave}/carta/{kind}', [LeaveLetterController::class, 'own'])
+        Route::get('/permisos/{leave}/carta/{kind}', [\App\Http\Controllers\SelfService\LeaveLetterController::class, 'own'])
             ->whereNumber('leave')->whereIn('kind', ['solicitud', 'respuesta'])->name('leave.letter');
     });
     // 2.9 · Flotilla
-    Route::get('/cuenta/vehiculo', [MyVehicleController::class, 'show'])->name('account.vehicle');
-    Route::post('/cuenta/vehiculo/combustible', [MyVehicleController::class, 'fuel'])->middleware('throttle:20,1,web-fuel')->name('account.vehicle.fuel');
-    Route::post('/flotilla/combustible/leer', [FleetExpenseController::class, 'read'])->middleware('throttle:10,1,web-fuel-read')->name('fleet.fuel.read');
-    Route::post('/cuenta/vehiculo/inspeccion', [MyVehicleController::class, 'inspect'])->middleware('throttle:20,1,web-inspection')->name('account.vehicle.inspect');
-    Route::get('/flotilla/archivo/{kind}/{id}/{n?}', [FleetController::class, 'file'])
+    Route::get('/cuenta/vehiculo', [\App\Http\Controllers\Fleet\MyVehicleController::class, 'show'])->name('account.vehicle');
+    Route::post('/cuenta/vehiculo/combustible', [\App\Http\Controllers\Fleet\MyVehicleController::class, 'fuel'])->middleware('throttle:20,1,web-fuel')->name('account.vehicle.fuel');
+    Route::post('/flotilla/combustible/leer', [\App\Http\Controllers\Fleet\FleetExpenseController::class, 'read'])->middleware('throttle:10,1,web-fuel-read')->name('fleet.fuel.read');
+    Route::post('/cuenta/vehiculo/inspeccion', [\App\Http\Controllers\Fleet\MyVehicleController::class, 'inspect'])->middleware('throttle:20,1,web-inspection')->name('account.vehicle.inspect');
+    Route::get('/flotilla/archivo/{kind}/{id}/{n?}', [\App\Http\Controllers\Fleet\FleetController::class, 'file'])
         ->whereIn('kind', ['combustible', 'mantenimiento', 'documento', 'inspeccion'])->whereNumber('id')->whereNumber('n')->name('fleet.file');
     Route::prefix('flotilla')->name('fleet.')->group(function () {
-        $f = FleetController::class;
-        $x = FleetExpenseController::class;
+        $f = \App\Http\Controllers\Fleet\FleetController::class;
+        $x = \App\Http\Controllers\Fleet\FleetExpenseController::class;
         Route::middleware('permission:fleet.view')->group(function () use ($f, $x) {
             Route::get('/', [$f, 'index'])->name('index');
             Route::get('/vehiculos/{vehicle}', [$f, 'show'])->whereNumber('vehicle')->name('show');
@@ -125,7 +88,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // 2.22 · Apertura de turno: ponches del ponchador y pase de lista
     Route::prefix('abrir-turno')->name('cash.shift')->middleware('permission:shift.open')->group(function () {
-        $t = ShiftOpeningController::class;
+        $t = \App\Http\Controllers\Cash\ShiftOpeningController::class;
         Route::get('/', [$t, 'index'])->name('');
         Route::post('/', [$t, 'open'])->name('.open');
         Route::post('/ponchador', [$t, 'pull'])->middleware('throttle:6,1,shift-clock')->name('.pull');
@@ -139,7 +102,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // 2.14 · Cierre diario de caja (el SICF lo trae para conciliar)
     Route::prefix('cierre-diario')->name('cash.')->group(function () {
-        $c = DailyClosingController::class;
+        $c = \App\Http\Controllers\Cash\DailyClosingController::class;
         Route::get('/', [$c, 'index'])->middleware('permission:closing.manage')->name('closing');
         Route::post('/', [$c, 'save'])->middleware('permission:closing.manage')->name('closing.save');
         Route::put('/reabrir', [$c, 'reopen'])->middleware('permission:closing.manage')->name('closing.reopen');
@@ -156,9 +119,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // 2.24 · KB: base de conocimiento (guías, videos, manuales y políticas), según el puesto
     Route::prefix('kb')->name('kb.')->group(function () {
-        $k = KbController::class;
+        $k = \App\Http\Controllers\Library\KbController::class;
         Route::get('/', [$k, 'index'])->name('index');
-        Route::get('/seccion/{section}', [$k, 'section'])->whereIn('section', array_keys(LibraryDocument::SECTIONS))->name('section');
+        Route::get('/seccion/{section}', [$k, 'section'])->whereIn('section', array_keys(\App\Models\LibraryDocument::SECTIONS))->name('section');
         Route::get('/guia/{document}', [$k, 'guide'])->whereNumber('document')->name('guide');
         Route::get('/guia/{document}/video', [$k, 'video'])->whereNumber('document')->name('video');
         Route::get('/guia/{document}/imagen/{asset}', [$k, 'asset'])->whereNumber(['document', 'asset'])->name('asset');
@@ -174,7 +137,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // 2.11 · Fase 8: Biblioteca (cada quien ve lo que le toca)
     Route::prefix('biblioteca')->name('library.')->group(function () {
-        $l = LibraryController::class;
+        $l = \App\Http\Controllers\Library\LibraryController::class;
         Route::get('/', [$l, 'index'])->name('index');
         Route::get('/{document}', [$l, 'show'])->whereNumber('document')->name('show');
         Route::get('/{document}/archivo', [$l, 'download'])->whereNumber('document')->name('download');
@@ -191,23 +154,23 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // 2.11 · Fase 8: WhatsApp
     Route::prefix('integraciones/whatsapp')->name('integrations.whatsapp')->middleware('permission:integrations.manage')->group(function () {
-        $w = WhatsAppController::class;
+        $w = \App\Http\Controllers\Messaging\WhatsAppController::class;
         Route::get('/', [$w, 'settings'])->name('');
         Route::put('/', [$w, 'update'])->name('.update');
         Route::put('/plantillas', [$w, 'templates'])->name('.templates');
         Route::post('/probar', [$w, 'test'])->middleware('throttle:6,1,whatsapp-test')->name('.test');
     });
-    Route::post('/ordenes/{order}/whatsapp', [WhatsAppController::class, 'order'])
+    Route::post('/ordenes/{order}/whatsapp', [\App\Http\Controllers\Messaging\WhatsAppController::class, 'order'])
         ->whereNumber('order')->middleware(['permission:orders.view', 'throttle:30,1,whatsapp-order'])->name('orders.whatsapp');
 
     // 2.11 · Fase 10: administración del sitio y solicitudes
     Route::prefix('sitio-admin')->name('site.')->group(function () {
-        $a = SiteAdminController::class;
+        $a = \App\Http\Controllers\Site\SiteAdminController::class;
         Route::middleware('permission:site.requests')->group(function () use ($a) {
             Route::get('/solicitudes', [$a, 'requests'])->name('requests.index');
             Route::get('/solicitudes/{siteRequest}', [$a, 'show'])->whereNumber('siteRequest')->name('requests.show');
             Route::put('/solicitudes/{siteRequest}', [$a, 'update'])->whereNumber('siteRequest')->name('requests.update');
-            Route::post('/solicitudes/{siteRequest}/whatsapp', [WhatsAppController::class, 'siteRequest'])
+            Route::post('/solicitudes/{siteRequest}/whatsapp', [\App\Http\Controllers\Messaging\WhatsAppController::class, 'siteRequest'])
                 ->whereNumber('siteRequest')->middleware('throttle:30,1,whatsapp-site')->name('requests.whatsapp');
         });
         Route::middleware('permission:site.manage')->group(function () use ($a) {
@@ -218,20 +181,20 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // 2.11 · Fase 9: migración del portal anterior
     Route::middleware('permission:migration.run')->group(function () {
-        Route::get('/migracion', [MigrationController::class, 'index'])->name('migration.index');
+        Route::get('/migracion', [\App\Http\Controllers\Migration\MigrationController::class, 'index'])->name('migration.index');
         // 2.15 · lista para producción (solo lectura)
-        Route::get('/produccion', ReadinessController::class)->name('admin.readiness');
-        Route::post('/migracion', [MigrationController::class, 'run'])->middleware('throttle:10,1,migration')->name('migration.run');
-        Route::get('/migracion/sicf/{what}', [MigrationController::class, 'export'])->whereIn('what', ['nomina', 'cierres'])->name('migration.export');
+        Route::get('/produccion', \App\Http\Controllers\Admin\ReadinessController::class)->name('admin.readiness');
+        Route::post('/migracion', [\App\Http\Controllers\Migration\MigrationController::class, 'run'])->middleware('throttle:10,1,migration')->name('migration.run');
+        Route::get('/migracion/sicf/{what}', [\App\Http\Controllers\Migration\MigrationController::class, 'export'])->whereIn('what', ['nomina', 'cierres'])->name('migration.export');
     });
 
     // 2.10 · Mapa FTTH
     Route::prefix('ftth')->name('ftth.')->group(function () {
-        $m = FtthController::class;
-        $n = NetworkController::class;
+        $m = \App\Http\Controllers\Ftth\FtthController::class;
+        $n = \App\Http\Controllers\Ftth\NetworkController::class;
         // 2.38 · reportes FTTH de los técnicos (desde la factibilidad en la app)
         Route::middleware('permission:ftth.reports')->group(function () {
-            $fr = FtthReportController::class;
+            $fr = \App\Http\Controllers\Ftth\FtthReportController::class;
             Route::get('/reportes', [$fr, 'index'])->name('reports');
             Route::get('/reportes/{report}', [$fr, 'show'])->whereNumber('report')->name('reports.show');
             Route::get('/reportes/{report}/foto', [$fr, 'photo'])->whereNumber('report')->name('reports.photo');
@@ -240,13 +203,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
         // 2.35 · revisiones de cajas NAP hechas por los técnicos al cerrar órdenes (diferencias con lo registrado)
         Route::middleware('permission:ftth.manage')->group(function () {
-            $nc = NapCheckController::class;
+            $nc = \App\Http\Controllers\Ftth\NapCheckController::class;
             Route::get('/revisiones-nap', [$nc, 'index'])->name('nap-checks');
             Route::put('/revisiones-nap/{check}/resuelta', [$nc, 'resolve'])->whereNumber('check')->name('nap-checks.resolve');
             Route::put('/puertos/{port}/liberar', [$nc, 'release'])->whereNumber('port')->name('ports.release');
         });
         // 2.27 · Dashboard FTTH (documentación + registro en la red)
-        $d = FtthDashboardController::class;
+        $d = \App\Http\Controllers\Ftth\FtthDashboardController::class;
         // 2.28 · solo superusuarios y gerencia (ftth.dashboard); los técnicos usan Mapa FTTH y el mapeo
         Route::middleware('permission:ftth.dashboard')->group(function () use ($d) {
             Route::get('/dashboard', [$d, 'index'])->name('dashboard');
@@ -284,7 +247,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/despliegues/{project}/elementos', [$n, 'assign'])->whereNumber('project')->name('projects.assign');
         });
         // 2.28 · «Elementos y Recorridos FTTH» (carpeta de Mapa FTTH) y «Mapeo de elementos FTTH» (app)
-        $sv = FtthSurveyController::class;
+        $sv = \App\Http\Controllers\Ftth\FtthSurveyController::class;
         Route::middleware('permission:ftth.view|ftth.survey|ftth.dashboard')->group(function () use ($sv) {
             Route::get('/recorridos', [$sv, 'index'])->name('surveys.index');
             Route::get('/recorridos/{survey}', [$sv, 'show'])->whereNumber('survey')->name('surveys.show');
@@ -324,26 +287,26 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/importar/{token}', [$m, 'preview'])->whereUuid('token')->name('import.preview');
             Route::post('/importar/{token}', [$m, 'import'])->whereUuid('token')->name('import.confirm');
             // 2.16 · expediente técnico para el INDOTEL
-            Route::get('/expediente', [DossierController::class, 'show'])->name('dossier');
-            Route::put('/expediente', [DossierController::class, 'save'])->name('dossier.save');
-            Route::get('/expediente/descargar', [DossierController::class, 'download'])->middleware('throttle:10,1,ftth-dossier')->name('dossier.download');
+            Route::get('/expediente', [\App\Http\Controllers\Ftth\DossierController::class, 'show'])->name('dossier');
+            Route::put('/expediente', [\App\Http\Controllers\Ftth\DossierController::class, 'save'])->name('dossier.save');
+            Route::get('/expediente/descargar', [\App\Http\Controllers\Ftth\DossierController::class, 'download'])->middleware('throttle:10,1,ftth-dossier')->name('dossier.download');
         });
     });
 
     // 2.7 · Mi asistencia (todo usuario con ficha)
-    Route::get('/cuenta/asistencia', [MyAttendanceController::class, 'index'])->name('account.attendance');
-    Route::post('/cuenta/asistencia', [MyAttendanceController::class, 'store'])->middleware('throttle:10,1,web-attendance')->name('account.attendance.mark');
+    Route::get('/cuenta/asistencia', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'index'])->name('account.attendance');
+    Route::post('/cuenta/asistencia', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'store'])->middleware('throttle:10,1,web-attendance')->name('account.attendance.mark');
     // 2.22 · aviso de ponche tarde: el técnico lo marca como leído
-    Route::put('/cuenta/aviso-ponche/{warning}', [MyAttendanceController::class, 'acknowledge'])->whereNumber('warning')->name('account.late-punch.ack');
+    Route::put('/cuenta/aviso-ponche/{warning}', [\App\Http\Controllers\SelfService\MyAttendanceController::class, 'acknowledge'])->whereNumber('warning')->name('account.late-punch.ack');
 
     // 2.15 · recorrido del técnico (mapa por tiempo, paradas, visita guiada KML y video)
-    Route::get('/personal/empleados/{employee}/recorrido', RouteController::class)
+    Route::get('/personal/empleados/{employee}/recorrido', \App\Http\Controllers\Tracking\RouteController::class)
         ->whereNumber('employee')->middleware('permission:locations.view')->name('people.employees.route');
 
     // 2.7 · Personal → Asistencia y Desempeño
     Route::prefix('personal/asistencia')->name('attendance.')->group(function () {
-        $c = AttendanceController::class;
-        $s = AttendanceSettingsController::class;
+        $c = \App\Http\Controllers\Attendance\AttendanceController::class;
+        $s = \App\Http\Controllers\Attendance\AttendanceSettingsController::class;
         Route::middleware('permission:attendance.view')->group(function () use ($c) {
             Route::get('/', [$c, 'today'])->name('today');
             Route::get('/mes', [$c, 'month'])->name('month');
@@ -374,10 +337,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/ponchador', [$s, 'clock'])->name('clock.update');
         });
     });
-    Route::get('/personal/desempeno', PerformanceController::class)->middleware('permission:performance.view')->name('performance');
+    Route::get('/personal/desempeno', \App\Http\Controllers\Attendance\PerformanceController::class)->middleware('permission:performance.view')->name('performance');
 
     Route::prefix('incidentes')->name('incidents.')->group(function () {
-        $i = IncidentController::class;
+        $i = \App\Http\Controllers\SelfService\IncidentController::class;
         Route::get('/', [$i, 'index'])->middleware('permission:incidents.view|incidents.view_sensitive')->name('index');
         Route::get('/mios', [$i, 'mine'])->name('mine');
         Route::get('/nuevo', [$i, 'create'])->name('create');
@@ -396,7 +359,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::prefix('personal')->name('people.')->group(function () {
         // 2.29 · comprobantes de pago de todos los empleados (superusuarios y gerencia con el permiso)
         Route::middleware(['permission:payroll.payslips', 'throttle:60,1,payroll-payslips'])->group(function () {
-            $ps = EmployeePayslipController::class;
+            $ps = \App\Http\Controllers\People\EmployeePayslipController::class;
             Route::get('/comprobantes', [$ps, 'index'])->name('payslips.index');
             Route::get('/comprobantes/imprimir', [$ps, 'batch'])->name('payslips.batch');
             Route::get('/empleados/{employee}/comprobantes', [$ps, 'employee'])->whereNumber('employee')->name('payslips.employee');
@@ -425,10 +388,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     });
 
     Route::prefix('personal/solicitudes')->name('people.leave.')->middleware('permission:leave.approve')->group(function () {
-        Route::get('/', [LeaveAdminController::class, 'index'])->name('index');
-        Route::put('/{leave}', [LeaveAdminController::class, 'decide'])->whereNumber('leave')->name('decide');
-        Route::put('/{leave}/fechas', [LeaveAdminController::class, 'reschedule'])->whereNumber('leave')->middleware('permission:leave.edit')->name('reschedule');
-        Route::get('/{leave}/carta/{kind}', [LeaveLetterController::class, 'office'])
+        Route::get('/', [\App\Http\Controllers\SelfService\LeaveAdminController::class, 'index'])->name('index');
+        Route::put('/{leave}', [\App\Http\Controllers\SelfService\LeaveAdminController::class, 'decide'])->whereNumber('leave')->name('decide');
+        Route::put('/{leave}/fechas', [\App\Http\Controllers\SelfService\LeaveAdminController::class, 'reschedule'])->whereNumber('leave')->middleware('permission:leave.edit')->name('reschedule');
+        Route::get('/{leave}/carta/{kind}', [\App\Http\Controllers\SelfService\LeaveLetterController::class, 'office'])
             ->whereNumber('leave')->whereIn('kind', ['solicitud', 'respuesta'])->name('letter');
     });
 
@@ -439,13 +402,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/sincronizar', [WorkOrderController::class, 'sync'])->middleware('permission:orders.manage')->name('sync');
         Route::get('/alertas', [WorkOrderController::class, 'alerts'])->middleware('permission:orders.manage')->name('alerts');
         // 2.34 · tablero en vivo de las órdenes en ejecución
-        Route::get('/tablero', [OrderBoardController::class, 'index'])->middleware('permission:orders.view')->name('board');
-        Route::get('/tablero/datos', [OrderBoardController::class, 'data'])->middleware('permission:orders.view')->name('board.data');
+        Route::get('/tablero', [\App\Http\Controllers\Orders\OrderBoardController::class, 'index'])->middleware('permission:orders.view')->name('board');
+        Route::get('/tablero/datos', [\App\Http\Controllers\Orders\OrderBoardController::class, 'data'])->middleware('permission:orders.view')->name('board.data');
         // 2.33 · brigadas del día
         Route::middleware('permission:orders.manage')->group(function () {
-            Route::get('/brigadas', [BrigadeController::class, 'index'])->name('brigades');
-            Route::put('/brigadas', [BrigadeController::class, 'save'])->name('brigades.save');
-            Route::post('/brigadas/copiar', [BrigadeController::class, 'copy'])->name('brigades.copy');
+            Route::get('/brigadas', [\App\Http\Controllers\Orders\BrigadeController::class, 'index'])->name('brigades');
+            Route::put('/brigadas', [\App\Http\Controllers\Orders\BrigadeController::class, 'save'])->name('brigades.save');
+            Route::post('/brigadas/copiar', [\App\Http\Controllers\Orders\BrigadeController::class, 'copy'])->name('brigades.copy');
         });
         Route::middleware('permission:orders.view|orders.own')->where(['order' => '[0-9]+'])->group(function () {
             Route::get('/{order}', [WorkOrderController::class, 'show'])->name('show');
@@ -463,10 +426,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/{order}/firma', [WorkOrderController::class, 'signatureImage'])->name('signature.show');
             Route::get('/{order}/constancia', [WorkOrderController::class, 'receipt'])->name('receipt');
             // 2.10 · NAP y puerto del cliente
-            Route::put('/{order}/ftth', [OrderFtthController::class, 'connect'])->name('ftth.connect');
-            Route::put('/{order}/ftth/liberar', [OrderFtthController::class, 'release'])->name('ftth.release');
+            Route::put('/{order}/ftth', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'connect'])->name('ftth.connect');
+            Route::put('/{order}/ftth/liberar', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'release'])->name('ftth.release');
             // 2.35 · actualizar la caja NAP al cerrar la orden
-            Route::post('/{order}/caja-nap', [NapCheckController::class, 'store'])->name('nap-check');
+            Route::post('/{order}/caja-nap', [\App\Http\Controllers\Ftth\NapCheckController::class, 'store'])->name('nap-check');
         });
         Route::middleware('permission:orders.manage')->where(['order' => '[0-9]+'])->group(function () {
             Route::put('/{order}/asignar', [WorkOrderController::class, 'assign'])->name('assign');
@@ -488,7 +451,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     // 2.39 · Servidor de correo (SMTP) para comprobantes de pago, cierres y avisos
     Route::prefix('integraciones/correo')->name('integrations.mail')->middleware('permission:integrations.manage')->group(function () {
-        $m = MailSettingsController::class;
+        $m = \App\Http\Controllers\Messaging\MailSettingsController::class;
         Route::get('/', [$m, 'edit'])->name('');
         Route::put('/', [$m, 'update'])->name('.update');
         Route::post('/probar', [$m, 'test'])->middleware('throttle:6,1,mail-test')->name('.test');
@@ -496,15 +459,15 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::prefix('admin')->name('admin.')->group(function () {
         // 2.30 · Configuraciones: todo lo configurable en un solo lugar (cada parte con su permiso)
-        Route::get('/configuraciones', [SettingsController::class, 'index'])->name('settings');
+        Route::get('/configuraciones', [\App\Http\Controllers\Admin\SettingsController::class, 'index'])->name('settings');
         Route::middleware('permission:attendance.manage')->group(function () {
-            Route::get('/configuraciones/apertura-de-turno', [SettingsController::class, 'shift'])->name('settings.shift');
-            Route::put('/configuraciones/apertura-de-turno', [SettingsController::class, 'updateShift'])->name('settings.shift.update');
+            Route::get('/configuraciones/apertura-de-turno', [\App\Http\Controllers\Admin\SettingsController::class, 'shift'])->name('settings.shift');
+            Route::put('/configuraciones/apertura-de-turno', [\App\Http\Controllers\Admin\SettingsController::class, 'updateShift'])->name('settings.shift.update');
         });
         // 2.32 · Órdenes y SLA: alerta «sin salir», recordatorios, horario laboral y firma del cliente por tipo
         Route::middleware('permission:integrations.manage')->group(function () {
-            Route::get('/configuraciones/ordenes', [SettingsController::class, 'orders'])->name('settings.orders');
-            Route::put('/configuraciones/ordenes', [SettingsController::class, 'updateOrders'])->name('settings.orders.update');
+            Route::get('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'orders'])->name('settings.orders');
+            Route::put('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'updateOrders'])->name('settings.orders.update');
         });
         Route::middleware('permission:users.view')->group(function () {
             Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');
@@ -530,8 +493,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/roles/{role}', [RoleController::class, 'edit'])->name('roles.edit');
         });
         Route::put('/roles/{role}', [RoleController::class, 'update'])->middleware('permission:roles.manage')->name('roles.update');
-        Route::get('/dispositivos', [DeviceController::class, 'index'])->middleware('permission:users.view')->name('devices.index');
-        Route::put('/dispositivos/{device}', [DeviceController::class, 'revoke'])->middleware('permission:users.manage')->name('devices.revoke');
+        Route::get('/dispositivos', [\App\Http\Controllers\Admin\DeviceController::class, 'index'])->middleware('permission:users.view')->name('devices.index');
+        Route::put('/dispositivos/{device}', [\App\Http\Controllers\Admin\DeviceController::class, 'revoke'])->middleware('permission:users.manage')->name('devices.revoke');
         Route::get('/auditoria', [AuditController::class, 'index'])->middleware('permission:audit.view')->name('audit.index');
         Route::get('/accesos', [AuditController::class, 'access'])->middleware('permission:audit.view')->name('audit.access');
     });
