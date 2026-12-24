@@ -73,7 +73,12 @@ class PayslipVacationTest extends TestCase
             ->assertSee('Neto depositado')->assertSee('38,957.58')->assertSee('<svg', false);
         Http::assertSent(fn ($r) => str_contains($r->url(), 'payslips/901?employee_id=57&part=vacaciones'));
 
-        // la oficina: ficha, impresión, PDF
+        // la oficina: ficha, impresión, PDF y envío (con el correo configurado)
+        $s = IntegrationSetting::for('mail');
+        $s->fill(['is_enabled' => true, 'config' => ['host' => 'smtp.kamsys.test', 'port' => 587, 'encryption' => 'tls', 'username' => 'nomina@kamsys.do',
+            'from_address' => 'nomina@kamsys.do', 'from_name' => 'Soluciones Liven']]);
+        $s->secret = 'clave-smtp';
+        $s->save();
         $this->actingAs($this->userWithRoles('superusuario'));
         $this->get(route('people.payslips.employee', $ana))->assertOk()->assertSee('Pago de vacaciones (14 días)')
             ->assertSee(route('people.payslips.show', ['employee' => $ana, 'payslip' => 901, 'parte' => 'vacaciones']), false)
@@ -93,11 +98,6 @@ class PayslipVacationTest extends TestCase
         $this->assertStringContainsString('901-VAC', $text);
 
         // por correo
-        $s = IntegrationSetting::for('mail');
-        $s->fill(['is_enabled' => true, 'config' => ['host' => 'smtp.kamsys.test', 'port' => 587, 'encryption' => 'tls', 'username' => 'nomina@kamsys.do',
-            'from_address' => 'nomina@kamsys.do', 'from_name' => 'Soluciones Liven']]);
-        $s->secret = 'clave-smtp';
-        $s->save();
         $this->post(route('people.payslips.send', [$ana, 'vacaciones', 901]))->assertSessionHasNoErrors();
         $row = PayslipMail::latest('id')->firstOrFail();
         $this->assertSame(['vacaciones', 'sent'], [$row->source, $row->status]);
