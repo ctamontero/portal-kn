@@ -4,6 +4,7 @@ namespace App\Http\Controllers\SelfService;
 
 use App\Domain\Identity\AccessControlException;
 use App\Domain\SelfService\LeaveService;
+use App\Domain\SelfService\LegacyPayslips;
 use App\Domain\SelfService\PayslipService;
 use App\Http\Controllers\Controller;
 use App\Models\LeaveRequest;
@@ -11,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 
 /** «Mi cuenta» (2.6): volantes de pago y solicitudes de permisos/vacaciones de cada persona. */
 class AccountController extends Controller
@@ -18,11 +20,11 @@ class AccountController extends Controller
     public function payslips(Request $request, PayslipService $payslips): View
     {
         return view('self-service.payslips', ['result' => $payslips->list($request->user()->employee),
-            'legacy' => app(\App\Domain\SelfService\LegacyPayslips::class)->list($request->user()->employee)]);
+            'legacy' => app(LegacyPayslips::class)->list($request->user()->employee)]);
     }
 
     /** 2.17 · Volante del portal anterior en PDF (solo los propios). */
-    public function legacyPayslip(Request $request, \App\Domain\SelfService\LegacyPayslips $legacy, int $entry): \Symfony\Component\HttpFoundation\Response
+    public function legacyPayslip(Request $request, LegacyPayslips $legacy, int $entry): Response
     {
         $employee = $request->user()->employee;
         $p = $legacy->find($employee, $entry);
@@ -35,7 +37,7 @@ class AccountController extends Controller
 
     public function payslip(Request $request, PayslipService $payslips, int $payslip): View
     {
-        $result = $payslips->show($request->user()->employee, $payslip);
+        $result = $payslips->show($request->user()->employee, $payslip, $request->query('parte'));
         abort_if($result['status'] === 'not_found', 404);
 
         return view('self-service.payslip', ['result' => $result, 'employee' => $request->user()->employee]);

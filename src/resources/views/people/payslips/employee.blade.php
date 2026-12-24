@@ -27,9 +27,10 @@
                 <td class="mono" style="text-align:right">{{ $p['gross'] !== null ? number_format((float) $p['gross'], 2) : '—' }}</td>
                 <td class="mono" style="text-align:right">{{ $p['deductions'] !== null ? number_format((float) $p['deductions'], 2) : '—' }}</td>
                 <td class="mono" style="text-align:right"><b>{{ $p['net'] !== null ? number_format((float) $p['net'], 2) : '—' }}</b></td>
-                <td style="white-space:nowrap"><a class="btn ghost sm" href="{{ route('people.payslips.show', [$employee, $p['id']]) }}">Ver e imprimir</a>
-                    <a class="btn ghost sm" href="{{ route('people.payslips.pdf', [$employee, $p['id']]) }}" target="_blank">PDF</a>
-                    @include('people.payslips._send', ['source' => 'sicf', 'ref' => $p['id'], 'small' => true])</td>
+                @php($ps = array_filter(['employee' => $employee, 'payslip' => $p['id'], 'parte' => $p['part'] ?? null]))
+                <td style="white-space:nowrap"><a class="btn ghost sm" href="{{ route('people.payslips.show', $ps) }}">Ver e imprimir</a>
+                    <a class="btn ghost sm" href="{{ route('people.payslips.pdf', $ps) }}" target="_blank">PDF</a>
+                    @include('people.payslips._send', ['source' => ($p['part'] ?? null) ? 'vacaciones' : 'sicf', 'ref' => $p['id'], 'small' => true])</td>
             </tr>
         @endforeach
     </table></div>

@@ -390,7 +390,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/empleados/{employee}/comprobantes/anterior/{entry}', [$ps, 'legacy'])->whereNumber(['employee', 'entry'])->name('payslips.legacy');
             // 2.39 · PDF electrónico (QR) y envío por correo, individual y masivo
             Route::get('/empleados/{employee}/comprobantes/{payslip}/pdf', [$ps, 'pdf'])->whereNumber(['employee', 'payslip'])->name('payslips.pdf');
-            Route::post('/empleados/{employee}/comprobantes/{source}/{ref}/correo', [$ps, 'send'])->whereNumber(['employee', 'ref'])->whereIn('source', ['sicf', 'anterior'])
+            Route::post('/empleados/{employee}/comprobantes/{source}/{ref}/correo', [$ps, 'send'])->whereNumber(['employee', 'ref'])->whereIn('source', ['sicf', 'anterior', 'vacaciones'])
                 ->middleware('throttle:30,1,payslip-mail')->name('payslips.send');
             Route::post('/comprobantes/correo', [$ps, 'sendBatch'])->middleware('throttle:6,1,payslip-mail-batch')->name('payslips.send-batch');
         });

@@ -21,9 +21,7 @@ use Illuminate\Support\Str;
  */
 class PayslipMailer
 {
-    public function __construct(private readonly PayslipService $sicf, private readonly LegacyPayslips $legacy, private readonly AuditLogger $audit)
-    {
-    }
+    public function __construct(private readonly PayslipService $sicf, private readonly LegacyPayslips $legacy, private readonly AuditLogger $audit) {}
 
     public static function emailFor(Employee $employee): ?string
     {
@@ -86,7 +84,7 @@ class PayslipMailer
                 continue;
             }
             $email = self::emailFor($e);
-            PayslipMail::create(['batch' => $batch, 'employee_id' => $e->id, 'source' => $source, 'payslip_ref' => (int) $head['id'],
+            PayslipMail::create(['batch' => $batch, 'employee_id' => $e->id, 'source' => ($head['part'] ?? null) === PayslipService::VACATION ? 'vacaciones' : $source, 'payslip_ref' => (int) $head['id'],
                 'period' => $period, 'concept' => EmployeePayslipController::periodLabel($head), 'net' => $head['net'] ?? null, 'email' => $email,
                 'status' => $email ? 'pending' : 'skipped', 'error' => $email ? null : 'El empleado no tiene correo en su ficha ni en su usuario.',
                 'requested_by' => $by->id]);
@@ -149,8 +147,8 @@ class PayslipMailer
             return $fail('El servidor de correo no está configurado (Configuraciones → Correo electrónico).');
         }
 
-        if ($row->source === 'sicf') {
-            $r = $this->sicf->show($employee, (int) $row->payslip_ref);
+        if ($row->source === 'sicf' || $row->source === 'vacaciones') {
+            $r = $this->sicf->show($employee, (int) $row->payslip_ref, $row->source === 'vacaciones' ? PayslipService::VACATION : null);
             if ($r['status'] !== 'ok') {
                 return $fail('Nómina (SICF): '.($r['message'] ?? 'no disponible'));
             }
@@ -171,7 +169,7 @@ class PayslipMailer
 
         try {
             MailSettings::apply();
-            Mail::send([], [], fn ($m) => $m->to($email, $employee->fullName())->subject('Comprobante de pago · '.$concept.' · '.$company)
+            Mail::send([], [], fn ($m) => $m->to($email, $employee->fullName())->subject(PayslipDocument::title($p).' · '.$concept.' · '.$company)
                 ->html($html)->attachData($doc['pdf'], $doc['name'], ['mime' => 'application/pdf']));
         } catch (\Throwable $e) {
             Log::warning('Portal KN comprobante por correo: '.$e->getMessage());

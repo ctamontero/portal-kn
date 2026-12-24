@@ -7,11 +7,11 @@ use App\Domain\SelfService\LegacyPayslips;
 use App\Domain\SelfService\PayslipDocument;
 use App\Domain\SelfService\PayslipMailer;
 use App\Domain\SelfService\PayslipService;
+use App\Http\Controllers\Controller;
 use App\Integration\Mail\MailSettings;
+use App\Models\Employee;
 use App\Models\PayslipMail;
 use Illuminate\Http\RedirectResponse;
-use App\Http\Controllers\Controller;
-use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\View\View;
@@ -25,9 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EmployeePayslipController extends Controller
 {
-    public function __construct(private readonly PayslipService $sicf, private readonly LegacyPayslips $legacy, private readonly AuditLogger $audit)
-    {
-    }
+    public function __construct(private readonly PayslipService $sicf, private readonly LegacyPayslips $legacy, private readonly AuditLogger $audit) {}
 
     /** Todos los empleados con sus comprobantes y los períodos para imprimir en lote. */
     public function index(Request $request): View
@@ -82,7 +80,7 @@ class EmployeePayslipController extends Controller
     /** Un comprobante de la nómina (SICF), listo para imprimir. */
     public function show(Request $request, Employee $employee, int $payslip): View
     {
-        $result = $this->sicf->show($employee, $payslip);
+        $result = $this->sicf->show($employee, $payslip, $request->query('parte'));
         abort_if($result['status'] === 'not_found', 404);
         if ($result['status'] === 'ok') {
             $this->audit->record('payroll.payslip_viewed', $request->user(), $employee, null, ['payslip' => $payslip, 'period' => $result['data']['period'] ?? null]);
@@ -95,7 +93,7 @@ class EmployeePayslipController extends Controller
     /** 2.39 · El comprobante de la nómina en PDF (el mismo que se envía por correo). */
     public function pdf(Request $request, Employee $employee, int $payslip): Response
     {
-        $result = $this->sicf->show($employee, $payslip);
+        $result = $this->sicf->show($employee, $payslip, $request->query('parte'));
         abort_if($result['status'] === 'not_found', 404);
         abort_unless($result['status'] === 'ok', 503, (string) $result['message']);
         $doc = PayslipDocument::pdf($employee, $result['data']);
@@ -108,7 +106,7 @@ class EmployeePayslipController extends Controller
     /** 2.39 · Enviar por correo un comprobante a su empleado (nómina o portal anterior). */
     public function send(Request $request, PayslipMailer $mailer, Employee $employee, string $source, int $ref): RedirectResponse
     {
-        abort_unless(in_array($source, ['sicf', 'anterior'], true), 404);
+        abort_unless(in_array($source, ['sicf', 'anterior', 'vacaciones'], true), 404);   // 2.42 · vacaciones = volante de vacaciones del SICF
         if (! MailSettings::enabled()) {
             return back()->withErrors(['correo' => 'Primero configure el servidor de correo en Configuraciones → Correo electrónico.']);
         }
@@ -179,7 +177,7 @@ class EmployeePayslipController extends Controller
                 if (! $head) {
                     continue;
                 }
-                $one = $this->sicf->show($e, (int) $head['id']);
+                $one = $this->sicf->show($e, (int) $head['id'], $head['part'] ?? null);
                 if ($one['status'] !== 'ok') {
                     $errors[] = $e->fullName().': '.$one['message'];
 
@@ -210,7 +208,7 @@ class EmployeePayslipController extends Controller
 
     public static function periodLabel(array $p): string
     {
-        if (\App\Domain\SelfService\PayslipDocument::isChristmas($p)) {
+        if (PayslipDocument::isChristmas($p)) {
             return trim((string) ($p['period'] ?? ''));   // 2.39 · la regalía va solo con su concepto
         }
         $d = fn ($v) => $v ? Carbon::parse($v)->format('d/m/Y') : '';

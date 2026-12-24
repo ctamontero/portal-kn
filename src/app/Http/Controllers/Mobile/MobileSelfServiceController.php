@@ -4,28 +4,39 @@ namespace App\Http\Controllers\Mobile;
 
 use App\Domain\Attendance\AttendanceService;
 use App\Domain\Attendance\PerformanceService;
+use App\Domain\Fleet\FleetService;
+use App\Domain\Fleet\FuelReceiptReader;
 use App\Domain\Identity\AccessControlException;
 use App\Domain\Identity\AccessControlService;
+use App\Domain\Library\LibraryService;
 use App\Domain\SelfService\IncidentService;
 use App\Domain\SelfService\LeaveService;
+use App\Domain\SelfService\LegacyPayslips;
 use App\Domain\SelfService\PayslipService;
 use App\Domain\Tracking\LocationTracker;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Fleet\FleetController;
+use App\Http\Controllers\Fleet\MyVehicleController;
 use App\Http\Controllers\SelfService\AccountController;
 use App\Http\Controllers\SelfService\IncidentController;
-use App\Domain\SelfService\LegacyPayslips;
-use Symfony\Component\HttpFoundation\Response;
-use App\Models\LatePunchWarning;
 use App\Models\AttendanceMark;
 use App\Models\DeviceToken;
 use App\Models\Employee;
 use App\Models\IncidentFile;
 use App\Models\IncidentReport;
+use App\Models\LatePunchWarning;
 use App\Models\LeaveRequest;
+use App\Models\LibraryAcknowledgment;
+use App\Models\LibraryAsset;
+use App\Models\LibraryDocument;
+use App\Models\Vehicle;
+use App\Models\VehicleInspection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -50,7 +61,7 @@ class MobileSelfServiceController extends Controller
                 'document_type' => Employee::DOCUMENT_TYPES[$e->document_type] ?? 'Documento', 'document' => $e->formattedDocument(),
                 'phone' => $e->phone, 'email' => $e->email, 'address' => $e->address,
             ] : null,
-            'library_pending' => app(\App\Domain\Library\LibraryService::class)->pendingFor($user->loadMissing('roles')), // 2.11
+            'library_pending' => app(LibraryService::class)->pendingFor($user->loadMissing('roles')), // 2.11
             // Solo porcentajes de cumplimiento (nunca montos de pago); las bonificaciones son desarrollo futuro.
             'metrics' => [
                 'enabled' => (bool) $e, 'message' => config('portalkn.metrics.message'), 'month' => now()->translatedFormat('F Y'),
@@ -102,7 +113,11 @@ class MobileSelfServiceController extends Controller
 
     public function payslip(Request $request, PayslipService $payslips, int $payslip): JsonResponse
     {
-        $result = $payslips->show($request->user()->employee, $payslip);
+        $result = $payslips->show($request->user()->employee, $payslip, $request->query('parte'));   // 2.42 · ?parte=vacaciones
+        // 2.42 · la app aún no pide ?parte: si la quincena no está publicada (solo aprobada), se entrega el volante de vacaciones de esa nómina
+        if ($result['status'] === 'not_found' && ! $request->query('parte')) {
+            $result = $payslips->show($request->user()->employee, $payslip, PayslipService::VACATION);
+        }
 
         return response()->json($result, $result['status'] === 'not_found' ? 404 : 200);
     }
@@ -200,27 +215,27 @@ class MobileSelfServiceController extends Controller
 
     /* ------------------------------ biblioteca (2.11) ------------------------------ */
 
-    public function library(Request $request, \App\Domain\Library\LibraryService $library): JsonResponse
+    public function library(Request $request, LibraryService $library): JsonResponse
     {
         $user = $request->user()->loadMissing('roles');
-        $acked = \App\Models\LibraryAcknowledgment::where('user_id', $user->id)->get()->map(fn ($a) => $a->library_document_id.'-'.$a->version)->flip();
-        $docs = \App\Models\LibraryDocument::query()->visibleTo($user)->where('status', 'active')->orderBy('category')->orderBy('title')->get();
+        $acked = LibraryAcknowledgment::where('user_id', $user->id)->get()->map(fn ($a) => $a->library_document_id.'-'.$a->version)->flip();
+        $docs = LibraryDocument::query()->visibleTo($user)->where('status', 'active')->orderBy('category')->orderBy('title')->get();
 
         return response()->json(['pending' => $library->pendingFor($user),
             // 2.24 · secciones del KB (la app las muestra como tarjetas)
-            'sections' => collect(\App\Models\LibraryDocument::SECTIONS)->map(fn ($s, $k) => ['key' => $k, 'name' => $s[0], 'description' => $s[1], 'icon' => $s[2], 'color' => $s[3]])->values(),
+            'sections' => collect(LibraryDocument::SECTIONS)->map(fn ($s, $k) => ['key' => $k, 'name' => $s[0], 'description' => $s[1], 'icon' => $s[2], 'color' => $s[3]])->values(),
             'data' => $docs->map(fn ($d) => [
-            'id' => $d->id, 'title' => $d->title, 'code' => $d->code, 'category' => $d->category, 'description' => $d->description,
-            'version' => $d->version, 'file_name' => $d->file_name, 'size' => $d->size, 'mime' => $d->mime,
-            'published_at' => $d->published_at?->toIso8601String(), 'requires_ack' => $d->requires_ack,
-            'acknowledged' => $acked->has($d->id.'-'.$d->version),
-            'kind' => $d->kind ?? 'file', 'section' => $d->section, 'sort' => $d->sort,
-            'body' => $d->isGuide() ? $d->body : null,
-            'video_size' => $d->video_path ? $d->video_size : null, 'video_mime' => $d->video_path ? $d->video_mime : null,
-        ])->values()]);
+                'id' => $d->id, 'title' => $d->title, 'code' => $d->code, 'category' => $d->category, 'description' => $d->description,
+                'version' => $d->version, 'file_name' => $d->file_name, 'size' => $d->size, 'mime' => $d->mime,
+                'published_at' => $d->published_at?->toIso8601String(), 'requires_ack' => $d->requires_ack,
+                'acknowledged' => $acked->has($d->id.'-'.$d->version),
+                'kind' => $d->kind ?? 'file', 'section' => $d->section, 'sort' => $d->sort,
+                'body' => $d->isGuide() ? $d->body : null,
+                'video_size' => $d->video_path ? $d->video_size : null, 'video_mime' => $d->video_path ? $d->video_mime : null,
+            ])->values()]);
     }
 
-    public function libraryFile(Request $request, \App\Models\LibraryDocument $document): StreamedResponse
+    public function libraryFile(Request $request, LibraryDocument $document): StreamedResponse
     {
         abort_unless($document->status === 'active' && $document->isFor($request->user()->loadMissing('roles')), 404);
         abort_unless($document->file_path && Storage::disk('local')->exists($document->file_path), 404);
@@ -229,7 +244,7 @@ class MobileSelfServiceController extends Controller
     }
 
     /** 2.24 · Imagen de un paso de una guía del KB. */
-    public function libraryAsset(Request $request, \App\Models\LibraryDocument $document, \App\Models\LibraryAsset $asset): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    public function libraryAsset(Request $request, LibraryDocument $document, LibraryAsset $asset): BinaryFileResponse
     {
         abort_unless($asset->library_document_id === $document->id && $document->status === 'active' && $document->isFor($request->user()->loadMissing('roles')), 404);
         abort_unless(Storage::disk('local')->exists($asset->path), 404);
@@ -238,7 +253,7 @@ class MobileSelfServiceController extends Controller
     }
 
     /** 2.24 · Video de una guía del KB (con rangos: la app puede adelantar). */
-    public function libraryVideo(Request $request, \App\Models\LibraryDocument $document): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    public function libraryVideo(Request $request, LibraryDocument $document): BinaryFileResponse
     {
         abort_unless($document->status === 'active' && $document->isFor($request->user()->loadMissing('roles')), 404);
         abort_unless($document->video_path && Storage::disk('local')->exists($document->video_path), 404);
@@ -246,11 +261,11 @@ class MobileSelfServiceController extends Controller
         return response()->file(Storage::disk('local')->path($document->video_path), ['Content-Type' => $document->video_mime ?: 'video/mp4']);
     }
 
-    public function libraryAck(Request $request, \App\Domain\Library\LibraryService $library, \App\Models\LibraryDocument $document): JsonResponse
+    public function libraryAck(Request $request, LibraryService $library, LibraryDocument $document): JsonResponse
     {
         try {
             $ack = $library->acknowledge($request->user()->loadMissing('roles'), $document, 'app', $request->ip());
-        } catch (\App\Domain\Identity\AccessControlException $e) {
+        } catch (AccessControlException $e) {
             return response()->json(['message' => $e->getMessage()], 404);
         }
 
@@ -262,7 +277,7 @@ class MobileSelfServiceController extends Controller
     public function vehicle(Request $request): JsonResponse
     {
         $user = $request->user();
-        $v = $user->employee_id ? \App\Models\Vehicle::with(['plans', 'documents'])->where('assigned_employee_id', $user->employee_id)->where('status', '!=', 'inactive')->first() : null;
+        $v = $user->employee_id ? Vehicle::with(['plans', 'documents'])->where('assigned_employee_id', $user->employee_id)->where('status', '!=', 'inactive')->first() : null;
         if (! $v) {
             return response()->json(['data' => null, 'message' => 'No tiene un vehículo asignado.']);
         }
@@ -270,7 +285,7 @@ class MobileSelfServiceController extends Controller
         return response()->json(['data' => [
             'id' => $v->id, 'code' => $v->code, 'plate' => $v->plate, 'name' => trim($v->brand.' '.$v->model), 'kind' => $v->kindLabel(),
             'odometer_km' => $v->odometer_km, 'status' => $v->statusLabel(), 'inspected_today' => $v->inspectedToday(),
-            'checklist' => \App\Models\VehicleInspection::ITEMS,
+            'checklist' => VehicleInspection::ITEMS,
             'maintenance' => $v->plans->where('active', true)->map(fn ($p) => ['name' => $p->name, 'due' => $p->dueText(), 'state' => $p->state($v->odometer_km)])->values(),
             'documents' => $v->documents->map(fn ($d) => ['type' => $d->typeLabel(), 'expires_at' => $d->expires_at?->toDateString(), 'state' => $d->state()])->values(),
             'fuel' => $v->fuelLoads()->where('employee_id', $user->employee_id)->limit(10)->get()->map(fn ($f) => [
@@ -280,10 +295,10 @@ class MobileSelfServiceController extends Controller
         ]]);
     }
 
-    public function vehicleFuel(Request $request, \App\Domain\Fleet\FleetService $service): JsonResponse
+    public function vehicleFuel(Request $request, FleetService $service): JsonResponse
     {
-        \App\Http\Controllers\Fleet\FleetController::prepareReceipt($request);
-        $data = $request->validate(\App\Http\Controllers\Fleet\FleetController::fuelRules());
+        FleetController::prepareReceipt($request);
+        $data = $request->validate(FleetController::fuelRules());
         try {
             $f = $service->registerFuel($request->user(), $service->vehicleFor($request->user()), $data, $request->file('receipt'));
         } catch (AccessControlException $e) {
@@ -294,7 +309,7 @@ class MobileSelfServiceController extends Controller
     }
 
     /** 2.12 · Lee el comprobante con la IA del SICF; la app llena el formulario (null = no se pudo leer). */
-    public function vehicleFuelRead(Request $request, \App\Domain\Fleet\FleetService $service, \App\Domain\Fleet\FuelReceiptReader $reader): JsonResponse
+    public function vehicleFuelRead(Request $request, FleetService $service, FuelReceiptReader $reader): JsonResponse
     {
         try {
             $service->vehicleFor($request->user());
@@ -307,9 +322,9 @@ class MobileSelfServiceController extends Controller
         return response()->json($body, $status);
     }
 
-    public function vehicleInspection(Request $request, \App\Domain\Fleet\FleetService $service): JsonResponse
+    public function vehicleInspection(Request $request, FleetService $service): JsonResponse
     {
-        $data = $request->validate(\App\Http\Controllers\Fleet\MyVehicleController::inspectionRules());
+        $data = $request->validate(MyVehicleController::inspectionRules());
         try {
             $i = $service->inspect($request->user(), $service->vehicleFor($request->user()), $data['items'] ?? [], (int) $data['odometer_km'],
                 $data['notes'] ?? null, $request->file('photos', []));
@@ -351,7 +366,7 @@ class MobileSelfServiceController extends Controller
         $me = $request->user()->employee;
         abort_unless($me, 404);
 
-        return response()->json(['data' => \App\Models\Employee::where('status', 'active')->where('punches', true)->whereKeyNot($me->id)
+        return response()->json(['data' => Employee::where('status', 'active')->where('punches', true)->whereKeyNot($me->id)
             ->orderBy('first_name')->orderBy('last_name')->get()
             ->map(fn ($e) => ['id' => $e->id, 'name' => $e->fullName(), 'has_pin' => $e->hasPunchPin()])->values()]);
     }
@@ -369,7 +384,7 @@ class MobileSelfServiceController extends Controller
             $gps['mock'] = $request->boolean('gps_mock');
         }
         try {
-            $m = $service->markPartner($request->user(), \App\Models\Employee::findOrFail($data['employee_id']), $data['pin'], $gps, $request->ip(), $request->file('photo'));
+            $m = $service->markPartner($request->user(), Employee::findOrFail($data['employee_id']), $data['pin'], $gps, $request->ip(), $request->file('photo'));
         } catch (AccessControlException $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }

@@ -17,7 +17,7 @@
                     <td class="mono" style="text-align:right">{{ $p['gross'] !== null ? number_format((float) $p['gross'], 2) : '—' }}</td>
                     <td class="mono" style="text-align:right">{{ $p['deductions'] !== null ? number_format((float) $p['deductions'], 2) : '—' }}</td>
                     <td class="mono" style="text-align:right"><b>{{ $p['net'] !== null ? $p['currency'].' '.number_format((float) $p['net'], 2) : '—' }}</b></td>
-                    <td><a class="btn ghost sm" href="{{ route('account.payslip', $p['id']) }}">Ver</a></td>
+                    <td><a class="btn ghost sm" href="{{ route('account.payslip', array_filter(['payslip' => $p['id'], 'parte' => $p['part'] ?? null])) }}">Ver</a></td>
                 </tr>
             @endforeach
         </table>
