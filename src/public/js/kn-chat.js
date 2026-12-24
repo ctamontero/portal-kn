@@ -122,7 +122,7 @@
     box.innerHTML = '<div class="knc-compose" style="position:relative"><div data-reply-box></div><div class="knc-row">' +
       '<button class="ib" type="button" title="Adjuntar foto o archivo" data-attach>📎</button>' +
       '<button class="ib" type="button" title="Enviar mi ubicación" data-loc>📍</button>' +
-      '<textarea rows="1" placeholder="Escriba un mensaje (use @ para mencionar)" data-text></textarea>' +
+      '<textarea rows="1" placeholder="Mensaje (@ para mencionar)" data-text></textarea>' +
       '<button class="ib" type="button" title="Nota de voz" data-voice>🎤</button>' +
       '<button class="btn" type="button" data-send>Enviar</button>' +
       '<input type="file" hidden data-file accept="image/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"></div></div>';

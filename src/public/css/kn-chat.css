@@ -3,7 +3,7 @@
 .knc.with-info{grid-template-columns:320px 1fr 280px}
 .knc-list{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 .knc-list-head{display:flex;justify-content:space-between;align-items:center;padding:12px 12px 8px}
-.knc-search{margin:0 12px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.knc-search{margin:0 12px 8px;width:calc(100% - 24px);padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .knc-filters{display:flex;gap:4px;flex-wrap:wrap;padding:0 12px 8px;align-items:center}
 .knc-filters button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 10px;font:inherit;font-size:12.5px;cursor:pointer;color:var(--muted)}
 .knc-filters button.on{background:var(--blue);border-color:var(--blue);color:#fff}
@@ -56,6 +56,7 @@
 .knc-info{border-left:1px solid var(--line);padding:14px;overflow-y:auto}
 .knc-info h3{font-size:14px;margin:14px 0 6px}
 .knc-info .pp{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #f0f3f8;font-size:13.5px}
+.knc-info .pp>span:last-child{white-space:nowrap;flex:none}
 .knc-info select{font:inherit;font-size:12px;padding:2px}
 .knc-dialog{border:1px solid var(--line);border-radius:12px;padding:18px;width:min(440px,92vw)}
 .knc-dialog input[type=search],.knc-dialog input[type=text]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;margin-bottom:8px}
