@@ -63,6 +63,9 @@ class AccessControlSeeder extends Seeder
         'ftth.register' => ['ftth', 'Registrar en la red (app y web): elementos nuevos con GPS o en el mapa, fibras y fotos; sin editar ni borrar'],
         'ftth.import' => ['ftth', 'Importar KML/KMZ de Google Earth, administrar capas y ajustar el mapa'],
         'ftth.dashboard' => ['ftth', 'Dashboard FTTH: documentación de la red, esquema, inventario y reportes (web y app)'],
+        // 2.45 · Selección de personal
+        'recruitment.manage' => ['seleccion', 'Selección de personal: candidatos, enlaces de evaluación y resultados'],
+        'recruitment.bank' => ['seleccion', 'Selección de personal: editar el banco de preguntas y publicar versiones'],
         // 2.42 · KN Chat
         'chat.use' => ['chat', 'Usar KN Chat: conversaciones directas, de grupo y de sus órdenes'],
         'chat.manage' => ['chat', 'KN Chat: crear grupos y agregar o sacar participantes de las conversaciones'],
@@ -87,12 +90,14 @@ class AccessControlSeeder extends Seeder
         'superusuario' => ['Superusuario', 'Control total. Reservado a la dirección.', ['*']],
         'gerente' => ['Gerente', 'Gerencia general y administración.', ['dashboard.view', 'users.view', 'users.manage', 'users.access', 'users.reset_password', 'roles.view', 'audit.view',
             'employees.view', 'employees.manage', 'employees.view_personal', 'orders.view', 'orders.manage', 'orders.own', 'locations.view',
-            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.dashboard', 'ftth.survey', 'ftth.report', 'chat.use', 'chat.view_all']],
+            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.dashboard', 'ftth.survey', 'ftth.report', 'chat.use', 'chat.view_all', 'recruitment.manage', 'recruitment.bank']],
         'encargado' => ['Encargado/a de oficina', 'Supervisión de oficina.', ['dashboard.view', 'orders.close', 'users.view', 'employees.view', 'orders.view', 'orders.manage', 'locations.view',
             'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.survey', 'chat.use', 'chat.manage']],
         'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.close', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage', 'shift.open', 'attendance.self_nogps', 'fleet.approve_fuel', 'chat.use']],
         'asistente' => ['Asistente administrativo/a', 'Apoyo administrativo.', ['dashboard.view', 'orders.view', 'incidents.view', 'ftth.view', 'site.requests', 'chat.use']],
         'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own', 'ftth.register', 'ftth.view', 'ftth.survey', 'ftth.report', 'chat.use']],
+        // 2.45 · Recursos humanos: selección de personal
+        'recursos_humanos' => ['Recursos humanos', 'Selección de personal: candidatos, evaluaciones y banco de preguntas.', ['dashboard.view', 'recruitment.manage', 'recruitment.bank', 'chat.use']],
         // 2.38 · usuario «admin» por defecto: revisa los reportes FTTH de los técnicos y mantiene el mapa
         'administrador' => ['Administrador', 'Administración de la red FTTH: revisa los reportes de los técnicos y actualiza el mapa y el Dashboard FTTH.',
             ['dashboard.view', 'ftth.view', 'ftth.manage', 'ftth.register', 'ftth.dashboard', 'ftth.reports', 'ftth.report', 'chat.use']],

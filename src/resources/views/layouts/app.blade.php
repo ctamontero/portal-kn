@@ -83,7 +83,7 @@
             @endif
             </details>
         @endif
-        @if ($me->hasPermission('employees.view') || $me->hasPermission('leave.approve') || $me->hasPermission('attendance.view') || $me->hasPermission('performance.view') || $me->hasPermission('payroll.payslips'))
+        @if ($me->hasPermission('employees.view') || $me->hasPermission('leave.approve') || $me->hasPermission('attendance.view') || $me->hasPermission('performance.view') || $me->hasPermission('payroll.payslips') || $me->hasPermission('recruitment.manage') || $me->hasPermission('recruitment.bank'))
             <details class="menu-grupo" data-grupo="personal">
             <summary class="menu-seccion">Personal</summary>
             @if ($me->hasPermission('employees.view'))
@@ -101,6 +101,13 @@
             @endif
             @if ($me->hasPermission('performance.view'))
                 <a href="{{ route('performance') }}" @class(['on' => request()->routeIs('performance')])>Desempeño</a>
+            @endif
+            {{-- 2.45 · Selección de personal --}}
+            @if ($me->hasPermission('recruitment.manage'))
+                <a href="{{ route('recruitment.index') }}" @class(['on' => request()->routeIs('recruitment.index', 'recruitment.show')])>Selección de personal</a>
+            @endif
+            @if ($me->hasPermission('recruitment.bank'))
+                <a href="{{ route('recruitment.bank') }}" @class(['on' => request()->routeIs('recruitment.bank*')]) style="padding-left:22px">Banco de preguntas</a>
             @endif
             </details>
         @endif

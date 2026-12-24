@@ -1,0 +1,30 @@
+/* 2.45 · Página del candidato: mismos colores que la evaluación anterior de solucionesliven.com */
+:root{--navy:#0b3557;--teal:#008b8f;--bg:#f2f6fa;--line:#d4e0e9;--muted:#60788c;--danger:#a62b35}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#17344c;font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:880px;margin:auto;padding:28px 18px 80px}
+header{display:flex;justify-content:space-between;align-items:end;gap:12px;border-bottom:1px solid var(--line);padding-bottom:18px;margin-bottom:22px}
+header small{font-weight:800;letter-spacing:1.4px;color:var(--teal);font-size:12px}
+h1{margin:6px 0 2px;font-size:26px}h2{margin-top:0}
+header p{margin:0;color:var(--muted)}
+.badge{background:#fff;border:1px solid var(--line);padding:8px 14px;border-radius:22px;white-space:nowrap;font-weight:700}
+.badge.warn{border-color:var(--danger);color:var(--danger)}
+.badge.fixed{position:sticky;top:8px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px;margin:16px 0;box-shadow:0 6px 22px #17344c0a}
+.card ul{padding-left:20px;color:#2c4a62}
+.primary{min-height:48px;border:0;border-radius:8px;padding:0 22px;background:var(--navy);color:#fff;font-weight:800;cursor:pointer;font:inherit;font-weight:800}
+.primary:disabled{opacity:.5}
+.sec{margin:26px 0 6px;color:var(--teal);font-weight:800;letter-spacing:.5px;font-size:13px;text-transform:uppercase}
+.q{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:10px 0}
+.q.answered{border-left:4px solid var(--teal)}
+.q p{margin:0 0 10px;font-weight:600}
+.q label{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.q label:hover{background:#f4f9fc}
+.q input{margin-top:4px;width:18px;height:18px;flex:none}
+.q input:checked+span{font-weight:700;color:var(--navy)}
+.q .l{font-weight:800;color:var(--teal);min-width:18px}
+.saving{font-size:12px;color:var(--muted)}
+.err{color:var(--danger);font-weight:700}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
+.done{text-align:center}
+@media(max-width:600px){header{display:block}.badge{display:inline-block;margin-top:10px}h1{font-size:22px}}

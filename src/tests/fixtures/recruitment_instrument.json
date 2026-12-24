@@ -1,0 +1,1737 @@
+{
+ "code": "PRUEBA-TEST",
+ "version": "1.0",
+ "title": "Prueba sintética para las pruebas automáticas",
+ "time_limit_minutes": 45,
+ "shuffle": {
+  "questions": "section",
+  "options": true
+ },
+ "sections": [
+  {
+   "id": "A",
+   "name": "Sección A de prueba"
+  },
+  {
+   "id": "B",
+   "name": "Sección B de prueba"
+  },
+  {
+   "id": "C",
+   "name": "Sección C de prueba"
+  },
+  {
+   "id": "D",
+   "name": "Sección D de prueba"
+  },
+  {
+   "id": "E",
+   "name": "Sección E de prueba"
+  },
+  {
+   "id": "F",
+   "name": "Sección F de prueba"
+  }
+ ],
+ "items": [
+  {
+   "id": 1,
+   "section": "A",
+   "text": "Pregunta de prueba 1",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 1",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 1",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 1",
+     "score": 2
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 1",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 1",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "section": "A",
+   "text": "Pregunta de prueba 2",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 2",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 2",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 2",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 2",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 2",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "section": "A",
+   "text": "Pregunta de prueba 3",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 3",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 3",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 3",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 3",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 3",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 4,
+   "section": "A",
+   "text": "Pregunta de prueba 4",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 4",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 4",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 4",
+     "score": 1
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 4",
+     "score": 1.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 4",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 5,
+   "section": "A",
+   "text": "Pregunta de prueba 5",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 5",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 5",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 5",
+     "score": 2
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 5",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 5",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 6,
+   "section": "A",
+   "text": "Pregunta de prueba 6",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 6",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 6",
+     "score": 1
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 6",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 6",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 6",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "section": "A",
+   "text": "Pregunta de prueba 7",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 7",
+     "score": 1
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 7",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 7",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 7",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 7",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "section": "A",
+   "text": "Pregunta de prueba 8",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 8",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 8",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 8",
+     "score": 1.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 8",
+     "score": 1
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 8",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 9,
+   "section": "B",
+   "text": "Pregunta de prueba 9",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 9",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 9",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 9",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 9",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 9",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "section": "B",
+   "text": "Pregunta de prueba 10",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 10",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 10",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 10",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 10",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 10",
+     "score": 0.5
+    }
+   ]
+  },
+  {
+   "id": 11,
+   "section": "B",
+   "text": "Pregunta de prueba 11",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 11",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 11",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 11",
+     "score": 1
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 11",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 11",
+     "score": 0.5
+    }
+   ]
+  },
+  {
+   "id": 12,
+   "section": "B",
+   "text": "Pregunta de prueba 12",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 12",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 12",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 12",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 12",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 12",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 13,
+   "section": "B",
+   "text": "Pregunta de prueba 13",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 13",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 13",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 13",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 13",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 13",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 14,
+   "section": "B",
+   "text": "Pregunta de prueba 14",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 14",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 14",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 14",
+     "score": 1.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 14",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 14",
+     "score": 1
+    }
+   ]
+  },
+  {
+   "id": 15,
+   "section": "B",
+   "text": "Pregunta de prueba 15",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 15",
+     "score": 1
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 15",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 15",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 15",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 15",
+     "score": 1.5
+    }
+   ]
+  },
+  {
+   "id": 16,
+   "section": "B",
+   "text": "Pregunta de prueba 16",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 16",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 16",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 16",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 16",
+     "score": 1
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 16",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 17,
+   "section": "C",
+   "text": "Pregunta de prueba 17",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 17",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 17",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 17",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 17",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 17",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 18,
+   "section": "C",
+   "text": "Pregunta de prueba 18",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 18",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 18",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 18",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 18",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 18",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 19,
+   "section": "C",
+   "text": "Pregunta de prueba 19",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 19",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 19",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 19",
+     "score": 1.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 19",
+     "score": 1
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 19",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "section": "C",
+   "text": "Pregunta de prueba 20",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 20",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 20",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 20",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 20",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 20",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "section": "C",
+   "text": "Pregunta de prueba 21",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 21",
+     "score": 1
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 21",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 21",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 21",
+     "score": 1.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 21",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 22,
+   "section": "C",
+   "text": "Pregunta de prueba 22",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 22",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 22",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 22",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 22",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 22",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 23,
+   "section": "C",
+   "text": "Pregunta de prueba 23",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 23",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 23",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 23",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 23",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 23",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 24,
+   "section": "C",
+   "text": "Pregunta de prueba 24",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 24",
+     "score": 1.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 24",
+     "score": 1
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 24",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 24",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 24",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 25,
+   "section": "D",
+   "text": "Pregunta de prueba 25",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 25",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 25",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 25",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 25",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 25",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 26,
+   "section": "D",
+   "text": "Pregunta de prueba 26",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 26",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 26",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 26",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 26",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 26",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 27,
+   "section": "D",
+   "text": "Pregunta de prueba 27",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 27",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 27",
+     "score": 1.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 27",
+     "score": 1
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 27",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 27",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 28,
+   "section": "D",
+   "text": "Pregunta de prueba 28",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 28",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 28",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 28",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 28",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 28",
+     "score": 1
+    }
+   ]
+  },
+  {
+   "id": 29,
+   "section": "D",
+   "text": "Pregunta de prueba 29",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 29",
+     "score": 1
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 29",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 29",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 29",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 29",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 30,
+   "section": "D",
+   "text": "Pregunta de prueba 30",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 30",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 30",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 30",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 30",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 30",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 31,
+   "section": "D",
+   "text": "Pregunta de prueba 31",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 31",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 31",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 31",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 31",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 31",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 32,
+   "section": "D",
+   "text": "Pregunta de prueba 32",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 32",
+     "score": 1
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 32",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 32",
+     "score": 2
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 32",
+     "score": 1.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 32",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 33,
+   "section": "E",
+   "text": "Pregunta de prueba 33",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 33",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 33",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 33",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 33",
+     "score": 1.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 33",
+     "score": 1
+    }
+   ]
+  },
+  {
+   "id": 34,
+   "section": "E",
+   "text": "Pregunta de prueba 34",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 34",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 34",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 34",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 34",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 34",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 35,
+   "section": "E",
+   "text": "Pregunta de prueba 35",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 35",
+     "score": 0.5
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 35",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 35",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 35",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 35",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 36,
+   "section": "E",
+   "text": "Pregunta de prueba 36",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 36",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 36",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 36",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 36",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 36",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 37,
+   "section": "E",
+   "text": "Pregunta de prueba 37",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 37",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 37",
+     "score": 0.5
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 37",
+     "score": 0.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 37",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 37",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 38,
+   "section": "E",
+   "text": "Pregunta de prueba 38",
+   "critical": true,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 38",
+     "score": 1
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 38",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 38",
+     "score": 2
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 38",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 38",
+     "score": 1.5
+    }
+   ]
+  },
+  {
+   "id": 39,
+   "section": "E",
+   "text": "Pregunta de prueba 39",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 39",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 39",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 39",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 39",
+     "score": 0.5
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 39",
+     "score": 0.5
+    }
+   ]
+  },
+  {
+   "id": 40,
+   "section": "E",
+   "text": "Pregunta de prueba 40",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 40",
+     "score": 1
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 40",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 40",
+     "score": 1.5
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 40",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 40",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 41,
+   "section": "F",
+   "text": "Pregunta de prueba 41",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 41",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 41",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 41",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 41",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 41",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 42,
+   "section": "F",
+   "text": "Pregunta de prueba 42",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 42",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 42",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 42",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 42",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 42",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 43,
+   "section": "F",
+   "text": "Pregunta de prueba 43",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 43",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 43",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 43",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 43",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 43",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 44,
+   "section": "F",
+   "text": "Pregunta de prueba 44",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 44",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 44",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 44",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 44",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 44",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 45,
+   "section": "F",
+   "text": "Pregunta de prueba 45",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 45",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 45",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 45",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 45",
+     "score": 2
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 45",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 46,
+   "section": "F",
+   "text": "Pregunta de prueba 46",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 46",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 46",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 46",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 46",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 46",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 47,
+   "section": "F",
+   "text": "Pregunta de prueba 47",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 47",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 47",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 47",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 47",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 47",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 48,
+   "section": "F",
+   "text": "Pregunta de prueba 48",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 48",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 48",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 48",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 48",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 48",
+     "score": 2
+    }
+   ]
+  },
+  {
+   "id": 49,
+   "section": "F",
+   "text": "Pregunta de prueba 49",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 49",
+     "score": 2
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 49",
+     "score": 0
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 49",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 49",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 49",
+     "score": 0
+    }
+   ]
+  },
+  {
+   "id": 50,
+   "section": "F",
+   "text": "Pregunta de prueba 50",
+   "critical": false,
+   "options": [
+    {
+     "key": "A",
+     "text": "Opción A de la pregunta 50",
+     "score": 0
+    },
+    {
+     "key": "B",
+     "text": "Opción B de la pregunta 50",
+     "score": 2
+    },
+    {
+     "key": "C",
+     "text": "Opción C de la pregunta 50",
+     "score": 0
+    },
+    {
+     "key": "D",
+     "text": "Opción D de la pregunta 50",
+     "score": 0
+    },
+    {
+     "key": "E",
+     "text": "Opción E de la pregunta 50",
+     "score": 0
+    }
+   ]
+  }
+ ],
+ "consistency_pairs": [
+  [
+   1,
+   38
+  ],
+  [
+   10,
+   14
+  ],
+  [
+   12,
+   18
+  ],
+  [
+   20,
+   33
+  ],
+  [
+   25,
+   27
+  ]
+ ],
+ "interpretation": {
+  "bands": [
+   {
+    "min": 85,
+    "label": "Alineación laboral alta para continuar el proceso."
+   },
+   {
+    "min": 75,
+    "label": "Alineación laboral adecuada para continuar el proceso."
+   },
+   {
+    "min": 65,
+    "label": "Resultado intermedio: validar de forma reforzada mediante entrevista estructurada y prueba práctica."
+   },
+   {
+    "min": 0,
+    "label": "Resultado insuficiente en este instrumento para avanzar sin evidencia adicional sólida."
+   }
+  ],
+  "minimums": {
+   "A": 12,
+   "C": 12,
+   "F": 10
+  },
+  "note": "Nota de prueba",
+  "consistency_gap": 1.5
+ }
+}

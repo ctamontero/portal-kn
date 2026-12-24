@@ -30,6 +30,16 @@ Route::prefix('sitio')->name('site.')->group(function () {
     Route::post('/solicitud', [$p, 'submit'])->middleware(['throttle:5,1,site-request', 'throttle:20,1440,site-request-day'])->name('submit');
 });
 
+// 2.45 · Página del candidato (sin iniciar sesión: el enlace único es la llave)
+Route::prefix('evaluacion')->name('recruitment.take')->middleware('throttle:240,1,recruitment-take')->group(function () {
+    $t = \App\Http\Controllers\Recruitment\TakeController::class;
+    Route::get('/{token}', [$t, 'show'])->where('token', '[A-Za-z0-9]{20,48}')->name('');
+    Route::post('/{token}/iniciar', [$t, 'start'])->where('token', '[A-Za-z0-9]{20,48}')->name('.start');
+    Route::post('/{token}/respuesta', [$t, 'answer'])->where('token', '[A-Za-z0-9]{20,48}')->name('.answer');
+    Route::post('/{token}/evento', [$t, 'event'])->where('token', '[A-Za-z0-9]{20,48}')->name('.event');
+    Route::post('/{token}/entregar', [$t, 'submit'])->where('token', '[A-Za-z0-9]{20,48}')->name('.submit');
+});
+
 Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
     Route::get('/cuenta/contrasena', [PasswordController::class, 'edit'])->name('password.change');
@@ -38,6 +48,33 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
     Route::get('/cuenta/mi-ficha', MyProfileController::class)->name('my-profile');
     // 2.6 · Mi cuenta: volantes, permisos/vacaciones e incidentes propios (todo usuario activo)
+    // 2.45 · Selección de personal
+    Route::prefix('seleccion')->name('recruitment.')->group(function () {
+        $r = \App\Http\Controllers\Recruitment\RecruitmentController::class;
+        $b = \App\Http\Controllers\Recruitment\BankController::class;
+        Route::middleware('permission:recruitment.manage')->group(function () use ($r) {
+            Route::get('/', [$r, 'index'])->name('index');
+            Route::post('/evaluaciones', [$r, 'store'])->middleware('throttle:30,1,recruitment-create')->name('store');
+            Route::get('/evaluaciones/{assessment}', [$r, 'show'])->whereNumber('assessment')->name('show');
+            Route::post('/evaluaciones/{assessment}/anular', [$r, 'cancel'])->whereNumber('assessment')->name('cancel');
+        });
+        Route::prefix('banco')->name('bank')->middleware('permission:recruitment.bank')->group(function () use ($b) {
+            Route::get('/', [$b, 'index'])->name('');
+            Route::post('/pruebas', [$b, 'storeTest'])->name('.test');
+            Route::post('/importar', [$b, 'importTest'])->name('.import-test');
+            Route::post('/pruebas/{test}/activa', [$b, 'toggle'])->whereNumber('test')->name('.toggle');
+            Route::post('/pruebas/{test}/borrador', [$b, 'draft'])->whereNumber('test')->name('.draft');
+            Route::get('/versiones/{version}', [$b, 'version'])->whereNumber('version')->name('.version');
+            Route::put('/versiones/{version}/configuracion', [$b, 'settings'])->whereNumber('version')->name('.settings');
+            Route::post('/versiones/{version}/preguntas', [$b, 'saveItem'])->whereNumber('version')->name('.item');
+            Route::delete('/versiones/{version}/preguntas/{item}', [$b, 'deleteItem'])->whereNumber(['version', 'item'])->name('.item.delete');
+            Route::post('/versiones/{version}/publicar', [$b, 'publish'])->whereNumber('version')->name('.publish');
+            Route::delete('/versiones/{version}', [$b, 'destroy'])->whereNumber('version')->name('.destroy');
+            Route::get('/versiones/{version}/json', [$b, 'export'])->whereNumber('version')->name('.export');
+            Route::post('/versiones/{version}/json', [$b, 'import'])->whereNumber('version')->name('.import');
+        });
+    });
+
     // 2.42 · KN Chat
     Route::prefix('chat')->name('chat.')->middleware('permission:chat.use')->group(function () {
         $ch = \App\Http\Controllers\Chat\ChatController::class;

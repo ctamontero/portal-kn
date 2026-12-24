@@ -20,7 +20,7 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.44.0',
+    'version' => '2.45.0',
 
     // 2.26 · Dirección https del portal (Tailscale). Los navegadores solo dan la ubicación en https: si el portal se abre por
     // http, el editor de la red ofrece abrirse aquí. Vacío = no se ofrece.
@@ -89,6 +89,13 @@ return [
      * Conexión con el SICF-RD (API firmada con HMAC-SHA256).
      * outbound_secret: clave con la que el portal firma lo que envía al SICF.
      */
+    // 2.45 · Selección de personal: página pública del candidato (internet) y su relevo. Vacío = solo la página del portal.
+    'recruitment' => [
+        'public_url' => env('PORTALKN_EVAL_PUBLIC_URL', ''),
+        'relay_url' => env('PORTALKN_EVAL_RELAY_URL', ''),
+        'relay_secret' => env('PORTALKN_EVAL_RELAY_SECRET', ''),
+    ],
+
     'sicf' => [
         'base_url' => env('SICF_API_URL'),
         'outbound_secret' => env('SICF_API_SECRET'),

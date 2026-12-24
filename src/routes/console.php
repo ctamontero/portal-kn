@@ -33,3 +33,7 @@ Schedule::command('portalkn:payslip-mail')->everyMinute()->withoutOverlapping(30
 // 2.44 · Volantes de vacaciones: se envían por correo en cuanto la nómina aprueba el pago (sin esperar la quincena).
 Schedule::command('portalkn:payslip-vacaciones')->everyFiveMinutes()->withoutOverlapping(10)
     ->when(fn () => \App\Integration\Mail\MailSettings::enabled());
+
+// 2.45 · Evaluaciones de candidatos con el tiempo vencido: se cierran y se califican con lo respondido
+Schedule::call(fn () => app(\App\Domain\Recruitment\Assessments::class)->expireOverdue())->everyMinute()->name('recruitment-expire')->withoutOverlapping(10)
+    ->when(fn () => \App\Models\Recruitment\Assessment::where('status', 'started')->where('deadline_at', '<', now())->exists());
