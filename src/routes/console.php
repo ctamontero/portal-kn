@@ -37,3 +37,7 @@ Schedule::command('portalkn:payslip-vacaciones')->everyFiveMinutes()->withoutOve
 // 2.45 · Evaluaciones de candidatos con el tiempo vencido: se cierran y se califican con lo respondido
 Schedule::call(fn () => app(\App\Domain\Recruitment\Assessments::class)->expireOverdue())->everyMinute()->name('recruitment-expire')->withoutOverlapping(10)
     ->when(fn () => \App\Models\Recruitment\Assessment::where('status', 'started')->where('deadline_at', '<', now())->exists());
+
+// 2.45 · Página pública de evaluación: enviar evaluaciones nuevas y recoger respuestas (sale del portal; no abre puertos)
+Schedule::command('portalkn:recruitment-relay')->everyMinute()->withoutOverlapping(10)->when(fn () => \App\Domain\Recruitment\Relay::enabled()
+    && \App\Models\Recruitment\Assessment::whereIn('relay_state', ['pending', 'pushed'])->exists());

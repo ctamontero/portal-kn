@@ -89,13 +89,6 @@ return [
      * Conexión con el SICF-RD (API firmada con HMAC-SHA256).
      * outbound_secret: clave con la que el portal firma lo que envía al SICF.
      */
-    // 2.45 · Selección de personal: página pública del candidato (internet) y su relevo. Vacío = solo la página del portal.
-    'recruitment' => [
-        'public_url' => env('PORTALKN_EVAL_PUBLIC_URL', ''),
-        'relay_url' => env('PORTALKN_EVAL_RELAY_URL', ''),
-        'relay_secret' => env('PORTALKN_EVAL_RELAY_SECRET', ''),
-    ],
-
     'sicf' => [
         'base_url' => env('SICF_API_URL'),
         'outbound_secret' => env('SICF_API_SECRET'),

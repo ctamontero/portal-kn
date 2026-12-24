@@ -32,9 +32,9 @@
             <button class="btn" type="button" onclick="navigator.clipboard.writeText(document.getElementById('newlink').value);this.textContent='✓ Copiado'">Copiar enlace</button>
             <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/{{ preg_replace('/\D/', '', (string) $new->candidate->phone) }}?text={{ rawurlencode('Hola '.$new->candidate->name.'. Este es el enlace de su evaluación para Kamsys Network: '.$link.' Tiene '.$new->time_limit_minutes.' minutos desde que pulse «Estoy listo».') }}">WhatsApp</a>
         </div>
-        @unless (config('portalkn.recruitment.public_url'))
-            <p class="muted small" style="margin-bottom:0">Este enlace abre la página del portal: funciona en la oficina y en la red interna. La página pública en internet se configura en la siguiente fase.</p>
-        @endunless
+        @if ($new->relay_state === null)
+            <p class="muted small" style="margin-bottom:0">Este enlace abre la página del portal: funciona en la oficina y en la red interna. Para enviarlo por internet, active la página pública en Configuraciones → Evaluación pública.</p>
+        @endif
     </div>
 @endif
 

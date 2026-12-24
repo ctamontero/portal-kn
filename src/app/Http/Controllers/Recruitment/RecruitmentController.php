@@ -83,9 +83,11 @@ class RecruitmentController extends Controller
     /** Enlace que se le envía al candidato (la página pública si está configurada; si no, la del portal). */
     public static function linkFor(Assessment $a): string
     {
-        $public = rtrim((string) config('portalkn.recruitment.public_url'), '/');
+        if ($a->relay_state !== null) {
+            return \App\Domain\Recruitment\Relay::url().'/candidato/'.$a->token;
+        }
 
-        return $public !== '' ? $public.'/candidato/'.$a->token : route('recruitment.take', $a->token);
+        return route('recruitment.take', $a->token);
     }
 
     private static function freeCode(): string

@@ -36,7 +36,7 @@ class Assessments
             'layout' => Shuffler::layout($d),
             'time_limit_minutes' => (int) ($d['time_limit_minutes'] ?? 45),
             'answers' => [],
-            'relay_state' => config('portalkn.recruitment.relay_url') && $mode === 'digital' ? 'pending' : null,
+            'relay_state' => $mode === 'digital' && Relay::enabled() ? 'pending' : null,
             'created_by' => $by->id,
         ]);
         $this->audit->record('recruitment.assessment_created', $by, $a, null, ['candidate' => $candidate->name, 'version' => $version->version, 'mode' => $mode]);
@@ -126,7 +126,9 @@ class Assessments
 
     public function expireIfOverdue(Assessment $a): bool
     {
-        if ($a->status === 'started' && $a->deadline_at && now()->greaterThanOrEqualTo($a->deadline_at->copy()->addSeconds(20))) {
+        // En la página pública se espera a recoger las últimas respuestas (10 min de margen)
+        $grace = $a->channel === 'relay' || in_array($a->relay_state, ['pending', 'pushed'], true) ? 600 : 20;
+        if ($a->status === 'started' && $a->deadline_at && now()->greaterThanOrEqualTo($a->deadline_at->copy()->addSeconds($grace))) {
             $this->submit($a, 'expired');
             $a->refresh();
 

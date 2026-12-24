@@ -10,6 +10,9 @@ use App\Models\Recruitment\Assessment;
 use App\Models\Recruitment\Test;
 use App\Models\Recruitment\TestVersion;
 use Illuminate\Http\UploadedFile;
+use App\Domain\Recruitment\Relay;
+use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -220,5 +223,74 @@ class RecruitmentTest extends TestCase
         $this->actingAs($hr)->post(route('recruitment.bank.item', $draft), ['id' => 1, 'section' => 'A', 'text' => 'x', 'options' => [['text' => 'a', 'score' => 1], ['text' => 'b', 'score' => 0]]])->assertStatus(422);
         $this->expectException(\LogicException::class);
         $v1->fresh()->update(['definition' => ['items' => []]]);
+    }
+
+    public function test_public_page_relay_sends_without_scores_and_collects_answers(): void
+    {
+        $admin = $this->userWithRoles('superusuario');
+        $this->actingAs($admin)->get(route('recruitment.relay'))->assertOk()->assertSee('Descargar paquete');
+        $this->actingAs($admin)->put(route('recruitment.relay.update'), ['url' => 'http://inseguro.test', 'enabled' => 1])->assertSessionHasErrors('url');
+        $this->actingAs($admin)->put(route('recruitment.relay.update'), ['url' => 'https://solucionesliven.com/seleccion/', 'enabled' => 1])->assertSessionHasNoErrors();
+        $this->assertTrue(Relay::enabled());
+        $secret = Relay::settings()->secret;
+        $this->assertGreaterThanOrEqual(64, strlen($secret));
+
+        // El paquete para el hosting trae el relevo y su config.php con la clave
+        $zip = $this->actingAs($admin)->get(route('recruitment.relay.package'))->assertOk()->assertHeader('Content-Type', 'application/zip')->getContent();
+        $tmp = tempnam(sys_get_temp_dir(), 'z');
+        file_put_contents($tmp, $zip);
+        $z = new \ZipArchive;
+        $z->open($tmp);
+        $this->assertNotFalse($z->locateName('seleccion/index.php'));
+        $this->assertNotFalse($z->locateName('seleccion/evaluacion.js'));
+        $this->assertStringContainsString($secret, (string) $z->getFromName('seleccion/config.php'));
+        $this->assertStringContainsString("'/seleccion'", (string) $z->getFromName('seleccion/config.php'));
+        $z->close();
+
+        // Enlace nuevo: apunta a la página pública y no se puede abrir en la del portal
+        $this->actingAs($admin)->post(route('recruitment.store'), ['name' => 'Remoto', 'test_version_id' => $this->v1()->id]);
+        $a = Assessment::latest('id')->firstOrFail();
+        $this->assertSame('pending', $a->relay_state);
+        $this->assertSame('https://solucionesliven.com/seleccion/candidato/'.$a->token, \App\Http\Controllers\Recruitment\RecruitmentController::linkFor($a));
+        $this->get(route('recruitment.take', $a->token))->assertNotFound();
+
+        $layout = $a->layout;
+        $pos = array_search('C', $layout[0]['opts'], true);
+        $pulls = 0;
+        Http::fake(function (HttpRequest $r) use ($a, $layout, $pos, $secret, &$pulls) {
+            $path = parse_url($r->url(), PHP_URL_PATH);
+            $ts = $r->header('X-KN-Time')[0];
+            $this->assertSame(hash_hmac('sha256', $ts."\n".substr($path, strlen('/seleccion'))."\n".$r->body(), $secret), $r->header('X-KN-Sign')[0], 'firma');
+            if (str_ends_with($path, '/api/push')) {
+                $this->assertStringNotContainsString('score', $r->body(), 'sin puntajes');
+                $this->assertSame($a->token, $r['evaluations'][0]['token']);
+                $this->assertCount(50, $r['evaluations'][0]['questions']);
+                return Http::response(['ok' => true]);
+            }
+            if (str_ends_with($path, '/api/pull')) {
+                $pulls++;
+                $t = time();
+                return Http::response(['evaluations' => [['token' => $a->token, 'status' => $pulls === 1 ? 'started' : 'submitted', 'started_at' => $t - 600,
+                    'deadline_at' => $t + 2100, 'submitted_at' => $pulls === 1 ? null : $t, 'answers' => [(string) $layout[0]['id'] => $pos, (string) $layout[1]['id'] => null],
+                    'events' => [['at' => $t - 600, 'type' => 'start'], ['at' => $t - 300, 'type' => 'blur']]]]]);
+            }
+            return Http::response(['ok' => true]);
+        });
+        $r = app(Relay::class)->sync();
+        $this->assertSame(1, $r['pushed']);
+        $a->refresh();
+        $this->assertSame('started', $a->status);
+        $this->assertSame('relay', $a->channel);
+        $this->assertSame('C', $a->answers[(string) $layout[0]['id']]);
+        $this->assertSame('', $a->answers[(string) $layout[1]['id']]);
+
+        $r = app(Relay::class)->sync();
+        $this->assertSame(1, $r['collected']);
+        $a->refresh();
+        $this->assertSame('submitted', $a->status);
+        $this->assertSame('collected', $a->relay_state);
+        $this->assertNotNull($a->result);
+        Http::assertSent(fn (HttpRequest $q) => str_ends_with($q->url(), '/api/forget') && $q['tokens'] === [$a->token]);
+        $this->actingAs($admin)->get(route('recruitment.show', $a))->assertOk()->assertSee('Salidas de la página durante la prueba:</b> 1', false);
     }
 }

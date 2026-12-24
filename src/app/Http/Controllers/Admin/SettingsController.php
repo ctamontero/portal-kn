@@ -28,6 +28,7 @@ class SettingsController extends Controller
             ['admin.roles.index', 'Roles y permisos', 'Qué puede hacer cada rol (gerente, encargado, secretaría, técnico…).', 'roles.view', ['admin.roles.*']],
             ['integrations.domisp', 'Integración DomISP', 'Llave de la API, sincronización de órdenes y cierres.', 'integrations.manage', ['integrations.domisp*']],
             ['integrations.whatsapp', 'WhatsApp', 'Envío de mensajes y del cierre diario.', 'integrations.manage', ['integrations.whatsapp*']],
+            ['recruitment.relay', 'Evaluación pública', 'Página en internet donde los candidatos responden su evaluación (sin abrir puertos).', 'integrations.manage', ['recruitment.relay*']],
             ['integrations.mail', 'Correo electrónico', 'Servidor de correo (SMTP) para enviar los comprobantes de pago, el cierre diario y los avisos.', 'integrations.manage', ['integrations.mail*']],
             ['attendance.settings', 'Ponchador y asistencia', 'Ubicación y radio de la oficina, horarios, feriados, códigos y conexión del ponchador.', 'attendance.manage', ['attendance.settings']],
             ['admin.settings.orders', 'Órdenes y SLA', 'Alerta de órdenes sin salir, recordatorios, horario laboral, firma del cliente por tipo de orden, encuesta de satisfacción y actualización de cajas NAP al cerrar.', 'integrations.manage', ['admin.settings.orders*']],

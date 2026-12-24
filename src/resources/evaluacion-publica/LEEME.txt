@@ -1,0 +1,23 @@
+EVALUACIÓN PÚBLICA DE CANDIDATOS · Portal KN
+============================================
+
+Esta carpeta es la página que abren los candidatos en internet. No tiene las preguntas
+ni la clave de puntuación: el Portal KN le envía cada evaluación (solo preguntas y
+opciones, en su orden aleatorio) y recoge las respuestas cada minuto. La calificación
+se hace dentro del portal.
+
+Cómo instalarla en el hosting (cPanel):
+
+1. En cPanel, abra «Administrador de archivos» y entre a public_html.
+2. Si ya existe la carpeta «seleccion» (la página anterior), cámbiele el nombre a
+   «seleccion-anterior» para conservarla.
+3. Suba el archivo .zip que descargó del portal y use «Extraer»: se crea la carpeta
+   «seleccion» con estos archivos.
+4. Abra https://solucionesliven.com/seleccion/ : debe decir «Evaluación de candidatos».
+5. En el portal, Configuraciones → Evaluación pública, pulse «Probar conexión».
+
+Requisitos: PHP 8.0 o más nuevo con PDO SQLite (vienen en casi todos los hostings).
+
+Importante: config.php contiene la clave que comparte con el portal. No lo comparta
+ni lo publique. Si sospecha que se filtró, genere una clave nueva en el portal,
+descargue el paquete otra vez y reemplace config.php.

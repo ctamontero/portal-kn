@@ -58,6 +58,15 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/evaluaciones/{assessment}', [$r, 'show'])->whereNumber('assessment')->name('show');
             Route::post('/evaluaciones/{assessment}/anular', [$r, 'cancel'])->whereNumber('assessment')->name('cancel');
         });
+        Route::prefix('evaluacion-publica')->name('relay')->middleware('permission:integrations.manage')->group(function () {
+            $p = \App\Http\Controllers\Recruitment\RelaySettingsController::class;
+            Route::get('/', [$p, 'edit'])->name('');
+            Route::put('/', [$p, 'update'])->name('.update');
+            Route::post('/clave', [$p, 'rotate'])->name('.rotate');
+            Route::get('/paquete', [$p, 'package'])->name('.package');
+            Route::post('/probar', [$p, 'test'])->middleware('throttle:10,1,relay-test')->name('.test');
+            Route::post('/sincronizar', [$p, 'sync'])->middleware('throttle:10,1,relay-sync')->name('.sync');
+        });
         Route::prefix('banco')->name('bank')->middleware('permission:recruitment.bank')->group(function () use ($b) {
             Route::get('/', [$b, 'index'])->name('');
             Route::post('/pruebas', [$b, 'storeTest'])->name('.test');

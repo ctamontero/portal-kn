@@ -1,0 +1,12 @@
+# Portal KN 2.45 · Evaluación pública de candidatos (relevo). Todo pasa por index.php; la carpeta datos/ no es accesible.
+Options -Indexes
+DirectoryIndex index.php
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^datos/ - [F,L]
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>
+<FilesMatch "^(config\.php|.*\.sqlite)$">
+    Require all denied
+</FilesMatch>

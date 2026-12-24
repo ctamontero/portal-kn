@@ -23,6 +23,7 @@ class TakeController extends Controller
     {
         $a = Assessment::with(['version.test', 'candidate'])->where('token', $token)->first();
         abort_unless($a && $a->status !== 'cancelled', 404);
+        abort_if(in_array($a->relay_state, ['pending', 'pushed'], true) && ! $a->isFinished(), 404);   // se responde en la página pública
         $this->assessments->expireIfOverdue($a);
 
         return $a;
