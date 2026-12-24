@@ -35,6 +35,9 @@ class AppServiceProvider extends ServiceProvider
 
         Paginator::useBootstrapFive();
 
+        // 2.42 · KN Chat: cada cambio de la orden aparece en su conversación
+        \App\Models\WorkOrderEvent::created(fn ($e) => app(\App\Domain\Chat\OrderChat::class)->onEvent($e));
+
         // 2.39 · El servidor de correo de Configuraciones (si está activo) manda sobre el .env
         $this->app->afterResolving('mail.manager', fn () => \App\Integration\Mail\MailSettings::apply());
     }

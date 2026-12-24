@@ -24,6 +24,11 @@
         </button>
         <nav class="menu">
         <a href="{{ route('dashboard') }}" @class(['on' => request()->routeIs('dashboard')])>Inicio</a>
+        @if ($me->hasPermission('chat.use'))
+            {{-- 2.42 · KN Chat --}}
+            @php($chatUnread = app(\App\Domain\Chat\ChatService::class)->unreadTotal($me))
+            <a href="{{ route('chat.index') }}" @class(['chat-link', 'on' => request()->routeIs('chat.*')])>💬 KN Chat <span class="badge ok contador" data-chat-badge @if (! $chatUnread) hidden @endif>{{ $chatUnread ?: '' }}</span></a>
+        @endif
         @if ($me->hasPermission('orders.view') || $me->hasPermission('orders.own') || $me->hasPermission('ftth.view') || $me->hasPermission('ftth.register') || $me->hasPermission('site.requests') || $me->hasPermission('fleet.view') || $me->hasPermission('closing.manage') || $me->hasPermission('shift.open') || $me->hasPermission('closing.reports') || \App\Models\IncidentReport::typesFor($me))
             <details class="menu-grupo" data-grupo="operacion">
             <summary class="menu-seccion">Operación</summary>

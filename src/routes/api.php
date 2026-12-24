@@ -58,6 +58,20 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::post('/ftth/reports', [$fr, 'store'])->middleware('throttle:30,1,app-ftth-report')->name('ftth.reports.store');
         Route::get('/ftth/reports', [$fr, 'mine'])->name('ftth.reports.mine');
 
+        // 2.42 · KN Chat
+        $kc = \App\Http\Controllers\Mobile\MobileChatController::class;
+        Route::get('/chat', [$kc, 'inbox'])->name('chat.inbox');
+        Route::get('/chat/users', [$kc, 'users'])->name('chat.users');
+        Route::post('/chat/direct', [$kc, 'direct'])->middleware('throttle:30,1,app-chat-direct')->name('chat.direct');
+        Route::post('/chat/delivered', [$kc, 'delivered'])->name('chat.delivered');
+        Route::get('/chat/order/{order}', [$kc, 'order'])->whereNumber('order')->name('chat.order');
+        Route::get('/chat/{conversation}/messages', [$kc, 'messages'])->whereNumber('conversation')->name('chat.messages');
+        Route::post('/chat/{conversation}/messages', [$kc, 'send'])->whereNumber('conversation')->middleware('throttle:120,1,app-chat-send')->name('chat.send');
+        Route::post('/chat/{conversation}/read', [$kc, 'read'])->whereNumber('conversation')->name('chat.read');
+        Route::put('/chat/{conversation}/mute', [$kc, 'mute'])->whereNumber('conversation')->name('chat.mute');
+        Route::post('/chat/messages/{message}/retract', [$kc, 'retract'])->whereNumber('message')->name('chat.retract');
+        Route::get('/chat/files/{message}', [$kc, 'file'])->whereNumber('message')->name('chat.file');
+
         // 2.6 · Mi cuenta
         $s = \App\Http\Controllers\Mobile\MobileSelfServiceController::class;
         Route::get('/profile', [$s, 'profile'])->name('profile');

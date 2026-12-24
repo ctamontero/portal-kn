@@ -444,6 +444,8 @@ class MobileApiController extends Controller
             // 2.10 · Consultar factibilidad FTTH desde la app (oficina y superusuarios)
             'ftth' => $user->hasPermission('ftth.view') || $user->hasPermission('ftth.report'),
             'ftth_report' => $user->hasPermission('ftth.report'),   // 2.38 · reporte FTTH del técnico
+            'chat' => $user->hasPermission('chat.use'),   // 2.42 · KN Chat
+            'chat_unread' => $user->hasPermission('chat.use') ? app(\App\Domain\Chat\ChatService::class)->unreadTotal($user) : 0,
             // 2.13 · técnico de campo (órdenes y rastreo); el resto entra solo al autoservicio
             'field' => $user->isFieldTechnician(),
             // 2.23 · contraseña temporal: la app pide cambiarla antes de seguir

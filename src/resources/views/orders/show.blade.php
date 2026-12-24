@@ -8,7 +8,13 @@
         <p class="muted">{{ $order->type->name }}
             @if ($order->domisp_order_id) · Ticket DomISP #{{ $order->domisp_order_id }}@endif
             · @include('orders._status')</p></div>
-    <a class="btn ghost" href="{{ auth()->user()->hasPermission('orders.view') ? route('orders.index') : route('orders.mine') }}">Volver</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+        @if (auth()->user()->hasPermission('chat.use'))
+            {{-- 2.42 · conversación de la orden en KN Chat --}}
+            <a class="btn" href="{{ route('chat.order', $order) }}">💬 Conversación de la orden</a>
+        @endif
+        <a class="btn ghost" href="{{ auth()->user()->hasPermission('orders.view') ? route('orders.index') : route('orders.mine') }}">Volver</a>
+    </div>
 </div>
 
 @if ($canManage && $order->remote_close_state && $order->remote_close_state !== 'closed')

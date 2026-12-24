@@ -38,6 +38,29 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
     Route::get('/cuenta/mi-ficha', MyProfileController::class)->name('my-profile');
     // 2.6 · Mi cuenta: volantes, permisos/vacaciones e incidentes propios (todo usuario activo)
+    // 2.42 · KN Chat
+    Route::prefix('chat')->name('chat.')->middleware('permission:chat.use')->group(function () {
+        $ch = \App\Http\Controllers\Chat\ChatController::class;
+        Route::get('/', [$ch, 'index'])->name('index');
+        Route::get('/api/bandeja', [$ch, 'inbox'])->name('inbox');
+        Route::get('/api/no-leidos', [$ch, 'unread'])->name('unread');
+        Route::get('/api/usuarios', [$ch, 'users'])->name('users');
+        Route::post('/api/directa', [$ch, 'direct'])->middleware('throttle:30,1,chat-direct')->name('direct');
+        Route::post('/api/grupos', [$ch, 'group'])->middleware('throttle:20,1,chat-group')->name('group');
+        Route::get('/api/{conversation}/mensajes', [$ch, 'messages'])->whereNumber('conversation')->name('messages');
+        Route::post('/api/{conversation}/mensajes', [$ch, 'send'])->whereNumber('conversation')->middleware('throttle:120,1,chat-send')->name('send');
+        Route::post('/api/{conversation}/leido', [$ch, 'read'])->whereNumber('conversation')->name('read');
+        Route::post('/api/{conversation}/participantes', [$ch, 'addParticipant'])->whereNumber('conversation')->name('participants.add');
+        Route::delete('/api/{conversation}/participantes/{user}', [$ch, 'removeParticipant'])->whereNumber(['conversation', 'user'])->name('participants.remove');
+        Route::put('/api/{conversation}/participantes/{user}', [$ch, 'role'])->whereNumber(['conversation', 'user'])->name('participants.role');
+        Route::put('/api/{conversation}/nombre', [$ch, 'rename'])->whereNumber('conversation')->name('rename');
+        Route::put('/api/{conversation}/silencio', [$ch, 'mute'])->whereNumber('conversation')->name('mute');
+        Route::post('/api/{conversation}/salir', [$ch, 'leave'])->whereNumber('conversation')->name('leave');
+        Route::post('/api/mensajes/{message}/retirar', [$ch, 'retract'])->whereNumber('message')->name('retract');
+        Route::get('/archivo/{message}', [$ch, 'file'])->whereNumber('message')->name('file');
+        Route::get('/orden/{order}', [$ch, 'order'])->whereNumber('order')->name('order');
+    });
+
     Route::prefix('cuenta')->name('account.')->group(function () {
         $a = \App\Http\Controllers\SelfService\AccountController::class;
         Route::get('/volantes', [$a, 'payslips'])->name('payslips');
