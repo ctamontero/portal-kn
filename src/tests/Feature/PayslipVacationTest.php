@@ -34,6 +34,10 @@ class PayslipVacationTest extends TestCase
             if (str_contains($url, '/employees')) {
                 return Http::response(['success' => true, 'data' => []]);
             }
+            if (str_contains($url, '/payslips/vacations')) {
+                return Http::response(['success' => true, 'data' => [['id' => 901, 'employee_id' => 57, 'approved_at' => '2026-12-24T10:00:00-04:00'],
+                    ['id' => 902, 'employee_id' => 999, 'approved_at' => '2026-12-24T10:00:00-04:00']]]);
+            }
             if (preg_match('#/payslips/(\d+)#', $url, $id)) {
                 if (! str_contains($url, 'part=vacaciones')) {
                     return Http::response(['success' => false, 'message' => 'Volante no encontrado.'], 404);   // la quincena aún no está contabilizada
@@ -110,5 +114,29 @@ class PayslipVacationTest extends TestCase
         $this->withHeaders($h)->getJson('/api/mobile/v1/payslips')->assertOk()->assertJsonPath('data.0.kind', 'VACACIONES')->assertJsonPath('data.0.part', 'vacaciones');
         $this->withHeaders($h)->getJson('/api/mobile/v1/payslips/901')->assertOk()->assertJsonPath('data.kind', 'VACACIONES')
             ->assertJsonPath('data.vacation.amount', '24674.78');
+    }
+
+    public function test_vacation_payslip_is_emailed_once_as_soon_as_it_is_approved(): void
+    {
+        $ana = Employee::factory()->create(['first_name' => 'Ana', 'last_name' => 'Pérez', 'sicf_employee_id' => 57, 'status' => 'active', 'email' => 'ana@kamsys.test']);
+        // sin correo configurado no hace nada
+        $this->artisan('portalkn:payslip-vacaciones')->assertSuccessful();
+        $s = IntegrationSetting::for('mail');
+        $s->fill(['is_enabled' => true, 'config' => ['host' => 'smtp.kamsys.test', 'port' => 587, 'encryption' => 'tls', 'username' => 'nomina@kamsys.do',
+            'from_address' => 'nomina@kamsys.do', 'from_name' => 'Soluciones Liven']]);
+        $s->secret = 'clave-smtp';
+        $s->save();
+
+        $this->artisan('portalkn:payslip-vacaciones')->assertSuccessful()->expectsOutputToContain('Volantes de vacaciones en cola: 1');
+        $row = PayslipMail::where('employee_id', $ana->id)->firstOrFail();
+        $this->assertSame(['vacaciones', 901, 'sent'], [$row->source, (int) $row->payslip_ref, $row->status]);
+        $this->assertCount(1, $this->sent);
+        $this->assertStringContainsString('Comprobante de pago de vacaciones', (string) $this->sent[0]->getSubject());
+        Http::assertSent(fn ($r) => str_contains($r->url(), 'payslips/vacations?since='));
+
+        // una sola vez
+        $this->artisan('portalkn:payslip-vacaciones')->assertSuccessful()->expectsOutputToContain('Volantes de vacaciones en cola: 0');
+        $this->assertCount(1, $this->sent);
+        $this->assertSame(1, PayslipMail::count());
     }
 }

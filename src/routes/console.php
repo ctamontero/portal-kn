@@ -29,3 +29,7 @@ Schedule::command('portalkn:order-alerts')->everyMinute()->withoutOverlapping(5)
 // 2.39 · Comprobantes de pago por correo que quedaron en cola (los envíos masivos salen al momento; esto es el respaldo)
 Schedule::command('portalkn:payslip-mail')->everyMinute()->withoutOverlapping(30)
     ->when(fn () => \App\Models\PayslipMail::where('status', 'pending')->exists());
+
+// 2.44 · Volantes de vacaciones: se envían por correo en cuanto la nómina aprueba el pago (sin esperar la quincena).
+Schedule::command('portalkn:payslip-vacaciones')->everyFiveMinutes()->withoutOverlapping(10)
+    ->when(fn () => \App\Integration\Mail\MailSettings::enabled());

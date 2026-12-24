@@ -53,6 +53,19 @@ class PayslipService
 
     public const VACATION = 'vacaciones';
 
+    /**
+     * 2.44 · Volantes de vacaciones aprobados en la nómina desde una fecha: [{id, employee_id (del SICF), approved_at}].
+     *
+     * @return array{status: string, message: ?string, data: array}
+     */
+    public function approvedVacations(string $since): array
+    {
+        return $this->call('api/portal/v1/payslips/vacations?since='.$since, fn (array $json) => array_values(array_filter(array_map(
+            fn ($r) => is_array($r) && isset($r['id'], $r['employee_id']) ? ['id' => (int) $r['id'], 'employee_id' => (int) $r['employee_id'], 'approved_at' => $r['approved_at'] ?? null] : null,
+            (array) ($json['data'] ?? []),
+        ))));
+    }
+
     /** 2.42 · Días, año trabajado, salario diario y monto del pago de vacaciones (null si no es ese volante). */
     private static function vacation(mixed $v): ?array
     {

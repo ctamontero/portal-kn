@@ -96,6 +96,36 @@ class PayslipMailer
     }
 
     /** Envía lo que esté en cola (de un lote o de todos). @return int enviados */
+    /**
+     * 2.44 · Envía por correo, una sola vez, cada volante de vacaciones que la nómina aprobó en los últimos días.
+     *
+     * @return array{queued: int, skipped: int}
+     */
+    public function queueApprovedVacations(int $days = 3): array
+    {
+        $queued = $skipped = 0;
+        $r = $this->sicf->approvedVacations(now()->subDays($days)->toDateString());
+        if ($r['status'] !== 'ok') {
+            return ['queued' => 0, 'skipped' => 0];
+        }
+        foreach ($r['data'] as $v) {
+            $employee = Employee::where('sicf_employee_id', $v['employee_id'])->first();
+            if (! $employee || PayslipMail::where('employee_id', $employee->id)->where('source', 'vacaciones')->where('payslip_ref', $v['id'])->exists()) {
+                continue;
+            }
+            $email = self::emailFor($employee);
+            PayslipMail::create(['batch' => 'vacaciones-auto', 'employee_id' => $employee->id, 'source' => 'vacaciones', 'payslip_ref' => $v['id'],
+                'period' => 'Pago de vacaciones', 'concept' => 'Pago de vacaciones', 'email' => $email, 'status' => $email ? 'pending' : 'skipped',
+                'error' => $email ? null : 'El empleado no tiene correo en su ficha ni en su usuario.']);
+            $email ? $queued++ : $skipped++;
+        }
+        if ($queued) {
+            $this->processPending('vacaciones-auto');
+        }
+
+        return ['queued' => $queued, 'skipped' => $skipped];
+    }
+
     public function processPending(?string $batch = null, int $limit = 200): int
     {
         $sent = 0;
