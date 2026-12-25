@@ -35,7 +35,9 @@ class Bank
             throw new \InvalidArgumentException('El archivo no es una prueba válida (JSON con sections e items).');
         }
         return DB::transaction(function () use ($by, $d, $code) {
-            $test = Test::create(['code' => $code, 'name' => (string) ($d['title'] ?? $code), 'description' => $d['notes'] ?? null]);
+            $test = Test::create(['code' => $code, 'name' => (string) ($d['title'] ?? $code), 'description' => $d['notes'] ?? null,
+                // 2.47 · el archivo puede indicar el puesto («position»: código del perfil de puesto)
+                'job_position_id' => is_string($d['position'] ?? null) ? \App\Models\JobPosition::where('code', strtoupper($d['position']))->value('id') : null]);
             $v = TestVersion::create(['test_id' => $test->id, 'version' => (string) ($d['version'] ?? '1.0'), 'status' => 'draft', 'created_by' => $by->id,
                 'definition' => self::normalize($d + ['interpretation' => []]), 'notes' => 'Importada desde archivo.']);
             $this->audit->record('recruitment.test_imported', $by, $test, null, ['code' => $code, 'version' => $v->version, 'items' => count($d['items'])]);

@@ -23,9 +23,9 @@ class BankController extends Controller
 
     public function index(): View
     {
-        $tests = Test::with(['versions' => fn ($q) => $q->orderByDesc('id')])->withCount('versions')->orderBy('name')->get();
+        $tests = Test::with(['versions' => fn ($q) => $q->orderByDesc('id'), 'position'])->withCount('versions')->orderBy('name')->get();
 
-        return view('recruitment.bank', ['tests' => $tests]);
+        return view('recruitment.bank', ['tests' => $tests, 'positions' => \App\Models\JobPosition::orderBy('sort')->orderBy('name')->get(['id', 'code', 'name'])]);
     }
 
     public function storeTest(Request $request): RedirectResponse

@@ -32,7 +32,7 @@ class Employee extends Model
 
     protected $fillable = [
         'code', 'first_name', 'last_name', 'document_type', 'document_number', 'phone', 'email',
-        'address', 'position_title', 'department', 'hire_date', 'status', 'termination_date', 'notes',
+        'address', 'position_title', 'job_position_id', 'department', 'hire_date', 'status', 'termination_date', 'notes',
         'legacy_employee_id', 'sicf_employee_id', 'sicf_linked_at', 'work_schedule_id', 'attendance_code',
     ];
 
@@ -137,6 +137,12 @@ class Employee extends Model
     }
 
     /** 2.46 · Perfiles de estilo de trabajo (de la selección y de seguimientos). */
+    /** 2.47 · perfil de puesto (modelo de la posición) */
+    public function jobPosition(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(JobPosition::class);
+    }
+
     public function workProfiles(): \Illuminate\Database\Eloquent\Relations\HasMany
     {
         return $this->hasMany(WorkProfile::class)->orderByDesc('id');

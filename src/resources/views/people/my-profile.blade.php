@@ -9,7 +9,7 @@
         <table>
             <tr><th style="width:38%">Nombre</th><td>{{ $employee->fullName() }}</td></tr>
             <tr><th>Código</th><td class="mono">{{ $employee->code }}</td></tr>
-            <tr><th>Puesto</th><td>{{ $employee->position_title ?? '—' }}</td></tr>
+            <tr><th>Puesto</th><td>{{ $employee->position_title ?? '—' }}@if ($employee->jobPosition) · <a href="{{ route('my-position') }}">ver mi perfil de puesto</a>@endif</td></tr>
             <tr><th>Área</th><td>{{ $employee->department ?? '—' }}</td></tr>
             <tr><th>Fecha de ingreso</th><td>{{ $employee->hire_date?->format('d/m/Y') ?? '—' }}</td></tr>
             <tr><th>Estado</th><td>{{ $employee->statusLabel() }}</td></tr>

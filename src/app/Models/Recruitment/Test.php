@@ -10,11 +10,17 @@ class Test extends Model
 {
     protected $table = 'recruitment_tests';
 
-    protected $fillable = ['code', 'name', 'description', 'is_active'];
+    protected $fillable = ['code', 'job_position_id', 'name', 'description', 'is_active'];
 
     protected function casts(): array
     {
         return ['is_active' => 'boolean'];
+    }
+
+    /** 2.47 · puesto para el que se aplica esta prueba */
+    public function position(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(\App\Models\JobPosition::class, 'job_position_id');
     }
 
     public function versions(): HasMany

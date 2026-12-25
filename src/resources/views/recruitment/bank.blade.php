@@ -9,7 +9,13 @@
 @foreach ($tests as $t)
     <div class="card">
         <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
-            <div><h2 style="margin:0">{{ $t->name }}</h2><div class="muted small">{{ $t->code }} @unless ($t->is_active) · <b>desactivada</b>@endunless</div></div>
+            <div><h2 style="margin:0">{{ $t->name }}</h2><div class="muted small">{{ $t->code }} @unless ($t->is_active) · <b>desactivada</b>@endunless
+                @if ($t->position) · puesto: <b>{{ $t->position->name }}</b>@endif</div>
+                @if ($positions->isNotEmpty() && auth()->user()->hasPermission('positions.manage'))
+                    <form method="post" action="{{ route('recruitment.bank.position', $t) }}" style="display:flex;gap:6px;margin-top:4px">@csrf @method('PUT')
+                        <select name="job_position_id" class="small"><option value="">— Puesto de la prueba —</option>@foreach ($positions as $o)<option value="{{ $o->id }}" @selected($o->id === $t->job_position_id)>{{ $o->name }}</option>@endforeach</select>
+                        <button class="btn ghost sm" type="submit">Enlazar</button></form>
+                @endif</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <form method="post" action="{{ route('recruitment.bank.draft', $t) }}">@csrf<button class="btn" type="submit">{{ $t->versions->contains('status', 'draft') ? 'Seguir editando el borrador' : '✏ Nueva versión (borrador)' }}</button></form>
                 <form method="post" action="{{ route('recruitment.bank.toggle', $t) }}">@csrf<button class="btn ghost" type="submit">{{ $t->is_active ? 'Desactivar' : 'Activar' }}</button></form>

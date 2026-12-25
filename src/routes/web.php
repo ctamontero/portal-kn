@@ -47,6 +47,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('/', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
     Route::get('/cuenta/mi-ficha', MyProfileController::class)->name('my-profile');
+    Route::get('/cuenta/mi-puesto', [\App\Http\Controllers\People\JobPositionController::class, 'mine'])->name('my-position');   // 2.47
     // 2.6 · Mi cuenta: volantes, permisos/vacaciones e incidentes propios (todo usuario activo)
     // 2.45 · Selección de personal
     Route::prefix('seleccion')->name('recruitment.')->group(function () {
@@ -76,6 +77,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/pruebas', [$b, 'storeTest'])->name('.test');
             Route::post('/importar', [$b, 'importTest'])->name('.import-test');
             Route::post('/pruebas/{test}/activa', [$b, 'toggle'])->whereNumber('test')->name('.toggle');
+            Route::put('/pruebas/{test}/puesto', [\App\Http\Controllers\People\JobPositionController::class, 'linkTest'])->whereNumber('test')->name('.position');   // 2.47
             Route::post('/pruebas/{test}/borrador', [$b, 'draft'])->whereNumber('test')->name('.draft');
             Route::get('/versiones/{version}', [$b, 'version'])->whereNumber('version')->name('.version');
             Route::put('/versiones/{version}/configuracion', [$b, 'settings'])->whereNumber('version')->name('.settings');
@@ -443,6 +445,18 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/empleados/{employee}/comprobantes/{source}/{ref}/correo', [$ps, 'send'])->whereNumber(['employee', 'ref'])->whereIn('source', ['sicf', 'anterior', 'vacaciones'])
                 ->middleware('throttle:30,1,payslip-mail')->name('payslips.send');
             Route::post('/comprobantes/correo', [$ps, 'sendBatch'])->middleware('throttle:6,1,payslip-mail-batch')->name('payslips.send-batch');
+        });
+        // 2.47 · perfiles de puesto (modelo de cada posición)
+        Route::middleware('permission:positions.view')->group(function () {
+            $jp = \App\Http\Controllers\People\JobPositionController::class;
+            Route::get('/puestos', [$jp, 'index'])->name('positions.index');
+            Route::get('/puestos/{position}', [$jp, 'show'])->whereNumber('position')->name('positions.show');
+        });
+        Route::middleware('permission:positions.manage')->group(function () {
+            $jp = \App\Http\Controllers\People\JobPositionController::class;
+            Route::post('/puestos/importar', [$jp, 'import'])->name('positions.import');
+            Route::post('/puestos/{position}/activo', [$jp, 'toggle'])->whereNumber('position')->name('positions.toggle');
+            Route::put('/empleados/{employee}/puesto', [$jp, 'assign'])->whereNumber('employee')->name('employees.position');
         });
         Route::middleware('permission:employees.view')->group(function () {
             Route::get('/empleados', [EmployeeController::class, 'index'])->name('employees.index');

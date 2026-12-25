@@ -69,6 +69,15 @@
                 <span>{{ $labels[$k] }}</span><div style="height:10px;background:var(--soft);border-radius:6px;overflow:hidden"><span style="display:block;height:100%;width:{{ $pct }}%;background:var(--blue)"></span></div><span>{{ $pct }}%</span></div>
         @endforeach
     @endif
+    {{-- 2.47 · comparación con el estilo esperado del puesto --}}
+    @php($jp = $a->version->test->position)
+    @if ($jp && $jp->idealStyle())
+        @php($shares = \App\Domain\People\JobPositions::evaluationShares($r['style'] ?? null))
+        <h2>Perfil del puesto: {{ $jp->name }}</h2>
+        @include('people.positions._style', ['ideal' => $jp->idealStyle()] + ($shares ? ['scores' => $shares] : []))
+        <p class="small">@include('people.positions._fit', ['fit' => \App\Domain\People\JobPositions::fit($jp->idealStyle(), $shares)])
+            <span class="muted">Solo con lo que el candidato dice de sí; la entrevista completa el perfil. Orientación, no criterio de decisión.</span></p>
+    @endif
     @php($interview = \App\Models\Recruitment\Interview::where('assessment_id', $a->id)->first())
     @php($profile = \App\Models\WorkProfile::where('assessment_id', $a->id)->where('source', 'seleccion')->first())
     <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px">

@@ -67,6 +67,8 @@ class AccessControlSeeder extends Seeder
         'recruitment.manage' => ['seleccion', 'Selección de personal: candidatos, enlaces de evaluación y resultados'],
         'employees.work_profile' => ['personal', 'Ver la selección (evaluación, entrevista) y el perfil de estilo de trabajo de los empleados, verificarlo y darle seguimiento'],
         'recruitment.bank' => ['seleccion', 'Selección de personal: editar el banco de preguntas y publicar versiones'],
+        'positions.view' => ['personal', 'Ver los perfiles de puesto (el modelo de cada posición) y los empleados de cada puesto'],
+        'positions.manage' => ['personal', 'Cargar y actualizar los perfiles de puesto, asignar el puesto a los empleados y a las pruebas de selección'],
         // 2.42 · KN Chat
         'chat.use' => ['chat', 'Usar KN Chat: conversaciones directas, de grupo y de sus órdenes'],
         'chat.manage' => ['chat', 'KN Chat: crear grupos y agregar o sacar participantes de las conversaciones'],
@@ -91,14 +93,16 @@ class AccessControlSeeder extends Seeder
         'superusuario' => ['Superusuario', 'Control total. Reservado a la dirección.', ['*']],
         'gerente' => ['Gerente', 'Gerencia general y administración.', ['dashboard.view', 'users.view', 'users.manage', 'users.access', 'users.reset_password', 'roles.view', 'audit.view',
             'employees.view', 'employees.manage', 'employees.view_personal', 'orders.view', 'orders.manage', 'orders.own', 'locations.view',
-            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.dashboard', 'ftth.survey', 'ftth.report', 'chat.use', 'chat.view_all', 'recruitment.manage', 'recruitment.bank', 'employees.work_profile']],
+            'leave.approve', 'leave.edit', 'incidents.view', 'incidents.view_sensitive', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'fleet.approve', 'ftth.view', 'ftth.manage', 'ftth.import', 'library.manage', 'site.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.dashboard', 'ftth.survey', 'ftth.report', 'chat.use', 'chat.view_all', 'recruitment.manage', 'recruitment.bank', 'employees.work_profile', 'positions.view', 'positions.manage']],
         'encargado' => ['Encargado/a de oficina', 'Supervisión de oficina.', ['dashboard.view', 'orders.close', 'users.view', 'employees.view', 'orders.view', 'orders.manage', 'locations.view',
-            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.survey', 'chat.use', 'chat.manage', 'employees.work_profile']],
+            'leave.approve', 'incidents.view', 'attendance.view', 'attendance.manage', 'attendance.approve', 'performance.view', 'fleet.view', 'fleet.manage', 'ftth.view', 'ftth.manage', 'library.manage', 'site.requests', 'closing.manage', 'closing.reports', 'closing.approve', 'shift.open', 'fleet.approve_fuel', 'ftth.register', 'ftth.survey', 'chat.use', 'chat.manage', 'employees.work_profile', 'positions.view']],
         'secretaria' => ['Secretaría', 'Atención de oficina.', ['dashboard.view', 'orders.close', 'orders.view', 'orders.manage', 'locations.view', 'incidents.view', 'attendance.view', 'attendance.register', 'fleet.view', 'ftth.view', 'site.requests', 'closing.manage', 'shift.open', 'attendance.self_nogps', 'fleet.approve_fuel', 'chat.use']],
         'asistente' => ['Asistente administrativo/a', 'Apoyo administrativo.', ['dashboard.view', 'orders.view', 'incidents.view', 'ftth.view', 'site.requests', 'chat.use']],
         'tecnico' => ['Técnico', 'Personal técnico de campo.', ['dashboard.view', 'orders.own', 'ftth.register', 'ftth.view', 'ftth.survey', 'ftth.report', 'chat.use']],
         // 2.45 · Recursos humanos: selección de personal
-        'recursos_humanos' => ['Recursos humanos', 'Selección de personal: candidatos, evaluaciones y banco de preguntas.', ['dashboard.view', 'recruitment.manage', 'recruitment.bank', 'employees.work_profile', 'employees.view', 'chat.use']],
+        'recursos_humanos' => ['Recursos humanos', 'Selección de personal: candidatos, evaluaciones y banco de preguntas.', ['dashboard.view', 'recruitment.manage', 'recruitment.bank', 'employees.work_profile', 'employees.view', 'chat.use', 'positions.view', 'positions.manage']],
+        // 2.47 · Soporte Técnico (NOC): diagnóstico a distancia, incidentes y validación; no asigna técnicos ni cierra administrativamente
+        'soporte' => ['Soporte Técnico (NOC)', 'Diagnóstico remoto, incidentes de red y validación de cierres desde la red.', ['dashboard.view', 'orders.view', 'incidents.view', 'ftth.view', 'ftth.dashboard', 'chat.use']],
         // 2.38 · usuario «admin» por defecto: revisa los reportes FTTH de los técnicos y mantiene el mapa
         'administrador' => ['Administrador', 'Administración de la red FTTH: revisa los reportes de los técnicos y actualiza el mapa y el Dashboard FTTH.',
             ['dashboard.view', 'ftth.view', 'ftth.manage', 'ftth.register', 'ftth.dashboard', 'ftth.reports', 'ftth.report', 'chat.use']],

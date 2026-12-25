@@ -2,6 +2,7 @@
 @php
     $profiles = $employee->workProfiles()->with(['assessment.version.test', 'verifier', 'notes.user', 'recorder'])->get();
     $L = \App\Domain\Recruitment\Profile::DEFAULT_LABELS;
+    $ideal = $employee->jobPosition?->idealStyle();   // 2.47
 @endphp
 <div class="card">
     <h2>Selección y estilo de trabajo</h2>
@@ -14,6 +15,7 @@
                     <span class="badge {{ $p->verification === 'pending' ? 'warn' : 'ok' }}">{{ \App\Models\WorkProfile::VERIFICATION[$p->verification] }}</span>
                     @if ($p->verification === 'adjusted')<span class="small"> · en el trabajo se observa: <b>{{ $labels[$p->verified_style] ?? $p->verified_style }}</b></span>@endif
                 </div>
+                @if ($ideal)@include('people.positions._fit', ['fit' => \App\Domain\People\JobPositions::fit($ideal, $p->scores)])@endif
                 <span class="muted small">{{ $p->source === 'seleccion' ? 'Selección' : 'Seguimiento' }} · {{ $p->created_at->format('d/m/Y') }}{{ $p->recorder ? ' · '.$p->recorder->name : '' }}</span>
             </div>
             @foreach (\App\Domain\Recruitment\Profile::STYLES as $k)

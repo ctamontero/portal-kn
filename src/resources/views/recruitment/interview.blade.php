@@ -88,6 +88,11 @@
         <div class="small" style="display:grid;grid-template-columns:200px 1fr 40px;gap:8px;align-items:center;margin:3px 0">
             <span>{{ $labels[$st] }}</span><div class="bar"><span style="width:{{ $preview['scores'][$st] }}%"></span></div><span>{{ $preview['scores'][$st] }}%</span></div>
     @endforeach
+    @php($jp = $a->version->test->position)
+    @if ($jp && $jp->idealStyle())
+        <p class="small" style="margin:6px 0 2px">Comparado con el perfil de <b>{{ $jp->name }}</b>: @include('people.positions._fit', ['fit' => \App\Domain\People\JobPositions::fit($jp->idealStyle(), $preview['scores'])])</p>
+        @include('people.positions._style', ['ideal' => $jp->idealStyle(), 'scores' => $preview['scores']])
+    @endif
     <p class="muted small">Evaluación: {{ $preview['sources']['evaluation'] ? 'sí' : 'sin sección de estilo' }} · entrevista: {{ $preview['sources']['interview'] ? 'sí' : 'sin marcar' }}. Se actualiza al guardar.</p>
 </div>
 

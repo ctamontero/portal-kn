@@ -70,6 +70,11 @@ class InterviewController extends Controller
         $candidate = $assessment->candidate;
         $candidate->update(['employee_id' => $data['employee_id']]);
         WorkProfile::where('candidate_id', $candidate->id)->update(['employee_id' => $data['employee_id']]);
+        // 2.47 · si la ficha aún no tiene perfil de puesto, toma el de la prueba con que se seleccionó
+        $positionId = $assessment->version->test->job_position_id;
+        if ($positionId) {
+            Employee::whereKey($data['employee_id'])->whereNull('job_position_id')->update(['job_position_id' => $positionId]);
+        }
         $audit->record('recruitment.candidate_linked', $request->user(), $candidate, null, ['employee' => (int) $data['employee_id']]);
 
         return back()->with('status', 'Candidato enlazado con la ficha del empleado.');

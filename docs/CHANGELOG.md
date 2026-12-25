@@ -553,3 +553,16 @@
 ## 2.38.1 (11/12/2026)
 - Al completar una orden (app y portal), el técnico vuelve a su lista de órdenes y la orden completada le queda **solo de consulta**
   (con Kamsys Agents 1.20.0).
+
+## 2.47.0 (25/12/2026) · Perfiles de puesto y pruebas por puesto
+- **Perfiles de puesto** (menú Personal): el modelo de cada posición con misión, a quién reporta, a quién supervisa o guía, con quién
+  coordina, horario, funciones con su procedimiento (M-…), lo que decide y lo que escala, indicadores, herramientas, lo que nunca debe
+  hacer, requisitos, competencias con nivel esperado (1 a 5), estilo de trabajo esperado (DISC), crecimiento y período de prueba.
+  Ficha imprimible o en PDF. Se cargan desde un archivo JSON (el contenido es de la empresa y no va en el código).
+- La ficha del empleado muestra su perfil de puesto y se asigna desde allí; al enlazar un candidato seleccionado, la ficha toma el puesto
+  de la prueba si no tenía uno. Cada persona ve el suyo en **Mi ficha → ver mi perfil de puesto**.
+- Cada prueba del banco se enlaza con su puesto (el archivo de la prueba lo indica con «position», o se elige en el banco).
+- **Compatibilidad de estilo con el puesto** (alta, media o baja, de 0 a 100) en el informe de la evaluación, en la entrevista y en la
+  ficha del empleado, y la lista de empleados de cada puesto con su perfil. Es una orientación para acompañar, no un criterio de decisión.
+- Permisos nuevos: «Ver los perfiles de puesto» (Gerente, Encargado, Recursos humanos) y «Cargar y actualizar los perfiles de puesto»
+  (Gerente, Recursos humanos). Rol nuevo **Soporte Técnico (NOC)**.

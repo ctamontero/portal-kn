@@ -114,6 +114,9 @@
             @endif
         </div>
 
+        {{-- 2.47 · perfil de puesto --}}
+        @include('people.employees._position')
+
         {{-- 2.46 · selección y perfil de estilo de trabajo --}}
         @can('employees.work_profile')@include('people.employees._work_profile')@endcan
 
