@@ -57,6 +57,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/evaluaciones', [$r, 'store'])->middleware('throttle:30,1,recruitment-create')->name('store');
             Route::get('/evaluaciones/{assessment}', [$r, 'show'])->whereNumber('assessment')->name('show');
             Route::post('/evaluaciones/{assessment}/anular', [$r, 'cancel'])->whereNumber('assessment')->name('cancel');
+            // 2.46 · entrevista y vínculo con la ficha
+            Route::get('/evaluaciones/{assessment}/entrevista', [\App\Http\Controllers\Recruitment\InterviewController::class, 'edit'])->whereNumber('assessment')->name('interview');
+            Route::post('/evaluaciones/{assessment}/entrevista', [\App\Http\Controllers\Recruitment\InterviewController::class, 'save'])->whereNumber('assessment')->name('interview.save');
+            Route::post('/evaluaciones/{assessment}/empleado', [\App\Http\Controllers\Recruitment\InterviewController::class, 'link'])->whereNumber('assessment')->name('link');
         });
         Route::prefix('evaluacion-publica')->name('relay')->middleware('permission:integrations.manage')->group(function () {
             $p = \App\Http\Controllers\Recruitment\RelaySettingsController::class;
@@ -443,6 +447,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware('permission:employees.view')->group(function () {
             Route::get('/empleados', [EmployeeController::class, 'index'])->name('employees.index');
             Route::get('/empleados/{employee}', [EmployeeController::class, 'show'])->whereNumber('employee')->name('employees.show');
+            // 2.46 · perfil de estilo de trabajo: verificación y seguimiento
+            Route::post('/empleados/{employee}/perfil/{profile}/verificar', [\App\Http\Controllers\People\WorkProfileController::class, 'verify'])->whereNumber(['employee', 'profile'])
+                ->middleware('permission:employees.work_profile')->name('employees.profile.verify');
+            Route::post('/empleados/{employee}/perfil/{profile}/seguimiento', [\App\Http\Controllers\People\WorkProfileController::class, 'note'])->whereNumber(['employee', 'profile'])
+                ->middleware('permission:employees.work_profile')->name('employees.profile.note');
         });
         Route::middleware('permission:employees.manage')->group(function () {
             Route::get('/empleados/nuevo', [EmployeeController::class, 'create'])->name('employees.create');

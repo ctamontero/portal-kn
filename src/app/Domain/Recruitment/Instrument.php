@@ -53,7 +53,14 @@ class Instrument
                     $e[] = $n.': cada opción necesita un puntaje de 0 o más.';
                 }
             }
-            if ($opts->isNotEmpty() && $opts->max('score') <= 0) {
+            if (! empty($it['unscored'])) {
+                if ($opts->contains(fn ($o) => ($o['score'] ?? 0) > 0)) {
+                    $e[] = $n.': es de estilo (no puntúa) y no puede dar puntos.';
+                }
+                if ($opts->contains(fn ($o) => ! in_array($o['style'] ?? null, Profile::STYLES, true))) {
+                    $e[] = $n.': cada opción de estilo necesita su letra D, I, S o C.';
+                }
+            } elseif ($opts->isNotEmpty() && $opts->max('score') <= 0) {
                 $e[] = $n.': ninguna opción da puntos.';
             }
         }
@@ -84,7 +91,7 @@ class Instrument
             $max[$s['id']] = 0.0;
         }
         foreach ($d['items'] as $it) {
-            $max[$it['section']] = ($max[$it['section']] ?? 0) + (float) collect($it['options'])->max('score');
+            $max[$it['section']] = ($max[$it['section']] ?? 0) + (empty($it['unscored']) ? (float) collect($it['options'])->max('score') : 0.0);
         }
 
         return $max;
@@ -99,6 +106,15 @@ class Instrument
     public static function itemsById(array $d): array
     {
         return collect($d['items'])->keyBy('id')->all();
+    }
+
+    /** Secciones que solo describen el estilo de trabajo (todas sus preguntas sin puntaje). */
+    public static function styleSections(array $d): array
+    {
+        $items = collect($d['items']);
+
+        return collect($d['sections'])->pluck('id')->filter(fn ($s) => $items->where('section', $s)->isNotEmpty()
+            && $items->where('section', $s)->every(fn ($it) => ! empty($it['unscored'])))->values()->all();
     }
 
     /** La opción con más puntos (la «respuesta esperada» en negrita). */

@@ -135,4 +135,10 @@ class Employee extends Model
     {
         return $this->hasMany(AttendanceMark::class);
     }
+
+    /** 2.46 · Perfiles de estilo de trabajo (de la selección y de seguimientos). */
+    public function workProfiles(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(WorkProfile::class)->orderByDesc('id');
+    }
 }

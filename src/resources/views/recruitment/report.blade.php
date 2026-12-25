@@ -42,7 +42,7 @@
     <h2>Puntuación por sección</h2>
     <table>
         <tr><th>Sección</th><th style="text-align:right">Puntos</th><th style="text-align:right">Máximo</th><th style="text-align:right">Mínimo recomendado</th></tr>
-        @foreach ($d['sections'] as $s)
+        @foreach (collect($d['sections'])->whereNotIn('id', \App\Domain\Recruitment\Instrument::styleSections($d)) as $s)
             @php($sec = $r['sections'][$s['id']] ?? ['score' => 0, 'max' => 0])
             @php($ctl = $r['controls'][$s['id']] ?? null)
             <tr><td>{{ $s['id'] }}. {{ $s['name'] }}</td><td style="text-align:right"><b>{{ $fmt($sec['score']) }}</b></td><td style="text-align:right">{{ $fmt($sec['max']) }}</td>
@@ -58,12 +58,40 @@
         <li><b>Salidas de la página durante la prueba:</b> {{ $blurs }}</li>
     </ul>
     @if (! empty($r['note']))<p class="small muted">{{ $r['note'] }}</p>@endif
+    @if (! empty($r['style']))
+        @php($labels = ($d['profile']['labels'] ?? []) + \App\Domain\Recruitment\Profile::DEFAULT_LABELS)
+        @php($st = $r['style'])
+        <h2>Estilo de trabajo (lo que el candidato dice de sí)</h2>
+        <p class="small muted">Respondió {{ $st['answered'] }} de {{ $st['total'] }}. No puntúa; se completa con lo observado en la entrevista.</p>
+        @foreach (\App\Domain\Recruitment\Profile::STYLES as $k)
+            @php($pct = $st['answered'] ? round(100 * $st['counts'][$k] / $st['answered']) : 0)
+            <div class="small" style="display:grid;grid-template-columns:200px 1fr 40px;gap:8px;align-items:center;margin:3px 0">
+                <span>{{ $labels[$k] }}</span><div style="height:10px;background:var(--soft);border-radius:6px;overflow:hidden"><span style="display:block;height:100%;width:{{ $pct }}%;background:var(--blue)"></span></div><span>{{ $pct }}%</span></div>
+        @endforeach
+    @endif
+    @php($interview = \App\Models\Recruitment\Interview::where('assessment_id', $a->id)->first())
+    @php($profile = \App\Models\WorkProfile::where('assessment_id', $a->id)->where('source', 'seleccion')->first())
+    <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px">
+        @if ($a->isFinished())<a class="btn" href="{{ route('recruitment.interview', $a) }}">{{ $interview?->isFinal() ? '🗂 Ver entrevista' : ($interview ? '✏ Seguir la entrevista' : '🗣 Hacer la entrevista') }}</a>@endif
+        @if ($a->candidate->employee)
+            <span class="badge ok">Ficha: {{ $a->candidate->employee->fullName() }}</span>
+        @elseif ($interview?->isFinal())
+            <form method="post" action="{{ route('recruitment.link', $a) }}" style="display:flex;gap:6px;align-items:center">@csrf
+                <select name="employee_id" required><option value="">Enlazar con la ficha del empleado…</option>
+                    @foreach (\App\Models\Employee::whereDoesntHave('workProfiles')->orderBy('first_name')->get() as $e)<option value="{{ $e->id }}">{{ $e->fullName() }}{{ $e->code ? ' · '.$e->code : '' }}</option>@endforeach
+                </select><button class="btn ghost" type="submit">Enlazar</button></form>
+        @endif
+    </div>
+    @if ($interview?->isFinal())
+        <p class="small"><b>Entrevista:</b> {{ $fmt($interview->score) }}/100 · {{ \App\Models\Recruitment\Interview::DECISIONS[$interview->decision] ?? '' }}{{ $interview->references_checked ? ' · referencias verificadas' : '' }}
+            @if ($profile) · <b>Perfil:</b> {{ $profile->label }}@endif</p>
+    @endif
     <p class="small muted">Versión {{ $a->version->version }} · huella SHA-256 {{ $a->version_sha256 }} · orden aleatorio propio de esta evaluación.</p>
 </div>
 
 <div class="card">
     <h2 style="margin-top:0">Respuestas</h2>
-    <p class="small muted">En el orden en que las vio el candidato. En negrita, la respuesta esperada (la de mayor puntaje); resaltada, la elegida.</p>
+    <p class="small muted">En el orden en que las vio el candidato. En negrita, la respuesta esperada (la de mayor puntaje); resaltada, la elegida. En las de estilo, la letra es el estilo de la opción.</p>
     @php($sec = null)
     @foreach ($a->layout as $i => $row)
         @php($it = $items[$row['id']])
@@ -77,12 +105,12 @@
         <div class="qrow">
             <div><b>{{ $i + 1 }}.</b> {{ $it['text'] }} <span class="muted small">(n.º {{ $it['id'] }} del banco)</span>
                 @if (! empty($it['critical']))<span class="tag c">crítica</span>@endif
-                <span style="float:right"><b>{{ $fmt($pts) }}</b> pts</span></div>
+                <span style="float:right">@if (! empty($it['unscored']))<span class="muted small">estilo</span>@else<b>{{ $fmt($pts) }}</b> pts @endif</span></div>
             <ol>
                 @foreach ($row['opts'] as $j => $key)
                     @php($o = collect($it['options'])->firstWhere('key', $key))
-                    <li @class(['best' => $key === $best, 'chosen' => $key === $chosen, 'zero' => $key === $chosen && $pts == 0])>
-                        {{ chr(65 + $j) }}) {{ $o['text'] }} <span class="muted small">· {{ $fmt($o['score']) }}</span>{{ $key === $chosen ? '  ← elegida' : '' }}</li>
+                    <li @class(['best' => $key === $best && empty($it['unscored']), 'chosen' => $key === $chosen, 'zero' => $key === $chosen && $pts == 0])>
+                        {{ chr(65 + $j) }}) {{ $o['text'] }} <span class="muted small">· {{ ! empty($it['unscored']) ? ($o['style'] ?? '') : $fmt($o['score']) }}</span>{{ $key === $chosen ? '  ← elegida' : '' }}</li>
                 @endforeach
             </ol>
             @if ($chosen === '')<div class="small err" style="color:var(--bad)">Sin responder</div>@endif

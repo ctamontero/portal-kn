@@ -114,6 +114,9 @@
             @endif
         </div>
 
+        {{-- 2.46 · selección y perfil de estilo de trabajo --}}
+        @can('employees.work_profile')@include('people.employees._work_profile')@endcan
+
         {{-- 2.33 · PIN para ponchar en el teléfono de un compañero --}}
         <div class="card">
             <h2>PIN de ponche</h2>

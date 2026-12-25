@@ -12,15 +12,29 @@ class Grader
     public static function grade(array $d, array $answers): array
     {
         $sections = [];
+        $styleOnly = Instrument::styleSections($d);
         foreach ($d['sections'] as $s) {
-            $sections[$s['id']] = 0.0;
+            if (! in_array($s['id'], $styleOnly, true)) {
+                $sections[$s['id']] = 0.0;
+            }
         }
         $items = [];
         $blanks = $multi = $criticalZero = [];
+        $style = ['D' => 0, 'I' => 0, 'S' => 0, 'C' => 0];
+        $styleAnswered = $styleTotal = 0;
         foreach ($d['items'] as $it) {
             $id = $it['id'];
             $a = (string) ($answers[$id] ?? $answers[(string) $id] ?? '');
             $opt = $a !== '' && $a !== 'MULTI' ? collect($it['options'])->firstWhere('key', $a) : null;
+            if (! empty($it['unscored'])) {
+                // 2.46 · estilo de trabajo: no puntúa, cuenta la letra de la opción elegida
+                $styleTotal++;
+                if ($opt && isset($style[$opt['style'] ?? ''])) {
+                    $style[$opt['style']]++;
+                    $styleAnswered++;
+                }
+                continue;
+            }
             $score = $opt ? (float) $opt['score'] : 0.0;
             if ($a === '') {
                 $blanks[] = $id;
@@ -64,6 +78,7 @@ class Grader
             'controls' => $controls,
             'items' => $items,
             'note' => $d['interpretation']['note'] ?? null,
+            'style' => $styleTotal > 0 ? ['counts' => $style, 'answered' => $styleAnswered, 'total' => $styleTotal] : null,
         ];
     }
 }

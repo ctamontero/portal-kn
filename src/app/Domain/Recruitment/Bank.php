@@ -58,7 +58,9 @@ class Bank
                 'section' => (string) $it['section'],
                 'text' => (string) $it['text'],
                 'critical' => (bool) ($it['critical'] ?? false),
-                'options' => array_values(array_map(fn ($o) => ['key' => (string) $o['key'], 'text' => (string) $o['text'], 'score' => (float) $o['score']], $it['options'] ?? [])),
+            ] + (! empty($it['unscored']) ? ['unscored' => true] : []) + [
+                'options' => array_values(array_map(fn ($o) => ['key' => (string) $o['key'], 'text' => (string) $o['text'], 'score' => (float) $o['score']]
+                    + (in_array($o['style'] ?? null, Profile::STYLES, true) ? ['style' => $o['style']] : []), $it['options'] ?? [])),
             ], $d['items'] ?? [])),
             'consistency_pairs' => array_values(array_map(fn ($p) => [(int) $p[0], (int) $p[1]], $d['consistency_pairs'] ?? [])),
             'interpretation' => [
@@ -67,7 +69,10 @@ class Bank
                 'note' => (string) ($d['interpretation']['note'] ?? ''),
                 'consistency_gap' => (float) ($d['interpretation']['consistency_gap'] ?? 1.5),
             ],
-        ];
+        ]
+            // 2.46 · guía de entrevista y modelo de estilo de trabajo (opcionales)
+            + (is_array($d['interview'] ?? null) ? ['interview' => $d['interview']] : [])
+            + (is_array($d['profile'] ?? null) ? ['profile' => $d['profile']] : []);
     }
 
     public function newTest(User $by, string $code, string $name): Test
