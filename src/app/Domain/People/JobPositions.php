@@ -50,8 +50,9 @@ class JobPositions
             foreach ($clean as $p) {
                 $pos = JobPosition::where('code', $p['code'])->first();
                 $pos->update(['reports_to_id' => $p['reports_to_code'] ? JobPosition::where('code', $p['reports_to_code'])->value('id') : null]);
-                if ($p['test_code']) {
-                    $out['tests'] += Test::where('code', $p['test_code'])->update(['job_position_id' => $pos->id]);
+                if ($p['test_code'] && ($t = Test::where('code', $p['test_code'])->first())) {
+                    $t->update(['job_position_id' => $pos->id]);
+                    $out['tests']++;
                 }
             }
             $this->audit->record('positions.imported', $by, null, null, ['codes' => array_column($clean, 'code'), 'version' => $data['version'] ?? null] + $out);

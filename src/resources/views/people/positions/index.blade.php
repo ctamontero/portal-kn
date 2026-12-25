@@ -12,7 +12,7 @@
         @foreach ($positions as $pos)
             @php($st = $pos->definition['style'] ?? null)
             <tr @class(['off' => ! $pos->is_active])>
-                <td><a href="{{ route('people.positions.show', $pos) }}"><b>{{ $pos->name }}</b></a><div class="muted mono">{{ $pos->code }} · v{{ $pos->version }}@unless ($pos->is_active) · desactivado@endunless</div></td>
+                <td><a href="{{ route('people.positions.show', $pos) }}"><b>{{ $pos->name }}</b></a><div class="muted mono">{{ $pos->code }} · v{{ $pos->version }}@unless ($pos->is_active) · <b>desactivado</b>@endunless</div></td>
                 <td>{{ $pos->area ?? '—' }}<div class="muted">{{ $pos->level }}</div></td>
                 <td>{{ $pos->reportsTo?->name ?? ($pos->definition['reports_to'] ?? '—') }}</td>
                 <td>@if ($st)<b>{{ $st['primary'] }}</b>{{ $st['secondary'] ? ' / '.$st['secondary'] : '' }}@else — @endif</td>
