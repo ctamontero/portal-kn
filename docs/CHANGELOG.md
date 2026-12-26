@@ -570,3 +570,17 @@
 ## 2.47.1 (25/12/2026)
 - El perfil de estilo de trabajo devuelve siempre sus porcentajes en el orden D, I, S, C (MySQL reordena las claves de las columnas JSON;
   en el servidor fallaba una prueba automática y el portal quedaba en mantenimiento durante la actualización).
+
+## 2.48.0 · Inducción (atlas de formación del personal nuevo)
+- **Mi inducción** (Mi cuenta): cada empleado recorre la inducción general y la de su puesto: lecciones con videos, simulaciones
+  interactivas, pasos ilustrados, avisos y tablas, y un quiz corto al final de cada lección (se repite cuantas veces quiera, con otro orden).
+- **Automarcador**: el nivel (0 a 100: Inicial, Básico, Intermedio, Avanzado, Dominio) suma lo visto (20 %), el mejor resultado de
+  cada quiz (50 %) y el examen final (30 %). El curso se aprueba con todo visto, cada quiz en la nota mínima y el final aprobado,
+  sin fallar preguntas clave. Las respuestas se califican en el servidor; la clave nunca va a la página.
+- **Gestión** (Personal → Inducción): cargar cursos por paquete (.zip con course.json y media/; el contenido no va en el código),
+  vista previa, asignar «inducción general + la de su puesto» con un clic, y el avance y el nivel de todo el personal.
+- **Evaluación práctica en campo**: plantilla imprimible en blanco y formulario para llenar en el portal (Cumple, Con apoyo,
+  No cumple, No aplica; criterios críticos). Al cerrarla calcula el resultado (Apto, Apto con observaciones, No apto todavía) y
+  queda en la ficha del empleado.
+- Las simulaciones corren aisladas (sin acceso a la sesión ni a la red). Permisos nuevos: «Inducción: cargar y asignar» (Gerente,
+  Recursos humanos) e «Inducción: evaluación en campo» (Gerente, Encargado, Recursos humanos).

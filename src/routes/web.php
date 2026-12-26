@@ -47,6 +47,35 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::get('/', DashboardController::class)->middleware('permission:dashboard.view')->name('dashboard');
     Route::get('/cuenta/mi-ficha', MyProfileController::class)->name('my-profile');
+    // 2.48 · Inducción: el empleado recorre sus cursos (sin permiso especial: solo los suyos)
+    Route::prefix('induccion')->name('training.')->group(function () {
+        $t = \App\Http\Controllers\Training\TrainingController::class;
+        $ta = \App\Http\Controllers\Training\TrainingAdminController::class;
+        $fe = \App\Http\Controllers\Training\FieldEvaluationController::class;
+        Route::get('/', [$t, 'index'])->name('index');
+        Route::get('/curso/{enrollment}', [$t, 'course'])->whereNumber('enrollment')->name('course');
+        Route::get('/curso/{enrollment}/leccion/{lesson}', [$t, 'lesson'])->whereNumber('enrollment')->name('lesson');
+        Route::post('/curso/{enrollment}/leccion/{lesson}/terminada', [$t, 'viewed'])->whereNumber('enrollment')->name('viewed');
+        Route::post('/curso/{enrollment}/quiz/{scope}', [$t, 'startQuiz'])->whereNumber('enrollment')->name('quiz');
+        Route::get('/intento/{attempt}', [$t, 'attempt'])->whereNumber('attempt')->name('attempt');
+        Route::post('/intento/{attempt}', [$t, 'submit'])->whereNumber('attempt')->middleware('throttle:30,1,training-submit')->name('submit');
+        Route::get('/medios/{course}/{path}', [$t, 'media'])->whereNumber('course')->where('path', 'media/.+')->name('media');
+        Route::middleware('permission:training.manage|training.evaluate')->group(function () use ($t, $ta, $fe) {
+            Route::get('/gestion', [$ta, 'index'])->name('admin');
+            Route::get('/vista-previa/{course}/{lesson?}', [$t, 'preview'])->whereNumber('course')->name('preview');
+            Route::get('/campo/plantilla/{course}', [$fe, 'blank'])->whereNumber('course')->name('field.blank');
+        });
+        Route::middleware('permission:training.manage')->group(function () use ($ta) {
+            Route::post('/gestion/importar', [$ta, 'import'])->name('import');
+            Route::post('/gestion/curso/{course}/activo', [$ta, 'toggle'])->whereNumber('course')->name('toggle');
+            Route::post('/gestion/asignar', [$ta, 'assign'])->name('assign');
+        });
+        Route::middleware('permission:training.evaluate')->group(function () use ($fe) {
+            Route::post('/campo', [$fe, 'create'])->name('field.create');
+            Route::get('/campo/{evaluation}', [$fe, 'edit'])->whereNumber('evaluation')->name('field.edit');
+            Route::post('/campo/{evaluation}', [$fe, 'save'])->whereNumber('evaluation')->name('field.save');
+        });
+    });
     Route::get('/cuenta/mi-puesto', [\App\Http\Controllers\People\JobPositionController::class, 'mine'])->name('my-position');   // 2.47
     // 2.6 · Mi cuenta: volantes, permisos/vacaciones e incidentes propios (todo usuario activo)
     // 2.45 · Selección de personal

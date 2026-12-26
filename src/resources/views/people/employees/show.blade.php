@@ -114,6 +114,11 @@
             @endif
         </div>
 
+        {{-- 2.48 · inducción --}}
+        @if (auth()->user()->hasPermission('training.manage') || auth()->user()->hasPermission('training.evaluate'))
+            @include('people.employees._training')
+        @endif
+
         {{-- 2.47 · perfil de puesto --}}
         @include('people.employees._position')
 

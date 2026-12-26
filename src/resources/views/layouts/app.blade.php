@@ -83,7 +83,7 @@
             @endif
             </details>
         @endif
-        @if ($me->hasPermission('employees.view') || $me->hasPermission('leave.approve') || $me->hasPermission('attendance.view') || $me->hasPermission('performance.view') || $me->hasPermission('payroll.payslips') || $me->hasPermission('recruitment.manage') || $me->hasPermission('recruitment.bank') || $me->hasPermission('positions.view'))
+        @if ($me->hasPermission('employees.view') || $me->hasPermission('leave.approve') || $me->hasPermission('attendance.view') || $me->hasPermission('performance.view') || $me->hasPermission('payroll.payslips') || $me->hasPermission('recruitment.manage') || $me->hasPermission('recruitment.bank') || $me->hasPermission('positions.view') || $me->hasPermission('training.manage') || $me->hasPermission('training.evaluate'))
             <details class="menu-grupo" data-grupo="personal">
             <summary class="menu-seccion">Personal</summary>
             @if ($me->hasPermission('employees.view'))
@@ -101,6 +101,9 @@
             @endif
             @if ($me->hasPermission('performance.view'))
                 <a href="{{ route('performance') }}" @class(['on' => request()->routeIs('performance')])>Desempeño</a>
+            @endif
+            @if ($me->hasPermission('training.manage') || $me->hasPermission('training.evaluate'))
+                <a href="{{ route('training.admin') }}" @class(['on' => request()->routeIs('training.admin', 'training.preview', 'training.field.*')])>Inducción</a>
             @endif
             @if ($me->hasPermission('positions.view'))
                 <a href="{{ route('people.positions.index') }}" @class(['on' => request()->routeIs('people.positions.*')])>Perfiles de puesto</a>
@@ -130,6 +133,9 @@
         <details class="menu-grupo" data-grupo="mi-cuenta">
         <summary class="menu-seccion">Mi cuenta</summary>
         <a href="{{ route('my-profile') }}" @class(['on' => request()->routeIs('my-profile')])>Mi ficha</a>
+        @if ($me->employee_id && \App\Models\Training\Enrollment::where('employee_id', $me->employee_id)->exists())
+            <a href="{{ route('training.index') }}" @class(['on' => request()->routeIs('training.index', 'training.course', 'training.lesson', 'training.attempt')])>Mi inducción</a>
+        @endif
         <a href="{{ route('account.attendance') }}" @class(['on' => request()->routeIs('account.attendance*')])>Mi asistencia</a>
         @if ($me->employee_id && \App\Models\Vehicle::where('assigned_employee_id', $me->employee_id)->exists())
             <a href="{{ route('account.vehicle') }}" @class(['on' => request()->routeIs('account.vehicle*')])>Mi vehículo</a>
