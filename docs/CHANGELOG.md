@@ -566,3 +566,7 @@
   ficha del empleado, y la lista de empleados de cada puesto con su perfil. Es una orientación para acompañar, no un criterio de decisión.
 - Permisos nuevos: «Ver los perfiles de puesto» (Gerente, Encargado, Recursos humanos) y «Cargar y actualizar los perfiles de puesto»
   (Gerente, Recursos humanos). Rol nuevo **Soporte Técnico (NOC)**.
+
+## 2.47.1 (25/12/2026)
+- El perfil de estilo de trabajo devuelve siempre sus porcentajes en el orden D, I, S, C (MySQL reordena las claves de las columnas JSON;
+  en el servidor fallaba una prueba automática y el portal quedaba en mantenimiento durante la actualización).

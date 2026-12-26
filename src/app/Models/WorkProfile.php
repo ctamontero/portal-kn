@@ -21,6 +21,25 @@ class WorkProfile extends Model
         return ['scores' => 'array', 'detail' => 'array', 'verified_at' => 'datetime'];
     }
 
+    /**
+     * 2.47.1 · MySQL reordena las claves de las columnas JSON (C, D, I, S). Se devuelven siempre en el orden del modelo DISC.
+     */
+    public function getScoresAttribute($value): ?array
+    {
+        $v = is_array($value) ? $value : json_decode((string) $value, true);
+        if (! is_array($v)) {
+            return null;
+        }
+        $out = [];
+        foreach (\App\Domain\Recruitment\Profile::STYLES as $k) {
+            if (array_key_exists($k, $v)) {
+                $out[$k] = $v[$k];
+            }
+        }
+
+        return $out + $v;
+    }
+
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
