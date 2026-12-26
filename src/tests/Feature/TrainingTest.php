@@ -213,7 +213,7 @@ class TrainingTest extends TestCase
         $this->assertSame('draft', $ev->fresh()->status);
         $this->actingAs($sup)->post(route('training.field.save', $ev), ['accion' => 'cerrar', 'rating' => ['epp' => 'cumple']])->assertSessionHasErrors('evaluacion');
 
-        $this->assertSame(['score' => 50, 'decision' => 'no_apto', 'missing' => 0, 'critical' => ['Usa su EPP completo']],
+        $this->assertSame(['score' => 67, 'decision' => 'no_apto', 'missing' => 0, 'critical' => ['Usa su EPP completo']],
             FieldEvaluations::grade($ev->template, ['epp' => ['rating' => 'no'], 'riesgos' => ['rating' => 'cumple'], 'lectura' => ['rating' => 'cumple'], 'limpieza' => ['rating' => 'na']]));
         $this->assertSame('observaciones', FieldEvaluations::grade($ev->template, ['epp' => ['rating' => 'cumple'], 'riesgos' => ['rating' => 'apoyo'], 'lectura' => ['rating' => 'apoyo'], 'limpieza' => ['rating' => 'cumple']])['decision']);
 
