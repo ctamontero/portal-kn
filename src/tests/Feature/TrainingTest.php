@@ -46,7 +46,7 @@ class TrainingTest extends TestCase
         return ['format' => 'kn-course', 'code' => $code, 'version' => '1.0', 'title' => "Curso $code", 'kind' => $kind, 'position' => $position,
             'description' => 'Curso de prueba.', 'pass_mark' => 80,
             'modules' => [
-                ['title' => 'Empresa', 'lessons' => [
+                ['title' => 'Empresa', 'video' => ['src' => 'media/bienvenida.mp4', 'caption' => 'Repaso de la sección', 'duration' => 185], 'lessons' => [
                     ['id' => 'bienvenida', 'title' => 'Bienvenida', 'minutes' => 4, 'summary' => 'Quiénes somos.', 'blocks' => [
                         ['type' => 'text', 'md' => "Hola **equipo**.\n\n<script>alert(1)</script>"],
                         ['type' => 'video', 'src' => 'media/bienvenida.mp4', 'caption' => 'Video de bienvenida', 'transcript' => 'Texto del video.'],
@@ -188,7 +188,7 @@ class TrainingTest extends TestCase
         $e = $e->fresh();
         $this->assertSame(['aprobado', 100, 'Dominio'], [$e->status, $e->score, $e->level]);
         $this->assertNotNull($e->completed_at);
-        $this->actingAs($u)->get(route('training.course', $e))->assertOk()->assertSee('Dominio · 100/100');
+        $this->actingAs($u)->get(route('training.course', $e))->assertOk()->assertSee('Dominio · 100/100')->assertSee('Video de la sección · 3:05 min');
         // La oficina lo ve en solo lectura y puede ver la vista previa sin inscribirse
         $this->actingAs($hr)->get(route('training.course', $e))->assertOk()->assertSee('solo lectura');
         $this->actingAs($hr)->get(route('training.preview', [$e->course, 'normas']))->assertOk()->assertSee('Vista previa');

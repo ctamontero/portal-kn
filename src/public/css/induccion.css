@@ -39,3 +39,5 @@
 .fe-box{display:inline-block;width:14px;height:14px;border:1.5px solid var(--ink);border-radius:3px;vertical-align:middle;margin-right:4px}
 .fe-sign{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:40px}.fe-sign div{border-top:1px solid var(--ink);padding-top:4px;font-size:13px}
 @media print{.noprint,nav,aside,header,.side,.top{display:none!important}.card{border:0;padding:0}body{background:#fff}.fe-table th,.fe-table td{padding:5px 6px;font-size:11px}}
+.ind-secvid{margin:0 0 10px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--soft)}
+.ind-secvid summary{cursor:pointer;font-weight:700;color:var(--navy)}.ind-secvid video{width:100%;border-radius:8px;margin-top:8px;background:#000}

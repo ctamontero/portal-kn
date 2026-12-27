@@ -584,3 +584,6 @@
   queda en la ficha del empleado.
 - Las simulaciones corren aisladas (sin acceso a la sesión ni a la red). Permisos nuevos: «Inducción: cargar y asignar» (Gerente,
   Recursos humanos) e «Inducción: evaluación en campo» (Gerente, Encargado, Recursos humanos).
+
+## 2.48.1
+- Inducción: cada sección (módulo) puede traer su **video de la sección**, un repaso completo de hasta 5 minutos, en el índice del curso.

@@ -29,6 +29,10 @@
 <div class="card ind-mod">
     <h3>Módulo {{ $mi + 1 }} · {{ $m['title'] }}</h3>
     @if ($m['summary'])<p class="muted small" style="margin:0 0 8px">{{ $m['summary'] }}</p>@endif
+    @if (! empty($m['video']))
+        <details class="ind-secvid" @if ($mi === 0 && $e->status === 'asignado') open @endif><summary>🎬 Video de la sección{{ $m['video']['duration'] ? ' · '.intdiv($m['video']['duration'], 60).':'.str_pad($m['video']['duration'] % 60, 2, '0', STR_PAD_LEFT).' min' : '' }}{{ $m['video']['caption'] ? ' · '.$m['video']['caption'] : '' }}</summary>
+            <video controls preload="none" playsinline @if ($m['video']['poster']) poster="{{ route('training.media', [$c, $m['video']['poster']]) }}" @endif><source src="{{ route('training.media', [$c, $m['video']['src']]) }}" type="video/mp4"></video></details>
+    @endif
     <ul class="ind-lessons">
         @foreach ($m['lessons'] as $l)
             @php($s = $p['lessons'][$l['id']] ?? [])

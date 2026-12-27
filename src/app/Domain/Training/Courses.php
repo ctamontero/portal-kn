@@ -159,7 +159,13 @@ class Courses
             if (! $lessons) {
                 continue;
             }
-            $modules[] = ['id' => 'm'.($mi + 1), 'title' => $str($m['title'] ?? 'Módulo '.($mi + 1)), 'summary' => $str($m['summary'] ?? ''), 'lessons' => $lessons];
+            // 2.48.1 · video de la sección (repaso completo del módulo, de 5 minutos como máximo)
+            $mv = null;
+            if (is_array($m['video'] ?? null) && ($vs = $str($m['video']['src'] ?? '')) !== '') {
+                $mv = ['src' => $mediaOk($vs, 'Módulo '.($mi + 1)), 'poster' => ($vp = $str($m['video']['poster'] ?? '')) !== '' ? $mediaOk($vp, 'Módulo '.($mi + 1)) : null,
+                    'caption' => $str($m['video']['caption'] ?? ''), 'duration' => max(0, (int) ($m['video']['duration'] ?? 0))];
+            }
+            $modules[] = ['id' => 'm'.($mi + 1), 'title' => $str($m['title'] ?? 'Módulo '.($mi + 1)), 'summary' => $str($m['summary'] ?? ''), 'video' => $mv, 'lessons' => $lessons];
         }
         if (! $modules) {
             throw new \InvalidArgumentException('El curso no trae lecciones.');
