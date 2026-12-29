@@ -26,6 +26,9 @@ Route::prefix('v1')->middleware('signed.integration')->group(function () {
 // Fase 4 · App Android de técnicos: /portal/api/mobile/v1/... (token «Bearer kn_…»)
 Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\ForceJson::class)->group(function () {
     Route::post('/login', [\App\Http\Controllers\Mobile\MobileApiController::class, 'login'])->middleware('throttle:20,1')->name('login');
+    // 2.49 · entrar con el rostro (desafío de 3 poses)
+    Route::post('/face/challenge', [\App\Http\Controllers\Mobile\MobileApiController::class, 'faceChallenge'])->middleware('throttle:10,1,face-challenge')->name('face.challenge');
+    Route::post('/face/login', [\App\Http\Controllers\Mobile\MobileApiController::class, 'faceLogin'])->middleware('throttle:10,1,face-login')->name('face.login');
     Route::middleware(['device', 'throttle:240,1'])->group(function () {
         $c = \App\Http\Controllers\Mobile\MobileApiController::class;
         Route::post('/logout', [$c, 'logout'])->name('logout');

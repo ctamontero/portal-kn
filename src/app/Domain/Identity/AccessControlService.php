@@ -203,6 +203,9 @@ class AccessControlService
                 return 'deleted';
             }
             $this->revokeDevices($user);
+            if ($fp = \App\Models\FaceProfile::where('user_id', $user->id)->first()) {
+                app(\App\Domain\Identity\Face\FaceAuth::class)->remove($fp);   // 2.49
+            }
             $user->roles()->detach();
             $user->permissionOverrides()->delete();
             $user->forceFill(['is_active' => false, 'deleted_at' => now(), 'deleted_username' => $user->username,

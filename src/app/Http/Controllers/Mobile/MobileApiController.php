@@ -86,10 +86,67 @@ class MobileApiController extends Controller
         RateLimiter::clear($key);
         [$device, $plain] = DeviceToken::issue($user, $data['device_name'], $data['app_version'] ?? null);
         $user->forceFill(['last_login_at' => now()])->save();
+        \App\Domain\Identity\Face\FaceAuth::passwordLogin($user);   // 2.49
         $this->log(AccessLog::LOGIN, $user, $identifier.' (app: '.$device->name.')', $request);
         app(\App\Domain\Tracking\FleetTracker::class)->seen($user, $device, $data['fleet_label'] ?? $request->header('X-KN-Fleet'), 'inicio de sesión');
 
         return response()->json(['token' => $plain, 'device_id' => $device->id] + $this->profile($user), 201);
+    }
+
+    /* ------------------------------ 2.49 · acceso facial ------------------------------ */
+
+    public function faceChallenge(Request $request, \App\Domain\Identity\Face\FaceAuth $face): JsonResponse
+    {
+        $data = $request->validate(['username' => ['required', 'string', 'max:190']]);
+        $user = $this->findUser($data['username']);
+        if ($why = $face->blocker($user)) {
+            return response()->json(['message' => $why], 422);
+        }
+        if (! $user->canUseApp()) {
+            return response()->json(['message' => 'Su usuario no tiene ficha de empleado enlazada.'], 403);
+        }
+
+        return response()->json($face->challenge($user));
+    }
+
+    public function faceLogin(Request $request, \App\Domain\Identity\Face\FaceAuth $face): JsonResponse
+    {
+        $data = $request->validate([
+            'username' => ['required', 'string', 'max:190'],
+            'challenge' => ['required', 'string', 'size:40'],
+            'frames' => ['required', 'array', 'size:3'],
+            'frames.*' => ['required', 'file', 'image', 'max:4096'],
+            'device_name' => ['required', 'string', 'max:120'],
+            'app_version' => ['nullable', 'string', 'max:30'],
+            'fleet_label' => ['nullable', 'string', 'max:60'],
+        ]);
+        $identifier = Str::lower(preg_replace('/\s+/u', '', $data['username']));
+        $user = $this->findUser($identifier);
+        if (! $user || ! $user->canUseApp()) {
+            return response()->json(['message' => 'Este usuario no tiene el acceso facial activado. Entre con su contraseña.'], 422);
+        }
+        try {
+            $face->verify($user, $data['challenge'], $request->file('frames'));
+        } catch (\App\Domain\Identity\Face\FaceException $e) {
+            if ($e->counts) {
+                $this->log(AccessLog::FACE_FAILED, $user, $identifier.' (app: rostro) '.json_encode($e->detail), $request);
+            }
+
+            return response()->json(['message' => $e->getMessage(), 'locked' => (bool) $user->faceProfile?->fresh()?->isLocked()], 422);
+        }
+        [$device, $plain] = DeviceToken::issue($user, $data['device_name'], $data['app_version'] ?? null);
+        $user->forceFill(['last_login_at' => now()])->save();
+        $this->log(AccessLog::FACE_LOGIN, $user, $identifier.' (app: '.$device->name.', rostro)', $request);
+        app(\App\Domain\Tracking\FleetTracker::class)->seen($user, $device, $data['fleet_label'] ?? $request->header('X-KN-Fleet'), 'inicio de sesión con rostro');
+
+        return response()->json(['token' => $plain, 'device_id' => $device->id] + $this->profile($user), 201);
+    }
+
+    private function findUser(string $username): ?User
+    {
+        $id = Str::lower(preg_replace('/\s+/u', '', $username));
+
+        return User::where(str_contains($id, '@') ? 'email' : 'username', $id)->first();
     }
 
     public function logout(Request $request): JsonResponse

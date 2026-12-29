@@ -616,6 +616,7 @@ do_install() {
   write_cron
   cp -a "$PKG_DIR/deploy/backup.sh" "$APP_DIR/deploy/backup.sh"; chmod 750 "$APP_DIR/deploy/backup.sh"
   install -m 755 "$PKG_DIR/deploy/portalkn.sh" /usr/local/sbin/portalkn 2>/dev/null && ok "Comando portalkn (verificar / aplicar) actualizado" || true
+  setup_face
   verify
   echo
   echo "${G}${B}Portal KN instalado:${N} http://${SERVER_IP}${URL_PATH}"
@@ -655,8 +656,16 @@ do_update() {
   install -m 755 "$PKG_DIR/deploy/portalkn.sh" /usr/local/sbin/portalkn 2>/dev/null && ok "Comando portalkn (verificar / aplicar) actualizado" || true
   refresh_pool
   refresh_snippet
+  setup_face
   verify
   publish_https
+}
+
+# 2.49 · Motor del acceso facial (entorno Python propio en /opt/portal-kn-face; si falla, solo se entra con contraseña)
+setup_face() {
+  step "Acceso facial (motor en /opt/portal-kn-face)"
+  APP_USER="$APP_USER" bash "$PKG_DIR/deploy/face/setup-face.sh" || warn "El acceso facial queda desactivado por ahora (el portal funciona igual con contraseña). Reintente con: sudo portalkn rostro"
+  install -m 750 "$PKG_DIR/deploy/face/setup-face.sh" "$APP_DIR/deploy/face/setup-face.sh" 2>/dev/null || { mkdir -p "$APP_DIR/deploy/face" && cp -a "$PKG_DIR/deploy/face/." "$APP_DIR/deploy/face/"; }
 }
 
 # 2.27 · /portal por https dentro de Tailscale (no toca Nginx ni el SICF; si falla, el portal sigue por http)

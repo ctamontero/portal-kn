@@ -88,6 +88,11 @@ class EmployeeService
                 $this->audit->record('users.deactivated', $actor, $user, ['is_active' => true], ['is_active' => false],
                     'Automático: ficha de empleado '.Employee::STATUSES[$status].'. '.$reason);
             }
+            // 2.49 · al terminar la relación laboral se borran las fotos y la huella facial (según el consentimiento)
+            if ($user && $status === 'terminated' && ($fp = \App\Models\FaceProfile::where('user_id', $user->id)->first())) {
+                app(\App\Domain\Identity\Face\FaceAuth::class)->remove($fp);
+                $this->audit->record('face.removed', $actor, $user, null, null, 'Automático: empleado desvinculado.');
+            }
         });
     }
 

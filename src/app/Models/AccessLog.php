@@ -14,6 +14,8 @@ class AccessLog extends Model
     public const FAILED = 'failed';
     public const LOCKED = 'locked';
     public const INACTIVE = 'inactive';
+    public const FACE_LOGIN = 'face_login';      // 2.49
+    public const FACE_FAILED = 'face_failed';
 
     protected $fillable = ['user_id', 'event', 'identifier', 'ip_address', 'user_agent'];
 

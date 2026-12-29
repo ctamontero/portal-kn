@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
+    // 2.49 · entrar con el rostro
+    Route::get('/login/rostro', [\App\Http\Controllers\Auth\FaceLoginController::class, 'show'])->name('login.face');
+    Route::post('/login/rostro/desafio', [\App\Http\Controllers\Auth\FaceLoginController::class, 'challenge'])->middleware('throttle:10,1,face-challenge-web')->name('login.face.challenge');
+    Route::post('/login/rostro', [\App\Http\Controllers\Auth\FaceLoginController::class, 'login'])->middleware('throttle:10,1,face-login-web')->name('login.face.attempt');
 });
 
 // 2.25 · La app Kamsys Agents abre páginas del portal (registro de la red) con un enlace firmado de un solo uso
@@ -495,6 +499,15 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->middleware('permission:employees.work_profile')->name('employees.profile.verify');
             Route::post('/empleados/{employee}/perfil/{profile}/seguimiento', [\App\Http\Controllers\People\WorkProfileController::class, 'note'])->whereNumber(['employee', 'profile'])
                 ->middleware('permission:employees.work_profile')->name('employees.profile.note');
+        });
+        // 2.49 · acceso facial: registro del rostro con consentimiento firmado
+        Route::middleware('permission:face.manage')->group(function () {
+            $fp = \App\Http\Controllers\People\FaceProfileController::class;
+            Route::get('/empleados/{employee}/rostro/consentimiento', [$fp, 'consent'])->whereNumber('employee')->name('employees.face.consent');
+            Route::post('/empleados/{employee}/rostro', [$fp, 'enroll'])->whereNumber('employee')->middleware('throttle:20,1,face-enroll')->name('employees.face.enroll');
+            Route::put('/empleados/{employee}/rostro', [$fp, 'update'])->whereNumber('employee')->name('employees.face.update');
+            Route::delete('/empleados/{employee}/rostro', [$fp, 'destroy'])->whereNumber('employee')->name('employees.face.destroy');
+            Route::get('/empleados/{employee}/rostro/foto/{n}', [$fp, 'photo'])->whereNumber(['employee', 'n'])->name('employees.face.photo');
         });
         Route::middleware('permission:employees.manage')->group(function () {
             Route::get('/empleados/nuevo', [EmployeeController::class, 'create'])->name('employees.create');

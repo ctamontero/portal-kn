@@ -24,7 +24,7 @@ class User extends Authenticatable
     protected $fillable = [
         'username', 'name', 'display_name', 'email', 'password',
         'is_active', 'must_change_password', 'password_changed_at',
-        'last_login_at', 'legacy_user_id', 'sicf_employee_id', 'employee_id',
+        'last_login_at', 'password_login_at', 'legacy_user_id', 'sicf_employee_id', 'employee_id',
     ];
 
     // can_self_approve no es asignable en masa: solo lo da el comando portalkn:self-approve.
@@ -39,6 +39,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password_changed_at' => 'datetime',
+            'password_login_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
@@ -51,6 +52,12 @@ class User extends Authenticatable
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class)->withPivot(['granted_by', 'granted_at']);
+    }
+
+    /** 2.49 · rostro registrado para el acceso facial */
+    public function faceProfile(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(FaceProfile::class);
     }
 
     public function employee(): BelongsTo

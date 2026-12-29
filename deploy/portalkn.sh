@@ -170,6 +170,7 @@ case "${1:-estado}" in
   aplicar) cmd_aplicar ;;
   estado) cmd_estado ;;
   https) shift || true; f="${APP_DIR}/deploy/tailscale-https.sh"; [[ -f $f ]] || die "Falta ${f}: aplique la versión 2.27 o superior."; bash "$f" "$@" ;;
+  rostro) f="${APP_DIR}/deploy/face/setup-face.sh"; [[ -f $f ]] || die "Falta ${f}: aplique la versión 2.49 o superior."; APP_USER=portalkn bash "$f" ;;
   -h|--help|ayuda) sed -n '2,14p' "$0" ;;
-  *) die "Uso: sudo portalkn {llave|verificar [rama]|aplicar|estado|https}" ;;
+  *) die "Uso: sudo portalkn {llave|verificar [rama]|aplicar|estado|https|rostro}" ;;
 esac

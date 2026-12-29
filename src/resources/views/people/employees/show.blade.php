@@ -119,6 +119,9 @@
             @include('people.employees._training')
         @endif
 
+        {{-- 2.49 · acceso facial --}}
+        @can('face.manage')@include('people.employees._face')@endcan
+
         {{-- 2.47 · perfil de puesto --}}
         @include('people.employees._position')
 

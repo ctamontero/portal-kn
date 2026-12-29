@@ -29,6 +29,8 @@
                 </label>
             </div>
             <button class="btn" type="submit" style="width:100%;justify-content:center">Entrar</button>
+            {{-- 2.49 · acceso facial --}}
+            <a class="btn ghost" href="{{ route('login.face') }}" style="width:100%;justify-content:center;margin-top:8px">Entrar con mi rostro</a>
             <p class="muted small" style="margin-top:18px">¿Olvidó su contraseña? Solicite el restablecimiento a la administración.</p>
         </form>
     </div>

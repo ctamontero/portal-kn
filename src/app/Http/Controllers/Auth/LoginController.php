@@ -57,6 +57,7 @@ class LoginController extends Controller
         $request->session()->regenerate();
         $user = Auth::user();
         $user->forceFill(['last_login_at' => now()])->save();
+        \App\Domain\Identity\Face\FaceAuth::passwordLogin($user);   // 2.49 · habilita el acceso facial por 30 días
         $this->log(AccessLog::LOGIN, $user, $identifier, $request);
 
         return redirect()->intended(route('dashboard'));

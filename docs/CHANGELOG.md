@@ -587,3 +587,18 @@
 
 ## 2.48.1
 - Inducción: cada sección (módulo) puede traer su **video de la sección**, un repaso completo de hasta 5 minutos, en el índice del curso.
+
+## 2.49.0 · Acceso facial (portal y app Kamsys Agents)
+- **Entrar con mi rostro**: en el inicio de sesión del portal (por https, con la cámara de la PC o del teléfono) y en la app
+  Kamsys Agents 1.10. Es un acceso rápido: la contraseña se sigue pidiendo la primera vez, cada 30 días y después de 3 intentos
+  fallidos (el acceso facial se bloquea hasta entrar con contraseña).
+- **Prueba de vida**: cada entrada es un desafío de un solo uso (vence en 2 minutos) con 3 poses: de frente y girando la cabeza a cada
+  lado, en orden al azar. Una foto impresa o una pantalla con la foto no puede girar.
+- **Registro del rostro** en la ficha del empleado (Personal → Empleados → ficha → Acceso facial): consentimiento impreso y firmado
+  (Ley 172-13), de 3 a 6 fotos de frente con la cámara o subidas. Se rechazan fotos de personas distintas y un rostro ya registrado
+  para otro usuario. Se puede desbloquear, desactivar o borrar. Al desvincular al empleado se borran sus fotos y su huella facial.
+- La huella facial (128 números) se guarda **cifrada** con la clave del portal; las fotos, en almacenamiento privado.
+- Motor: OpenCV (detector YuNet, licencia MIT; reconocedor SFace, Apache 2.0) en un entorno Python propio en /opt/portal-kn-face.
+  El instalador lo prepara solo (descarga y verifica los modelos); si falla, el portal funciona igual con contraseña.
+  Reintento: `sudo portalkn rostro`. No toca el SICF, Nginx ni los paquetes del sistema.
+- Permiso nuevo: «Acceso facial: registrar el rostro» (Gerente, Recursos humanos). Registro de accesos: «face_login» y «face_failed».

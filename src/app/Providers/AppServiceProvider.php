@@ -11,7 +11,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // 2.49 · motor del acceso facial (las pruebas lo reemplazan por uno simulado)
+        $this->app->bind(\App\Domain\Identity\Face\FaceEngine::class, \App\Domain\Identity\Face\PythonFaceEngine::class);
     }
 
     public function boot(): void

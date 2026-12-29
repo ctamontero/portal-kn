@@ -20,7 +20,7 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.48.1',
+    'version' => '2.49.0',
 
     // 2.26 · Dirección https del portal (Tailscale). Los navegadores solo dan la ubicación en https: si el portal se abre por
     // http, el editor de la red ofrece abrirse aquí. Vacío = no se ofrece.
@@ -108,5 +108,18 @@ return [
     'legacy' => [
         'database' => env('LEGACY_DB_DATABASE'),
         'prefix' => env('LEGACY_DB_PREFIX', ''),
+    ],
+
+    /*
+     * 2.49 · Acceso facial: motor OpenCV (YuNet + SFace) en un entorno Python propio, instalado por deploy/face/setup-face.sh.
+     * Umbrales de similitud (coseno de SFace): de frente y con la cabeza girada.
+     */
+    'face' => [
+        'python' => env('PORTALKN_FACE_PYTHON', '/opt/portal-kn-face/venv/bin/python'),
+        'script' => env('PORTALKN_FACE_SCRIPT', '/opt/portal-kn-face/kn_face.py'),
+        'threshold' => (float) env('PORTALKN_FACE_THRESHOLD', 0.42),
+        'turn_threshold' => (float) env('PORTALKN_FACE_TURN_THRESHOLD', 0.34),
+        'password_days' => (int) env('PORTALKN_FACE_PASSWORD_DAYS', 30),
+        'max_failures' => 3,
     ],
 ];
