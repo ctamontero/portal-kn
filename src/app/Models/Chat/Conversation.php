@@ -15,11 +15,11 @@ class Conversation extends Model
 
     protected $table = 'chat_conversations';
 
-    protected $fillable = ['type', 'title', 'direct_key', 'work_order_id', 'created_by', 'closed_at', 'closed_by', 'last_message_id', 'last_message_at'];
+    protected $fillable = ['type', 'title', 'direct_key', 'work_order_id', 'created_by', 'closed_at', 'closed_by', 'archived_at', 'last_message_id', 'last_message_at'];
 
     protected function casts(): array
     {
-        return ['closed_at' => 'datetime', 'last_message_at' => 'datetime'];
+        return ['closed_at' => 'datetime', 'archived_at' => 'datetime', 'last_message_at' => 'datetime'];
     }
 
     public function participants(): HasMany
@@ -45,6 +45,12 @@ class Conversation extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** 2.53 · En el historial (orden cerrada o cancelada): solo lectura. */
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
     }
 
     public function isClosed(): bool

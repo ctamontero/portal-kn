@@ -318,13 +318,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
         // 2.27 · Dashboard FTTH (documentación + registro en la red)
         $d = \App\Http\Controllers\Ftth\FtthDashboardController::class;
-        // 2.28 · solo superusuarios y gerencia (ftth.dashboard); los técnicos usan Mapa FTTH y el mapeo
-        Route::middleware('permission:ftth.dashboard')->group(function () use ($d) {
+        // 2.28 · solo superusuarios y gerencia (ftth.dashboard); 2.53 · solo superusuarios
+        Route::middleware(['permission:ftth.dashboard', 'superuser'])->group(function () use ($d) {
             Route::get('/dashboard', [$d, 'index'])->name('dashboard');
             Route::get('/dashboard/datos', [$d, 'data'])->middleware('throttle:60,1,ftth-dashboard')->name('dashboard.data');
         });
         // 2.25 · documentación de la red (2.27: la portada es el Dashboard FTTH; 2.28: solo gerencia)
-        Route::middleware('permission:ftth.dashboard')->group(function () use ($n) {
+        Route::middleware(['permission:ftth.dashboard', 'superuser'])->group(function () use ($n) {
             Route::get('/documentacion', fn () => redirect()->route('ftth.dashboard'))->name('docs');
             Route::get('/documentacion/despliegues', [$n, 'docs'])->name('docs.manage');
             Route::get('/documentacion/{project}', [$n, 'project'])->where('project', 'red|[0-9]+')->name('docs.project');
@@ -341,6 +341,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/registrar/elementos/{element}', [$n, 'element'])->whereNumber('element')->name('register.element');
             Route::put('/registrar/elementos/{element}', [$n, 'updateElement'])->whereNumber('element')->name('register.update');
             Route::put('/registrar/elementos/{element}/mover', [$n, 'moveElement'])->whereNumber('element')->name('register.move');
+            Route::post('/registrar/conectar', [$n, 'connect'])->middleware('throttle:120,1,ftth-register')->name('register.connect');   // 2.53
             Route::delete('/registrar/elementos/{element}', [$n, 'destroyElement'])->whereNumber('element')->name('register.destroy');
             Route::post('/elementos/{element}/fotos', [$n, 'storePhoto'])->whereNumber('element')->middleware('throttle:60,1,ftth-photo')->name('photos.store');
         });

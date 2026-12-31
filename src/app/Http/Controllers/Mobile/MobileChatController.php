@@ -34,7 +34,7 @@ class MobileChatController extends Controller
     public function inbox(Request $request): JsonResponse
     {
         $u = $this->me($request);
-        $items = $this->chat->inbox($u, trim((string) $request->query('q', '')));
+        $items = $this->chat->inbox($u, trim((string) $request->query('q', '')), false, 200, $request->boolean('historial'));   // 2.53 · ?historial=1
 
         return response()->json(['data' => $items->map(fn ($i) => ChatController::summary($i, $u))->values(), 'unread' => $this->chat->unreadTotal($u)]);
     }

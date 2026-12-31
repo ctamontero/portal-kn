@@ -540,8 +540,9 @@ class MobileApiController extends Controller
             'must_change_password' => (bool) $user->must_change_password,
             // 2.25 · registro y documentación de la red FTTH (se abren dentro de la app)
             // 2.28 · «view» y «register» las usa la app 1.11 (Documentación / Registrar): ahora solo para la gerencia.
-            'ftth_network' => ['view' => $user->hasPermission('ftth.dashboard'), 'register' => $user->hasPermission('ftth.dashboard'),
-                'dashboard' => $user->hasPermission('ftth.dashboard'), 'map' => $user->hasPermission('ftth.view'),
+            // 2.53 · el Dashboard de Documentación de la Red, solo para superusuarios
+            'ftth_network' => ['view' => $user->isSuperuser(), 'register' => $user->isSuperuser(),
+                'dashboard' => $user->isSuperuser(), 'map' => $user->hasPermission('ftth.view'),
                 'survey' => $user->hasPermission('ftth.survey'), 'surveys' => $user->hasPermission('ftth.view') || $user->hasPermission('ftth.survey')],
             'config' => [
                 'server_time' => now()->toIso8601String(),

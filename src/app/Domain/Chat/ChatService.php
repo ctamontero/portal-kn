@@ -54,7 +54,7 @@ class ChatService
 
     public function canWrite(User $u, Conversation $c): bool
     {
-        if (! self::canUse($u) || $c->isClosed()) {
+        if (! self::canUse($u) || $c->isClosed() || $c->isArchived()) {
             return false;
         }
         $p = $c->participantFor($u);
@@ -72,10 +72,11 @@ class ChatService
     // ---------------------------------------------------------------- bandeja
 
     /** Conversaciones del usuario con sus no leídos, la más reciente primero. $all = todas (solo quien ve todo). */
-    public function inbox(User $u, string $q = '', bool $all = false, int $limit = 200): Collection
+    public function inbox(User $u, string $q = '', bool $all = false, int $limit = 200, bool $archived = false): Collection
     {
         $all = $all && self::seesAll($u);
         $query = Conversation::query()->with(['participants.user', 'workOrder:id,code,client_name,title,status'])
+            ->when($archived, fn ($w) => $w->whereNotNull('archived_at'), fn ($w) => $w->whereNull('archived_at'))   // 2.53 · activas o historial
             ->when(! $all, fn ($w) => $w->whereHas('participants', fn ($p) => $p->where('user_id', $u->id)->whereNull('left_at')))
             ->orderByRaw('COALESCE(last_message_at, created_at) DESC')->limit($limit);
         if ($q !== '') {
@@ -102,6 +103,7 @@ class ChatService
     {
         return DB::table('chat_participants as p')
             ->join('chat_messages as m', fn ($j) => $j->on('m.conversation_id', '=', 'p.conversation_id')->on('m.id', '>', 'p.last_read_message_id'))
+            ->join('chat_conversations as cv', 'cv.id', '=', 'p.conversation_id')->whereNull('cv.archived_at')   // 2.53 · el historial no cuenta
             ->where('p.user_id', $u->id)->whereNull('p.left_at')
             ->where(fn ($w) => $w->whereNull('m.user_id')->orWhere('m.user_id', '!=', $u->id))
             ->where('m.sender_kind', '!=', 'system')
@@ -287,7 +289,8 @@ class ChatService
     public function send(User $u, Conversation $c, array $data, ?UploadedFile $file = null, string $channel = 'portal'): Message
     {
         if (! $this->canWrite($u, $c)) {
-            throw new AccessControlException($c->isClosed() ? 'La conversación está cerrada.' : 'En esta conversación usted solo puede leer.');
+            throw new AccessControlException($c->isArchived() ? 'La orden está cerrada o cancelada: su conversación está en el historial (solo lectura).'
+                : ($c->isClosed() ? 'La conversación está cerrada.' : 'En esta conversación usted solo puede leer.'));
         }
         if (! empty($data['client_uuid'])) {
             $dup = $c->messages()->where('client_uuid', $data['client_uuid'])->first();

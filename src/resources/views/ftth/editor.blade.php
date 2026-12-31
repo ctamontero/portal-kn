@@ -146,7 +146,7 @@
 <body>
 <div id="ed">
     <div id="ed-top">
-        @if (! $config['app'] && ! $config['embed'])<a href="{{ $config['dashboard'] }}">‹ Dashboard</a>@endif
+        @if (! $config['app'] && ! $config['embed'] && auth()->user()->isSuperuser())<a href="{{ $config['dashboard'] }}">‹ Dashboard</a>@endif
         <b>Mapa de red</b>
         <select id="ed-project" aria-label="Despliegue">
             <option value="">Sin despliegue</option>

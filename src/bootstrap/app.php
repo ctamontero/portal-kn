@@ -20,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureActiveUser::class,
             'signed.integration' => VerifySignedRequest::class,
             'device' => \App\Http\Middleware\AuthenticateDevice::class,
+            'superuser' => \App\Http\Middleware\RequireSuperuser::class,   // 2.53
         ]);
         $middleware->prepend(\App\Http\Middleware\TailnetHttps::class);
         $middleware->trustProxies(at: ['127.0.0.1', '::1']); // IP real del teléfono detrás de Tailscale
