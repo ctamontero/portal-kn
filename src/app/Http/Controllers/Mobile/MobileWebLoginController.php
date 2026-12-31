@@ -21,9 +21,9 @@ class MobileWebLoginController extends Controller
 {
     /** Destino → [ruta, permiso]. */
     public const PAGES = [
-        'ftth.register' => ['ftth.register', ['ftth.dashboard']],      // app 1.11
-        'ftth.docs' => ['ftth.dashboard', ['ftth.dashboard']],         // app 1.11
-        'ftth.dashboard' => ['ftth.dashboard', ['ftth.dashboard']],
+        'ftth.register' => ['ftth.register', ['superuser']],      // app 1.11 · 2.53: solo superusuarios
+        'ftth.docs' => ['ftth.dashboard', ['superuser']],         // app 1.11
+        'ftth.dashboard' => ['ftth.dashboard', ['superuser']],
         'ftth.map' => ['ftth.map', ['ftth.view']],
         'ftth.surveys' => ['ftth.surveys.index', ['ftth.view', 'ftth.survey']],
         'ftth.mapeo' => ['ftth.surveys.mapeo', ['ftth.survey']],
@@ -32,7 +32,7 @@ class MobileWebLoginController extends Controller
     private static function allowed(User $user, array $page): bool
     {
         foreach ($page[1] as $perm) {
-            if ($user->hasPermission($perm)) {
+            if ($perm === 'superuser' ? $user->isSuperuser() : $user->hasPermission($perm)) {
                 return true;
             }
         }

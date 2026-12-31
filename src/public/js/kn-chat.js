@@ -38,13 +38,13 @@
 
   // ------------------------------------------------------------------ bandeja
   function loadInbox() {
-    var u = D.inbox + '?q=' + encodeURIComponent(st.q) + (st.all ? '&all=1' : '');
+    var u = D.inbox + '?q=' + encodeURIComponent(st.q) + (st.all ? '&all=1' : '') + (st.hist ? '&historial=1' : '');
     return api(u).then(function (j) { st.items = j.data || []; badge(j.unread); renderList(); }).catch(function () {});
   }
   function renderList() {
     var box = $('[data-items]');
     var items = st.items.filter(function (i) { return !st.filter || i.type === st.filter; });
-    if (!items.length) { box.innerHTML = '<p class="muted small" style="padding:12px">No hay conversaciones.</p>'; return; }
+    if (!items.length) { box.innerHTML = '<p class="muted small" style="padding:12px">' + (st.hist ? 'El historial está vacío.' : 'No hay conversaciones activas.') + '</p>'; return; }
     box.innerHTML = items.map(function (i) {
       var last = i.last ? ((i.last.who ? esc(i.last.who) + ': ' : '') + esc(i.last.text)) : '<i>Sin mensajes</i>';
       return '<div class="knc-item' + (i.id === st.cid ? ' on' : '') + '" data-id="' + i.id + '">' +
@@ -59,6 +59,8 @@
     if (it) { open(+it.dataset.id); return; }
     var f = e.target.closest('[data-filter]');
     if (f) { root.querySelectorAll('[data-filter]').forEach(function (b) { b.classList.toggle('on', b === f); }); st.filter = f.dataset.filter; renderList(); }
+    var h = e.target.closest('[data-history]');   // 2.53 · activas / historial (órdenes cerradas o canceladas)
+    if (h) { st.hist = !st.hist; h.classList.toggle('on', st.hist); h.textContent = st.hist ? '← Activas' : '🗄 Historial'; loadInbox(); }
   });
   var sTimer;
   $('[data-search]').addEventListener('input', function (e) { clearTimeout(sTimer); sTimer = setTimeout(function () { st.q = e.target.value.trim(); loadInbox(); }, 300); });
@@ -115,7 +117,8 @@
     var box = $('[data-compose]'), c = st.conv;
     if (!box) return;
     if (!c.can_write) {
-      box.innerHTML = '<div class="knc-ro">' + (c.member ? 'En esta conversación usted solo puede leer.' : 'La conversación está cerrada.') + '</div>';
+      box.innerHTML = '<div class="knc-ro">' + (c.archived ? '🗄 La orden está cerrada o cancelada: esta conversación está en el historial (solo lectura).'
+        : (c.member ? 'En esta conversación usted solo puede leer.' : 'La conversación está cerrada.')) + '</div>';
       return;
     }
     if (box.querySelector('textarea')) return;   // ya está

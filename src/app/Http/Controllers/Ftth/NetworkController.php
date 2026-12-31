@@ -172,6 +172,25 @@ class NetworkController extends Controller
         return response()->json(['element' => $this->compact($e), 'message' => $e->typeLabel().' '.$e->label().' movido.']);
     }
 
+    /** 2.53 · Dashboard: unir dos elementos con una fibra (arrastrando de uno a otro con el mouse). */
+    public function connect(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'from_id' => ['required', 'integer', 'exists:ftth_elements,id'], 'to_id' => ['required', 'integer', 'exists:ftth_elements,id', 'different:from_id'],
+            'code' => ['nullable', 'string', 'max:80'], 'name' => ['nullable', 'string', 'max:190'],
+            'cable_type' => ['nullable', Rule::in(array_keys(FtthElement::CABLE_TYPES))], 'fiber_count' => ['nullable', 'integer', 'min:1', 'max:864'],
+            'network_level' => ['nullable', Rule::in(array_keys(FtthElement::LEVELS))], 'allow_parallel' => ['nullable', 'boolean'],
+        ]);
+        try {
+            $c = $this->network->connect($request->user(), FtthElement::findOrFail($data['from_id']), FtthElement::findOrFail($data['to_id']), $data);
+        } catch (AccessControlException $ex) {
+            return response()->json(['message' => $ex->getMessage()], 422);
+        }
+
+        return response()->json(['element' => $this->compact($c), 'id' => $c->id,
+            'message' => 'Fibra '.$c->label().' creada: '.$c->fromElement?->label().' → '.$c->toElement?->label().' ('.$c->length_m.' m en línea recta).'], 201);
+    }
+
     public function destroyElement(Request $request, FtthElement $element): JsonResponse
     {
         $label = $element->typeLabel().' '.$element->label();

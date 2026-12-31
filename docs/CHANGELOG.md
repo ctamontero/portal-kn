@@ -643,3 +643,14 @@
 - **Documentos del cliente** (por NIC): todos sus contratos y hojas de servicio.
 - PDF con el logo y los colores de la empresa. API de la app: `GET/PUT /orders/{id}/document` y `GET /orders/{id}/document.pdf`.
 - Migración: `company_settings` y `work_order_documents`.
+
+## 2.53.0 · Historial de KN Chat y edición del Dashboard de la red
+- **KN Chat:** cuando la oficina cierra una orden o se cancela, su conversación pasa al **Historial** (solo lectura, sus mensajes
+  no cuentan como no leídos). La lista muestra solo las conversaciones activas; el botón «🗄 Historial» muestra las archivadas, en el
+  portal y en la app (Kamsys Agents 1.28). Si la orden se reactiva, la conversación vuelve a las activas. Al instalar, se archivan las
+  conversaciones de las órdenes que ya estaban cerradas o canceladas.
+- **Dashboard de Documentación de la Red: solo superusuarios**, en el portal (menú y páginas de documentación) y en la app.
+- **Editar en el mapa del dashboard:** «✥ Mover» para arrastrar elementos (las fibras que llegan a ellos los siguen); «🔗 Conectar»
+  para unir dos elementos con una fibra presionando sobre uno y soltando sobre otro; **clic derecho** sobre un elemento (en el mapa o
+  en el esquema) o sobre una fibra para editar sus propiedades; botón **⛶ pantalla completa / normal** en el mapa y en la cabecera.
+- Migración: `chat_conversations.archived_at`.

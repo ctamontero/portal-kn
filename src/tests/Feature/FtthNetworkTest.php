@@ -86,7 +86,7 @@ class FtthNetworkTest extends TestCase
 
     public function test_fiber_route_snaps_to_poles_finds_its_ends_and_gets_colored_strands(): void
     {
-        $boss = $this->userWithRoles('gerente');
+        $boss = $this->userWithRoles('superusuario');   // 2.53 · documentación de la red: solo superusuarios
         $this->actingAs($boss);
         $odf = $this->reg(['type' => 'odf', 'code' => 'ODF-1', 'latitude' => 18.4500, 'longitude' => -69.6800, 'total_ports' => 24])->json('id');
         $p1 = $this->reg(['type' => 'poste', 'code' => 'P-1', 'latitude' => 18.4510, 'longitude' => -69.6800])->json('id');
@@ -175,6 +175,7 @@ class FtthNetworkTest extends TestCase
         // 2.28 · la documentación es solo de la gerencia
         $this->actingAs($this->tech())->get(route('ftth.docs.manage'))->assertForbidden();
         $this->actingAs($this->userWithRoles('secretaria'))->get(route('ftth.docs.project', $p->id))->assertForbidden();
+        $this->actingAs($this->userWithRoles('gerente'))->get(route('ftth.docs.project', $p->id))->assertForbidden();
     }
 
     public function test_app_opens_portal_pages_with_a_one_time_link(): void
@@ -420,4 +421,35 @@ class FtthNetworkTest extends TestCase
         $el = collect($this->getJson(route('ftth.data'))->assertOk()->json('elements'))->keyBy('id');
         $this->assertSame([7, 1], [$el[$n1->id]['hn'], $el[$spl->id]['hn']]);
     }
+
+    /** 2.53 · Dashboard: conectar dos elementos con el mouse (fibra en línea recta) y arrastrar un elemento con sus fibras. */
+    public function test_connect_two_elements_and_cables_follow_a_moved_element(): void
+    {
+        $boss = $this->userWithRoles('superusuario');
+        $this->actingAs($boss);
+        $ce = $this->reg(['type' => 'mufa', 'code' => 'CE-01', 'latitude' => 18.4520, 'longitude' => -69.6000])->json('id');
+        $nap = $this->reg(['type' => 'nap', 'code' => 'NAP-9', 'latitude' => 18.4530, 'longitude' => -69.6010])->json('id');
+        $this->get(route('ftth.dashboard'))->assertOk()->assertSee(str_replace('/', '\/', route('ftth.register.connect')), false);
+
+        $r = $this->postJson(route('ftth.register.connect'), ['from_id' => $ce, 'to_id' => $nap, 'code' => 'F-77', 'fiber_count' => 12, 'cable_type' => 'adss'])->assertCreated();
+        $cable = FtthElement::findOrFail($r->json('id'));
+        $this->assertSame(['cable', $ce, $nap, 12], [$cable->type, $cable->from_element_id, $cable->to_element_id, (int) $cable->fiber_count]);
+        $this->assertSame([[18.452, -69.6], [18.453, -69.601]], array_map(fn ($p) => [round($p[0], 4), round($p[1], 4)], $cable->geometry));
+        $this->postJson(route('ftth.register.connect'), ['from_id' => $nap, 'to_id' => $ce])->assertStatus(422);   // ya conectados
+        $this->postJson(route('ftth.register.connect'), ['from_id' => $nap, 'to_id' => $nap])->assertStatus(422);
+
+        // se arrastra la NAP: el extremo de la fibra la sigue y los extremos no cambian
+        $this->putJson(route('ftth.register.move', $nap), ['latitude' => 18.4540, 'longitude' => -69.6020])->assertOk();
+        $cable->refresh();
+        $last = $cable->geometry[count($cable->geometry) - 1];
+        $this->assertSame([18.454, -69.602], [round($last[0], 4), round($last[1], 4)]);
+        $this->assertSame([$ce, $nap], [$cable->from_element_id, $cable->to_element_id]);
+
+        // propiedades de la fibra desde el clic derecho
+        $this->putJson(route('ftth.register.update', $cable->id), ['fiber_count' => 24, 'code' => 'F-78'])->assertOk();
+        $this->assertSame(24, (int) $cable->fresh()->fiber_count);
+        // la gerencia no entra al dashboard
+        $this->actingAs($this->userWithRoles('gerente'))->get(route('ftth.dashboard'))->assertForbidden();
+    }
 }
+

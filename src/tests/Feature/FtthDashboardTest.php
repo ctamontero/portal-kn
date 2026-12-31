@@ -30,7 +30,7 @@ class FtthDashboardTest extends TestCase
 
     public function test_dashboard_builds_the_hierarchy_capacity_and_zones_from_what_was_registered(): void
     {
-        $boss = $this->userWithRoles('gerente');
+        $boss = $this->userWithRoles('superusuario');   // 2.53 · el dashboard es solo para superusuarios
         $this->actingAs($boss);
         $reg = fn (array $b) => $this->postJson(route('ftth.register.store'), $b)->assertCreated()->json('id');
 
@@ -92,6 +92,11 @@ class FtthDashboardTest extends TestCase
         $this->actingAs($this->userWithRoles())->get(route('ftth.dashboard'))->assertForbidden();
         $this->actingAs($this->userWithRoles('asistente'))->get(route('ftth.dashboard'))->assertForbidden();
         $this->actingAs($this->userWithRoles('superusuario'))->get(route('ftth.dashboard'))->assertOk();
+        // 2.53 · la gerencia ya no lo ve (ni en el menú)
+        $gte = $this->userWithRoles('gerente');
+        $this->actingAs($gte)->get(route('ftth.dashboard'))->assertForbidden();
+        $this->actingAs($gte)->get(route('ftth.docs.manage'))->assertForbidden();
+        $this->actingAs($gte)->get(route('ftth.map'))->assertOk()->assertDontSee('Dashboard FTTH');
         // el editor dentro del dashboard (sección «Mapa de red») no repite el enlace de regreso
         $this->actingAs($boss)->get(route('ftth.register', ['embed' => 1]))->assertOk()->assertDontSee('‹ Dashboard')->assertSee('ftth-export.js', false);
         $this->get(route('ftth.register'))->assertOk()->assertSee('‹ Dashboard');

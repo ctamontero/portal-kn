@@ -33,10 +33,12 @@ class FtthDashboardController extends Controller
             'center' => [(float) $s->center_lat, (float) $s->center_lng], 'zoom' => (int) $s->zoom,
             'types' => collect(FtthElement::TYPES)->map(fn ($l, $k) => ['label' => $l, 'color' => FtthElement::COLORS[$k] ?? '#607d8b'])->all(),
             'statuses' => FtthElement::STATUSES,
+            'cableTypes' => FtthElement::CABLE_TYPES, 'levels' => FtthElement::LEVELS,
             'urls' => [
                 'data' => route('ftth.dashboard.data'), 'home' => route('dashboard'), 'portal' => route('dashboard'), 'logout' => route('logout'),
                 'editor' => $canRegister ? route('ftth.register', ['embed' => 1]) : null,
                 'element' => $canRegister ? route('ftth.register.element', 0) : null,
+                'connect' => $canRegister ? route('ftth.register.connect') : null,   // 2.53 · conectar arrastrando
                 'show' => $canView ? route('ftth.elements.show', 0) : null,
                 'docs' => $canView ? route('ftth.docs.manage') : null,
                 'project' => $canView ? route('ftth.docs.project', 'red') : null,

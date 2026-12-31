@@ -20,6 +20,7 @@
             <button type="button" data-filter="order">Órdenes</button>
             <button type="button" data-filter="group">Grupos</button>
             <button type="button" data-filter="direct">Directas</button>
+            <button type="button" data-history title="Conversaciones de órdenes cerradas o canceladas">🗄 Historial</button>
             @if ($seesAll)<label class="small" title="Control central: todas las conversaciones del portal"><input type="checkbox" data-all-toggle> Ver todas</label>@endif
         </div>
         <div class="knc-items" data-items><p class="muted small" style="padding:12px">Cargando…</p></div>

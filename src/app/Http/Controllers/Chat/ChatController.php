@@ -55,7 +55,7 @@ class ChatController extends Controller
     public function inbox(Request $request): JsonResponse
     {
         $u = $request->user();
-        $items = $this->chat->inbox($u, trim((string) $request->query('q', '')), $request->boolean('all'));
+        $items = $this->chat->inbox($u, trim((string) $request->query('q', '')), $request->boolean('all'), 200, $request->boolean('historial'));
 
         return response()->json([
             'data' => $items->map(fn ($i) => self::summary($i, $u))->values(),
@@ -211,7 +211,7 @@ class ChatController extends Controller
 
         return [
             'id' => $c->id, 'type' => $c->type, 'icon' => $c->icon(), 'name' => $i->name, 'unread' => $i->unread, 'member' => $i->member,
-            'closed' => $c->isClosed(),
+            'closed' => $c->isClosed(), 'archived' => $c->isArchived(),
             'order' => $c->workOrder ? ['id' => $c->workOrder->id, 'code' => $c->workOrder->code, 'status' => $c->workOrder->statusLabel()] : null,
             'last' => $i->last ? ['text' => \Illuminate\Support\Str::limit($i->last->preview(), 80), 'who' => $i->last->sender_kind === 'system' ? null : ($i->last->user_id === $viewer->id ? 'Usted' : $i->last->senderLabel()),
                 'at' => $i->last->created_at?->toIso8601String()] : null,
@@ -228,6 +228,7 @@ class ChatController extends Controller
             'order' => $c->workOrder ? ['id' => $c->workOrder->id, 'code' => $c->workOrder->code, 'status' => $c->workOrder->statusLabel(),
                 'url' => route('orders.show', $c->workOrder)] : null,
             'can_write' => $chat->canWrite($viewer, $c), 'can_manage' => ChatService::canManage($viewer) && $c->type !== 'direct',
+            'archived' => $c->isArchived(),   // 2.53
             'member' => (bool) $me, 'muted' => (bool) $me?->muted, 'role' => $me?->role,
             'participants' => $c->participants->whereNull('left_at')->sortBy(fn ($p) => $p->user?->name)->map(fn (Participant $p) => [
                 'user_id' => $p->user_id, 'name' => $p->user?->name, 'role' => $p->role, 'role_label' => Participant::ROLES[$p->role] ?? $p->role,

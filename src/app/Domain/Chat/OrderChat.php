@@ -84,8 +84,25 @@ class OrderChat
             }
             $who = $e->user_id ? User::find($e->user_id)?->name : null;
             $this->chat->system($c, $text.($who && ! in_array($e->type, ['assigned'], true) ? ' · '.$who : ''));
+            $this->archiveIfDone($order->fresh(), $c, $e);
         } catch (\Throwable $ex) {
             Log::warning('KN Chat (orden '.$e->work_order_id.'): '.$ex->getMessage());   // el chat nunca frena la orden
+        }
+    }
+
+    /**
+     * 2.53 · Orden cerrada por la oficina o cancelada → su conversación pasa al historial (solo lectura, sin no leídos).
+     * Si la orden se reabre o se reactiva, vuelve a las activas.
+     */
+    public function archiveIfDone(WorkOrder $order, Conversation $c, ?WorkOrderEvent $e = null): void
+    {
+        $done = $order->status === 'cancelled' || $order->closed_at !== null;
+        if ($done && ! $c->isArchived()) {
+            $this->chat->system($c, '🗄 Conversación archivada: la orden está '.($order->status === 'cancelled' ? 'cancelada' : 'cerrada').'. Queda en el historial.');
+            $c->forceFill(['archived_at' => now()])->save();
+        } elseif (! $done && $c->isArchived() && in_array($order->status, WorkOrder::OPEN, true)) {
+            $c->forceFill(['archived_at' => null])->save();
+            $this->chat->system($c, '♻ La orden se reactivó: la conversación vuelve a las activas.');
         }
     }
 

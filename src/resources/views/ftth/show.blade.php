@@ -15,7 +15,7 @@
         <h2>Datos</h2>
         <table>
             <tr><th style="width:36%">Código</th><td class="mono">{{ $element->code ?? '—' }}</td></tr>
-            @if ($element->project)<tr><th>Despliegue</th><td><a href="{{ route('ftth.docs.project', $element->project->id) }}">{{ $element->project->label() }}</a></td></tr>@endif
+            @if ($element->project)<tr><th>Despliegue</th><td>@if (auth()->user()->isSuperuser())<a href="{{ route('ftth.docs.project', $element->project->id) }}">{{ $element->project->label() }}</a>@else{{ $element->project->label() }}@endif</td></tr>@endif
             @if ($element->fromElement || $element->toElement)
                 <tr><th>Recorrido</th><td>@if ($element->fromElement)<a href="{{ route('ftth.elements.show', $element->fromElement) }}">{{ $element->fromElement->label() }}</a>@else ? @endif
                     → @if ($element->toElement)<a href="{{ route('ftth.elements.show', $element->toElement) }}">{{ $element->toElement->label() }}</a>@else ? @endif</td></tr>

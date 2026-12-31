@@ -189,4 +189,54 @@ class KnChatTest extends TestCase
         $other = WorkOrder::factory()->create(['status' => 'pending']);
         $this->getJson('/api/mobile/v1/chat/order/'.$other->id, $h)->assertNotFound();
     }
+
+    /** 2.53 · Orden cerrada por la oficina o cancelada → su conversación pasa al historial (solo lectura); si se reactiva, vuelve. */
+    public function test_order_conversations_are_archived_when_the_order_is_closed_or_cancelled(): void
+    {
+        $sec = $this->named('secretaria', 'Ana Secretaria');
+        $juan = $this->tech('Juan');
+        $order = WorkOrder::factory()->create(['status' => 'pending', 'client_name' => 'Cliente Prueba']);
+        $other = WorkOrder::factory()->create(['status' => 'pending', 'client_name' => 'Cliente Activo']);
+        $this->actingAs($sec)->put(route('orders.assign', $order), ['assignee' => 'e:'.$juan->employee_id])->assertSessionHasNoErrors();
+        $this->actingAs($sec)->put(route('orders.assign', $other), ['assignee' => 'e:'.$juan->employee_id])->assertSessionHasNoErrors();
+        $c = Conversation::where('work_order_id', $order->id)->firstOrFail();
+        $c2 = Conversation::where('work_order_id', $other->id)->firstOrFail();
+        $this->actingAs($juan)->postJson(route('chat.send', $c), ['body' => 'Mensaje antes de cancelar'])->assertCreated();
+
+        // cancelada → historial
+        $order->forceFill(['status' => 'cancelled'])->save();
+        \App\Models\WorkOrderEvent::create(['work_order_id' => $order->id, 'user_id' => $sec->id, 'type' => 'status_changed', 'from_status' => 'assigned', 'to_status' => 'cancelled', 'comment' => 'Cliente desistió']);
+        $c->refresh();
+        $this->assertNotNull($c->archived_at);
+        $this->assertTrue(collect($this->msgs($c))->contains(fn ($b) => str_starts_with((string) $b, '🗄 Conversación archivada')));
+
+        $ids = fn ($j) => collect($j['data'])->pluck('id')->all();
+        $active = $this->actingAs($sec)->getJson(route('chat.inbox'))->assertOk()->json();
+        $this->assertNotContains($c->id, $ids($active));
+        $this->assertContains($c2->id, $ids($active));
+        $this->assertSame(0, $active['unread'] - collect($active['data'])->sum('unread'));   // los no leídos del historial no cuentan
+        $hist = $this->actingAs($sec)->getJson(route('chat.inbox', ['historial' => 1]))->assertOk()->json();
+        $this->assertSame([$c->id], $ids($hist));
+        $this->assertTrue($hist['data'][0]['archived']);
+        // solo lectura
+        $this->actingAs($sec)->getJson(route('chat.messages', $c))->assertOk()->assertJsonPath('conversation.can_write', false)->assertJsonPath('conversation.archived', true);
+        $this->actingAs($sec)->postJson(route('chat.send', $c), ['body' => 'Hola'])->assertForbidden();
+        // la app también
+        $token = $this->postJson('/api/mobile/v1/login', ['username' => $juan->username, 'password' => self::PASSWORD, 'device_name' => 'Flota 2'])->json('token');
+        $h = ['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'];
+        $this->assertNotContains($c->id, collect($this->withHeaders($h)->getJson('/api/mobile/v1/chat')->assertOk()->json('data'))->pluck('id')->all());
+        $this->assertContains($c->id, collect($this->withHeaders($h)->getJson('/api/mobile/v1/chat?historial=1')->assertOk()->json('data'))->pluck('id')->all());
+        $this->flushHeaders();
+
+        // se reactiva → vuelve a las activas
+        $order->forceFill(['status' => 'assigned'])->save();
+        \App\Models\WorkOrderEvent::create(['work_order_id' => $order->id, 'user_id' => $sec->id, 'type' => 'status_changed', 'from_status' => 'cancelled', 'to_status' => 'assigned']);
+        $this->assertNull($c->fresh()->archived_at);
+
+        // cerrada por la oficina → historial
+        $other->forceFill(['status' => 'completed', 'closed_at' => now(), 'closed_by' => $sec->id])->save();
+        \App\Models\WorkOrderEvent::create(['work_order_id' => $other->id, 'user_id' => $sec->id, 'type' => 'closed', 'comment' => 'Orden cerrada por la oficina']);
+        $this->assertNotNull($c2->fresh()->archived_at);
+    }
 }
+

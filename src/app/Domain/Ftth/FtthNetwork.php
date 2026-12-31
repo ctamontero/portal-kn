@@ -246,6 +246,8 @@ class FtthNetwork
             $saved = $this->ftth->saveElement($by, $data, $element);
             if ($saved->type === 'poste' && is_array($old)) {
                 $this->dragCables($by, $saved, $old);
+            } elseif ($saved->geometry_type === 'Point') {
+                $this->dragCableEnds($by, $saved);   // 2.53 · las fibras que llegan al elemento lo siguen
             }
             if ($saved->isCable()) {
                 [$from, $to] = $this->ends($saved->geometry);
@@ -298,6 +300,63 @@ class FtthNetwork
     {
         return $element->only(array_merge(['type', 'code', 'name', 'status', 'ftth_layer_id', 'color', 'total_ports', 'reserved_ports',
             'splitter', 'service_radius_m', 'address', 'notes'], FtthElement::TECH));
+    }
+
+    /** 2.53 · Las fibras que empiezan o terminan en el elemento mueven ese extremo con él. */
+    private function dragCableEnds(User $by, FtthElement $el): void
+    {
+        $cables = FtthElement::where('type', 'cable')->where(fn ($q) => $q->where('from_element_id', $el->id)->orWhere('to_element_id', $el->id))->get();
+        foreach ($cables as $c) {
+            $geo = array_values((array) $c->geometry);
+            if (count($geo) < 2) {
+                continue;
+            }
+            if ((int) $c->from_element_id === $el->id) {
+                $geo[0] = [(float) $el->latitude, (float) $el->longitude];
+            }
+            if ((int) $c->to_element_id === $el->id) {
+                $geo[count($geo) - 1] = [(float) $el->latitude, (float) $el->longitude];
+            }
+            $data = $this->baseData($c);
+            $data['geometry'] = json_encode($geo);
+            $from = $c->from_element_id;
+            $to = $c->to_element_id;
+            $saved = $this->ftth->saveElement($by, $data, $c);
+            $saved->forceFill(['from_element_id' => $from, 'to_element_id' => $to])->save();   // los extremos no se vuelven a adivinar
+        }
+    }
+
+    /**
+     * 2.53 · Conecta dos elementos con una fibra en línea recta (desde el Dashboard, arrastrando con el mouse).
+     * La ruta por los postes se puede ajustar después en el Mapa de red.
+     */
+    public function connect(User $by, FtthElement $a, FtthElement $b, array $data = []): FtthElement
+    {
+        if ($a->id === $b->id) {
+            throw new AccessControlException('Elija dos elementos distintos.');
+        }
+        foreach ([$a, $b] as $e) {
+            if ($e->geometry_type !== 'Point' || $e->latitude === null || $e->isCable()) {
+                throw new AccessControlException('Solo se conectan elementos con ubicación (cajas, NAP, ODF, splitters, clientes…).');
+            }
+        }
+        $exists = FtthElement::where('type', 'cable')->where(fn ($q) => $q->where(fn ($w) => $w->where('from_element_id', $a->id)->where('to_element_id', $b->id))
+            ->orWhere(fn ($w) => $w->where('from_element_id', $b->id)->where('to_element_id', $a->id)))->exists();
+        if ($exists && empty($data['allow_parallel'])) {
+            throw new AccessControlException('Esos dos elementos ya están conectados con una fibra.');
+        }
+
+        return DB::transaction(function () use ($by, $a, $b, $data) {
+            $cable = $this->register($by, array_filter([
+                'type' => 'cable', 'points' => [[(float) $a->latitude, (float) $a->longitude], [(float) $b->latitude, (float) $b->longitude]],
+                'snap' => false, 'create_poles' => false, 'project_id' => $data['project_id'] ?? $a->ftth_project_id,
+                'code' => $data['code'] ?? null, 'name' => $data['name'] ?? null, 'cable_type' => $data['cable_type'] ?? null,
+                'fiber_count' => $data['fiber_count'] ?? null, 'network_level' => $data['network_level'] ?? null, 'status' => $data['status'] ?? null,
+            ], fn ($v) => $v !== null && $v !== ''));
+            $cable->forceFill(['from_element_id' => $a->id, 'to_element_id' => $b->id, 'parent_id' => $cable->parent_id ?: $a->id])->save();
+
+            return $cable->fresh();
+        });
     }
 
     /** Las fibras que pasan por el poste siguen al poste. */

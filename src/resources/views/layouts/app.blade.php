@@ -44,7 +44,7 @@
             @if ($me->hasPermission('orders.own'))
                 <a href="{{ route('orders.mine') }}" @class(['on' => request()->routeIs('orders.mine')])>Mis órdenes</a>
             @endif
-            @if ($me->hasPermission('ftth.dashboard'))
+            @if ($me->isSuperuser())   {{-- 2.53 · Dashboard de Documentación de la Red: solo superusuarios --}}
                 {{-- 2.27 · «Documentación de la red» y «Registrar en la red» se unieron en el Dashboard FTTH (2.28: solo gerencia) --}}
                 <a href="{{ route('ftth.dashboard') }}" @class(['on' => request()->routeIs('ftth.dashboard*', 'ftth.docs*', 'ftth.register*')])>Dashboard FTTH</a>
             @endif
