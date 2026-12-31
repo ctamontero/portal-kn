@@ -91,7 +91,8 @@ class AutoCheckoutTest extends TestCase
             ->assertStatus(401)->assertJsonPath('code', 'auto_checkout')->assertJsonPath('message', AutoCheckout::MESSAGE);
         $this->assertSame('auto_checkout', DeviceToken::where('user_id', $open->id)->value('revoke_reason'));
 
-        // Portal: al próximo clic se cierra la sesión y se muestra el aviso
+        // Portal: al próximo clic se cierra la sesión y se muestra el aviso (en cada petición real el usuario se lee de nuevo)
+        $this->app['auth']->forgetGuards();
         $this->get(route('my-profile'))->assertRedirect(route('login'));
         $this->get(route('login'))->assertSee('Su salida ha sido registrada en el ponchador');
         $this->assertGuest();
