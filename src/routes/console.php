@@ -41,3 +41,6 @@ Schedule::call(fn () => app(\App\Domain\Recruitment\Assessments::class)->expireO
 // 2.45 · Página pública de evaluación: enviar evaluaciones nuevas y recoger respuestas (sale del portal; no abre puertos)
 Schedule::command('portalkn:recruitment-relay')->everyMinute()->withoutOverlapping(10)->when(fn () => \App\Domain\Recruitment\Relay::enabled()
     && \App\Models\Recruitment\Assessment::whereIn('relay_state', ['pending', 'pushed'])->exists());
+
+// 2.51 · salida automática de los técnicos (L–V 6:10 p. m., sábado 1:10 p. m.; actúa solo después de la hora de corte)
+Schedule::command('portalkn:auto-checkout')->everyMinute()->withoutOverlapping(5);

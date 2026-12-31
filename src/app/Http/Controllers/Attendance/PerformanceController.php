@@ -20,4 +20,13 @@ class PerformanceController extends Controller
 
         return view('attendance.performance', ['rows' => $rows->sortByDesc('field')->values(), 'month' => $month]);
     }
+
+    /** 2.50 · Las encuestas de satisfacción del mes de un empleado (las mismas que cuentan en su KPI). */
+    public function surveys(Request $request, Employee $employee, PerformanceService $service): View
+    {
+        $month = MyAttendanceController::month($request);
+
+        return view('attendance.surveys', ['employee' => $employee, 'month' => $month,
+            'k' => $service->forEmployee($employee, $month), 'surveys' => $service->surveysFor($employee, $month)]);
+    }
 }

@@ -615,3 +615,16 @@
   descargar, corregir y volver a cargar, o quitar. Al recargar el archivo de perfiles de puesto, el reclutamiento se conserva.
 - La **entrevista** de un candidato cuya prueba está enlazada al puesto muestra las preguntas sugeridas y el proceso del perfil.
 - Auditoría: «positions.recruitment_loaded» y «positions.recruitment_removed». Sin migraciones ni permisos nuevos.
+- El cargador general de Perfiles de puesto también acepta un perfil de reclutamiento («kn-job-recruitment») y lo pone en el puesto
+  que indica «position» (el del Técnico FTTH va en **TJR**, Técnico Junior).
+
+## 2.51.0 · Salida automática y encuestas en Desempeño
+- **Desempeño:** la satisfacción muestra el porcentaje (5 = 100 %) y la cantidad de encuestas; es un enlace a **las encuestas del mes**
+  del técnico: orden, cliente, cada respuesta, puntuación, comentario y quién encuestó, con el promedio de cada pregunta.
+- **Salida automática de los técnicos** (quienes trabajan órdenes de campo): de lunes a viernes a las **6:10 p. m.** y los sábados
+  a la **1:10 p. m.**, a quien entró y no marcó su salida se le registra en el ponchador a esa hora (origen «Salida automática»).
+  Se le avisa en el teléfono y se cierra su sesión: en la app al instante (Kamsys MDM bloquea el teléfono al no haber sesión) y en el
+  portal al próximo clic, con el mensaje «Su salida ha sido registrada en el ponchador. Si está en medio de una asignación aún,
+  vuelva a ingresar y notifique a su supervisor inmediato.». Si vuelve a entrar y marca entrada después de esa hora, ya no se le
+  cierra de nuevo ese día. Horas en el .env: `PORTALKN_AUTO_OUT_WEEKDAYS`, `PORTALKN_AUTO_OUT_SATURDAY`; `PORTALKN_AUTO_OUT=false` la apaga.
+- Migración: `users.logout_notice`, `users.logout_notice_at` y `device_tokens.revoke_reason`.

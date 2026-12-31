@@ -14,6 +14,9 @@
             <img class="login-logo-sm" src="{{ asset('img/logo-liven.png') }}" alt="Soluciones Liven">
             <h2>Iniciar sesión</h2>
             <p class="muted small">Use su usuario del portal o su correo.</p>
+            @if (session('warning'))
+                <div class="alert warn" role="alert" style="font-weight:600">🚩 {{ session('warning') }}</div>
+            @endif
             @if ($errors->any())
                 <div class="alert bad" role="alert">{{ $errors->first() }}</div>
             @endif

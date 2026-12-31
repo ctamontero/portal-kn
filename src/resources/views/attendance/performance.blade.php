@@ -15,7 +15,7 @@
                     <td>{{ $k['response_hours'] === null ? '—' : $k['response_hours'].' h' }}</td>
                     <td>{{ $k['resolution_hours'] === null ? '—' : $k['resolution_hours'].' h' }}</td>
                     <td @style(['color:var(--bad);font-weight:600' => $k['overdue_open'] > 0])>{{ $k['overdue_open'] }}</td>
-                    <td><b>{{ $k['satisfaction'] === null ? '—' : \App\Models\OrderSurvey::fmt($k['satisfaction']) }}</b>@if ($k['surveys'])<span class="muted small"> ({{ $k['surveys'] }})</span>@endif</td>
+                    <td>@if ($k['surveys'])<a href="{{ route('performance.surveys', [$r['employee'], 'mes' => $month->format('Y-m')]) }}" title="Ver las encuestas"><b>{{ \App\Models\OrderSurvey::fmt($k['satisfaction']) }}</b> · {{ $k['satisfaction_pct'] }} %<span class="small"> · {{ $k['surveys'] }} {{ $k['surveys'] === 1 ? 'encuesta' : 'encuestas' }}</span></a>@else<b>—</b>@endif</td>
                 @else
                     <td colspan="6" class="muted small">No trabaja órdenes de campo</td>
                 @endif
@@ -25,5 +25,5 @@
         @endforeach
     </table>
 </div>
-<p class="muted small">SLA: completadas antes de su vencimiento. Respuesta: de asignada a «En trabajo». Resolución: de «En trabajo» a completada. Satisfacción: promedio de las encuestas al cliente (1 pésimo, 5 excelente; entre paréntesis, cuántas). Las órdenes de brigada cuentan para el jefe y sus compañeros.</p>
+<p class="muted small">SLA: completadas antes de su vencimiento. Respuesta: de asignada a «En trabajo». Resolución: de «En trabajo» a completada. Satisfacción: promedio de las encuestas al cliente (1 pésimo, 5 excelente; 5 = 100 %) y cuántas encuestas; toque el valor para ver cada encuesta. Las órdenes de brigada cuentan para el jefe y sus compañeros.</p>
 @endsection

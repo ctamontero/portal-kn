@@ -446,6 +446,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
     });
     Route::get('/personal/desempeno', \App\Http\Controllers\Attendance\PerformanceController::class)->middleware('permission:performance.view')->name('performance');
+    Route::get('/personal/desempeno/{employee}/encuestas', [\App\Http\Controllers\Attendance\PerformanceController::class, 'surveys'])   // 2.50
+        ->whereNumber('employee')->middleware('permission:performance.view')->name('performance.surveys');
 
     Route::prefix('incidentes')->name('incidents.')->group(function () {
         $i = \App\Http\Controllers\SelfService\IncidentController::class;

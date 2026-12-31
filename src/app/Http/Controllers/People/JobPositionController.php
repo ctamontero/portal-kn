@@ -111,6 +111,25 @@ class JobPositionController extends Controller
     {
         $request->validate(['file' => ['required', 'file', 'max:2048']]);
         $d = json_decode((string) file_get_contents($request->file('file')->getRealPath()), true);
+        // 2.50 · un perfil de reclutamiento también se puede cargar aquí: va al puesto que indica «position»
+        if (is_array($d) && ($d['format'] ?? null) === 'kn-job-recruitment') {
+            $code = strtoupper(trim((string) ($d['position'] ?? '')));
+            $position = $code !== '' ? JobPosition::where('code', $code)->first() : null;
+            if (! $position) {
+                return back()->withErrors(['file' => $code === ''
+                    ? 'Es un perfil de reclutamiento sin código de puesto: ábralo desde el puesto (Perfiles de puesto → puesto → Perfil de reclutamiento).'
+                    : "Es un perfil de reclutamiento para el puesto $code, que no existe. Cárguelo desde el puesto que corresponda."]);
+            }
+            try {
+                $positions->setRecruitment($request->user(), $position, $d);
+            } catch (\InvalidArgumentException $e) {
+                return back()->withErrors(['file' => $e->getMessage()]);
+            }
+            $pending = JobPositions::placeholders($position->fresh()->definition['recruitment']);
+
+            return redirect()->route('people.positions.show', $position)->withFragment('reclutamiento')
+                ->with('status', "Perfil de reclutamiento cargado en {$position->name}.".($pending ? ' Falta completar antes de publicar: '.implode(', ', $pending).'.' : ''));
+        }
         try {
             $r = $positions->import($request->user(), is_array($d) ? $d : []);
         } catch (\InvalidArgumentException $e) {

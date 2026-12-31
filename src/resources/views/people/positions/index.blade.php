@@ -34,7 +34,7 @@
 <form class="card" method="post" action="{{ route('people.positions.import') }}" enctype="multipart/form-data" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
     @csrf
     <div class="field" style="flex:1;min-width:260px;margin:0"><label>Cargar o actualizar perfiles (archivo JSON)</label><input type="file" name="file" accept=".json,application/json" required>
-        <div class="muted small">Si un puesto ya existe (mismo código) se actualiza. Se enlaza solo con su prueba de selección si ya está en el banco.</div></div>
+        <div class="muted small">Si un puesto ya existe (mismo código) se actualiza. Se enlaza solo con su prueba de selección si ya está en el banco. También acepta un perfil de reclutamiento («kn-job-recruitment») con el código de su puesto.</div></div>
     <button class="btn" type="submit">⬆ Cargar perfiles</button>
 </form>
 @endcan

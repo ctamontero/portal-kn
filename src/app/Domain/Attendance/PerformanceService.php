@@ -38,6 +38,7 @@ class PerformanceService
         $overdueOpen = WorkOrder::forEmployee($employee->id)->overdue()->count();
         // 2.34 · satisfacción del cliente (encuestas de sus órdenes del mes, también como compañero de brigada)
         $scores = \App\Models\OrderSurvey::whereIn('work_order_id', $done->pluck('id')->all() ?: [0])->pluck('score');
+        $satisfaction = $scores->isEmpty() ? null : round((float) $scores->avg(), 2);
         $att = $this->attendance->summary($employee, $from, $to);
 
         return [
@@ -47,13 +48,25 @@ class PerformanceService
             'response_hours' => $avg($done->map(fn ($o) => [$o->assigned_at, $o->started_at])),
             'resolution_hours' => $avg($done->map(fn ($o) => [$o->started_at, $o->completed_at])),
             'overdue_open' => $overdueOpen,
-            'satisfaction' => $scores->isEmpty() ? null : round((float) $scores->avg(), 2),
+            'satisfaction' => $satisfaction,
+            'satisfaction_pct' => $satisfaction === null ? null : round($satisfaction * 20, 1),   // 2.50 · 5 = 100 %
             'surveys' => $scores->count(),
             'attendance_pct' => $att['attendance_pct'],
             'punctuality_pct' => $att['punctuality_pct'],
             'absent' => $att['absent'],
             'late' => $att['late'],
         ];
+    }
+
+    /** 2.50 · Encuestas de las órdenes completadas en el mes (también como compañero de brigada), la más reciente primero. */
+    public function surveysFor(Employee $employee, Carbon $month)
+    {
+        $from = $month->copy()->startOfMonth();
+        $to = $month->copy()->endOfMonth();
+        $ids = WorkOrder::forEmployee($employee->id)->where('status', 'completed')->whereBetween('completed_at', [$from, $to])->pluck('id');
+
+        return \App\Models\OrderSurvey::with(['order', 'surveyor'])->whereIn('work_order_id', $ids->all() ?: [0])
+            ->get()->sortByDesc(fn ($s) => $s->order?->completed_at)->values();
     }
 
     /** Lo que ve el propio empleado en «Métricas y Bonificaciones»: solo porcentajes. */
