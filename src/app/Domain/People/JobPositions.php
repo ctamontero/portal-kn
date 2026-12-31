@@ -175,9 +175,14 @@ class JobPositions
             return [];
         }
         unset($rec['internal_notes'], $rec['source']);
-        preg_match_all('/\[[^\[\]]{2,60}\]/u', json_encode($rec, JSON_UNESCAPED_UNICODE), $m);
+        $found = [];
+        array_walk_recursive($rec, function ($v) use (&$found) {
+            if (is_string($v) && preg_match_all('/\[[^\[\]]{2,60}\]/u', $v, $m)) {
+                array_push($found, ...$m[0]);
+            }
+        });
 
-        return array_values(array_unique($m[0]));
+        return array_values(array_unique($found));
     }
 
     public function setRecruitment(User $by, JobPosition $position, ?array $data): void
