@@ -602,3 +602,16 @@
   El instalador lo prepara solo (descarga y verifica los modelos); si falla, el portal funciona igual con contraseña.
   Reintento: `sudo portalkn rostro`. No toca el SICF, Nginx ni los paquetes del sistema.
 - Permiso nuevo: «Acceso facial: registrar el rostro» (Gerente, Recursos humanos). Registro de accesos: «face_login» y «face_failed».
+
+## 2.50.0 · Perfil de reclutamiento en los perfiles de puesto
+- **Reclutamiento** dentro de cada perfil de puesto (Personal → Perfiles de puesto → puesto): descripción del puesto, perfil del
+  candidato (requisito y deseable), lo que ofrecemos, condiciones, proceso de selección (paso, qué se hace, quién, qué se busca),
+  reglas del curso práctico previo, etapas del ingreso a fijo y preguntas sugeridas para la entrevista.
+- **Notas internas** solo para quien contrata (permisos «Cargar y actualizar los perfiles de puesto» o «Selección de personal»):
+  el Encargado ve el perfil sin las notas; «Mi puesto» no muestra el reclutamiento.
+- **Anuncio de la vacante**: página lista para imprimir, guardar en PDF o copiar, solo con lo publicable. Avisa los datos por
+  completar escritos entre corchetes (p. ej. «RD$[monto]», «[número de la empresa]») en el perfil, el anuncio y la lista de puestos.
+- Se carga por puesto desde un archivo JSON «kn-job-recruitment» (el contenido es de la empresa y no va en el código); se puede
+  descargar, corregir y volver a cargar, o quitar. Al recargar el archivo de perfiles de puesto, el reclutamiento se conserva.
+- La **entrevista** de un candidato cuya prueba está enlazada al puesto muestra las preguntas sugeridas y el proceso del perfil.
+- Auditoría: «positions.recruitment_loaded» y «positions.recruitment_removed». Sin migraciones ni permisos nuevos.

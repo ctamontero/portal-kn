@@ -54,7 +54,57 @@ class JobPositionController extends Controller
             }
         }
 
-        return view('people.positions.show', ['position' => $position, 'p' => $position->definition, 'employees' => $employees, 'full' => $full]);
+        $rec = $full ? ($position->definition['recruitment'] ?? null) : null;   // «Mi puesto» no muestra el reclutamiento
+
+        return view('people.positions.show', ['position' => $position, 'p' => $position->definition, 'employees' => $employees, 'full' => $full,
+            'rec' => $rec, 'internal' => $me->hasPermission('positions.manage') || $me->hasPermission('recruitment.manage'),
+            'pending' => JobPositions::placeholders($rec)]);
+    }
+
+    /** 2.50 · Anuncio de la vacante, listo para imprimir o copiar (solo lo publicable, nunca las notas internas). */
+    public function ad(JobPosition $position): View
+    {
+        $rec = $position->definition['recruitment'] ?? null;
+        abort_unless($rec, 404);
+
+        return view('people.positions.ad', ['position' => $position, 'rec' => $rec, 'pending' => JobPositions::placeholders($rec)]);
+    }
+
+    public function loadRecruitment(Request $request, JobPosition $position, JobPositions $positions): RedirectResponse
+    {
+        $request->validate(['file' => ['required', 'file', 'max:2048']]);
+        $d = json_decode((string) file_get_contents($request->file('file')->getRealPath()), true);
+        if (! is_array($d) || (isset($d['format']) && $d['format'] !== 'kn-job-recruitment')) {
+            return back()->withErrors(['recruitment' => 'El archivo no es un perfil de reclutamiento («kn-job-recruitment»).']);
+        }
+        if (isset($d['position']) && strtoupper((string) $d['position']) !== $position->code && ! $request->boolean('other_code')) {
+            return back()->withErrors(['recruitment' => "El archivo es para el puesto {$d['position']} y este es {$position->code}. Márquelo si de todos modos quiere cargarlo aquí."]);
+        }
+        try {
+            $positions->setRecruitment($request->user(), $position, $d);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['recruitment' => $e->getMessage()]);
+        }
+        $pending = JobPositions::placeholders($position->fresh()->definition['recruitment']);
+
+        return back()->with('status', 'Perfil de reclutamiento cargado.'.($pending ? ' Falta completar antes de publicar: '.implode(', ', $pending).'.' : ''));
+    }
+
+    public function removeRecruitment(Request $request, JobPosition $position, JobPositions $positions): RedirectResponse
+    {
+        $positions->setRecruitment($request->user(), $position, null);
+
+        return back()->with('status', 'Se quitó el perfil de reclutamiento del puesto.');
+    }
+
+    /** El perfil cargado, para corregirlo y volver a cargarlo. */
+    public function downloadRecruitment(JobPosition $position)
+    {
+        $rec = $position->definition['recruitment'] ?? null;
+        abort_unless($rec, 404);
+
+        return response()->streamDownload(fn () => print (json_encode(['format' => 'kn-job-recruitment', 'position' => $position->code, 'recruitment' => $rec],
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)), 'reclutamiento-'.strtolower($position->code).'.json', ['Content-Type' => 'application/json']);
     }
 
     public function import(Request $request, JobPositions $positions): RedirectResponse

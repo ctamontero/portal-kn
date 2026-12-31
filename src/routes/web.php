@@ -484,11 +484,15 @@ Route::middleware(['auth', 'active'])->group(function () {
             $jp = \App\Http\Controllers\People\JobPositionController::class;
             Route::get('/puestos', [$jp, 'index'])->name('positions.index');
             Route::get('/puestos/{position}', [$jp, 'show'])->whereNumber('position')->name('positions.show');
+            Route::get('/puestos/{position}/anuncio', [$jp, 'ad'])->whereNumber('position')->name('positions.ad');   // 2.50
         });
         Route::middleware('permission:positions.manage')->group(function () {
             $jp = \App\Http\Controllers\People\JobPositionController::class;
             Route::post('/puestos/importar', [$jp, 'import'])->name('positions.import');
             Route::post('/puestos/{position}/activo', [$jp, 'toggle'])->whereNumber('position')->name('positions.toggle');
+            Route::post('/puestos/{position}/reclutamiento', [$jp, 'loadRecruitment'])->whereNumber('position')->name('positions.recruitment');   // 2.50
+            Route::delete('/puestos/{position}/reclutamiento', [$jp, 'removeRecruitment'])->whereNumber('position')->name('positions.recruitment.remove');
+            Route::get('/puestos/{position}/reclutamiento.json', [$jp, 'downloadRecruitment'])->whereNumber('position')->name('positions.recruitment.download');
             Route::put('/empleados/{employee}/puesto', [$jp, 'assign'])->whereNumber('employee')->name('employees.position');
         });
         Route::middleware('permission:employees.view')->group(function () {

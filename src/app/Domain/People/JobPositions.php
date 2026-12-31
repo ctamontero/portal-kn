@@ -41,6 +41,10 @@ class JobPositions
         return DB::transaction(function () use ($by, $clean, $data) {
             $out = ['created' => 0, 'updated' => 0, 'tests' => 0];
             foreach ($clean as $i => $p) {
+                // 2.50 · el perfil de reclutamiento se carga aparte: si el archivo no lo trae, se conserva el que ya tenía el puesto
+                if ($p['recruitment'] === null) {
+                    $p['recruitment'] = JobPosition::where('code', $p['code'])->first()?->definition['recruitment'] ?? null;
+                }
                 $pos = JobPosition::updateOrCreate(['code' => $p['code']], [
                     'name' => $p['name'], 'area' => $p['area'], 'level' => $p['level'], 'version' => (string) ($data['version'] ?? '1.0'),
                     'definition' => $p, 'sort' => $i + 1, 'is_active' => true, 'updated_by' => $by->id,
@@ -110,8 +114,80 @@ class JobPositions
         $out['growth'] = $str($p['growth'] ?? '');
         $out['probation'] = $str($p['probation'] ?? '');
         $out['test_code'] = ($tc = strtoupper($str($p['test_code'] ?? ''))) !== '' ? $tc : null;
+        $out['recruitment'] = is_array($p['recruitment'] ?? null) ? self::normalizeRecruitment($p['recruitment'], $code) : null;
 
         return $out;
+    }
+
+    /**
+     * 2.50 · Perfil de reclutamiento del puesto: anuncio de vacante, requisitos del candidato, beneficios, condiciones, proceso de
+     * selección, reglas del curso previo, preguntas de entrevista, etapas hasta quedar fijo y notas internas (solo para quien contrata).
+     * Acepta el bloque «recruitment» suelto o un archivo {"format":"kn-job-recruitment","recruitment":{…}}.
+     */
+    public static function normalizeRecruitment(array $r, string $code = ''): array
+    {
+        $r = is_array($r['recruitment'] ?? null) ? $r['recruitment'] : $r;
+        $str = fn ($v) => is_scalar($v) ? trim((string) $v) : '';
+        $strs = fn ($v) => array_values(array_filter(array_map($str, is_array($v) ? $v : []), fn ($s) => $s !== ''));
+        $rows = function ($v, array $keys) use ($str) {
+            $out = [];
+            foreach (is_array($v) ? $v : [] as $row) {
+                $row = is_array($row) ? $row : [$keys[0] => $row];
+                $clean = [];
+                foreach ($keys as $k) {
+                    $clean[$k] = $str($row[$k] ?? '');
+                }
+                if ($clean[$keys[0]] !== '') {
+                    $out[] = $clean;
+                }
+            }
+
+            return $out;
+        };
+        $ad = is_array($r['ad'] ?? null) ? $r['ad'] : [];
+        $out = [
+            'title' => $str($r['title'] ?? ''),
+            'ad' => ['headline' => $str($ad['headline'] ?? ''), 'intro' => $str($ad['intro'] ?? ''), 'highlight' => $str($ad['highlight'] ?? ''),
+                'what' => $str($ad['what'] ?? ''), 'looking_for' => $strs($ad['looking_for'] ?? []), 'offer' => $strs($ad['offer'] ?? []),
+                'how_to_apply' => $str($ad['how_to_apply'] ?? ''), 'footer' => $str($ad['footer'] ?? '')],
+            'summary' => $rows($r['summary'] ?? [], ['label', 'value']),
+            'candidate' => $rows($r['candidate'] ?? [], ['aspect', 'required', 'desirable']),
+            'benefits' => $rows($r['benefits'] ?? [], ['name', 'detail']),
+            'conditions' => $rows($r['conditions'] ?? [], ['name', 'detail']),
+            'process' => $rows($r['process'] ?? [], ['step', 'what', 'who', 'looks_for']),
+            'course' => ['intro' => $str($r['course']['intro'] ?? ''), 'rules' => $rows($r['course']['rules'] ?? [], ['title', 'detail'])],
+            'interview_questions' => $strs($r['interview_questions'] ?? []),
+            'path' => $rows($r['path'] ?? [], ['stage', 'relation', 'does']),
+            'internal_notes' => $rows($r['internal_notes'] ?? [], ['title', 'detail']),
+            'source' => $str($r['source'] ?? ''),
+        ];
+        if ($out['ad']['headline'] === '' && $out['ad']['intro'] === '' && ! $out['benefits'] && ! $out['process']) {
+            throw new \InvalidArgumentException(($code ? "Perfil $code: " : '').'el perfil de reclutamiento no trae anuncio, beneficios ni proceso de selección.');
+        }
+
+        return $out;
+    }
+
+    /** Datos por completar en lo publicable (texto entre corchetes, p. ej. «RD$[monto]»). @return string[] */
+    public static function placeholders(?array $rec): array
+    {
+        if (! $rec) {
+            return [];
+        }
+        unset($rec['internal_notes'], $rec['source']);
+        preg_match_all('/\[[^\[\]]{2,60}\]/u', json_encode($rec, JSON_UNESCAPED_UNICODE), $m);
+
+        return array_values(array_unique($m[0]));
+    }
+
+    public function setRecruitment(User $by, JobPosition $position, ?array $data): void
+    {
+        $def = $position->definition ?? [];
+        $before = isset($def['recruitment']);
+        $def['recruitment'] = $data === null ? null : self::normalizeRecruitment($data, $position->code);
+        $position->update(['definition' => $def, 'updated_by' => $by->id]);
+        $this->audit->record($data === null ? 'positions.recruitment_removed' : 'positions.recruitment_loaded', $by, $position, ['had' => $before],
+            ['code' => $position->code, 'placeholders' => self::placeholders($def['recruitment'])]);
     }
 
     /**
