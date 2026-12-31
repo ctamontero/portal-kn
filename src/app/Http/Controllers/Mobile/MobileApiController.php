@@ -335,6 +335,37 @@ class MobileApiController extends Controller
         return response()->json(['data' => $this->summary($order->fresh('type'))]);
     }
 
+    /** 2.52 · Datos del contrato u hoja de servicio para el formulario de la app (lo que trae la orden + lo guardado). */
+    public function document(Request $request, WorkOrder $order, \App\Domain\Orders\ServiceDocuments $docs): JsonResponse
+    {
+        $this->assertMine($request, $order);
+
+        return response()->json(['data' => $docs->draft($order)]);
+    }
+
+    public function saveDocument(Request $request, WorkOrder $order, \App\Domain\Orders\ServiceDocuments $docs): JsonResponse
+    {
+        $this->assertMine($request, $order);
+        try {
+            $docs->save($request->user(), $order, $request->all());
+        } catch (AccessControlException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $docs->draft($order->fresh())]);
+    }
+
+    /** El PDF para mostrárselo al cliente antes de firmar (contrato, resumen u hoja de servicio). */
+    public function documentPdf(Request $request, WorkOrder $order, \App\Domain\Orders\ServiceDocuments $docs): \Illuminate\Http\Response
+    {
+        $this->assertMine($request, $order);
+        $doc = $docs->pdf($order, (string) $request->query('doc', 'contract'));
+
+        return response($doc['pdf'], 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$doc['name'].'"']);
+    }
+
+    private ?bool $requireDocs = null;
+
     private ?\App\Domain\Orders\OrderClock $clock = null;
 
     private function clock(): \App\Domain\Orders\OrderClock
@@ -549,6 +580,10 @@ class MobileApiController extends Controller
             'unstarted' => $o->status === 'assigned' && $this->clock()->isUnstarted($o),
             'en_route_at' => $o->en_route_at?->toIso8601String(),
             'requires_signature' => $o->needsSignature(), 'signature' => $o->signatureState(),
+            // 2.52 · contrato (instalación) u hoja de servicio (soporte) que se llena antes de la firma
+            'document' => ['kind' => \App\Domain\Orders\ServiceDocuments::kindFor($o), 'number' => $o->document?->number,
+                'complete' => $o->document ? \App\Domain\Orders\ServiceDocuments::isComplete($o->document->kind, $o->document->data) : false,
+                'required' => $this->requireDocs ??= (bool) \App\Models\CompanySetting::current()->require_documents],
             'signer_name' => $o->signer_name, 'client_absent_reason' => $o->client_absent_reason,
             'step_at' => ($o->step_at ?? $o->assigned_at)?->toIso8601String(),
             'evidence_count' => $o->evidence()->count(),

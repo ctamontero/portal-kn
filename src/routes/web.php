@@ -550,6 +550,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/brigadas', [\App\Http\Controllers\Orders\BrigadeController::class, 'save'])->name('brigades.save');
             Route::post('/brigadas/copiar', [\App\Http\Controllers\Orders\BrigadeController::class, 'copy'])->name('brigades.copy');
         });
+        Route::get('/clientes/{nic}/documentos', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'client'])
+            ->where('nic', '[A-Za-z0-9._-]{1,60}')->middleware('permission:orders.view')->name('client-documents');   // 2.52
         Route::middleware('permission:orders.view|orders.own')->where(['order' => '[0-9]+'])->group(function () {
             Route::get('/{order}', [WorkOrderController::class, 'show'])->name('show');
             Route::get('/{order}/evidencias/{evidence}', [WorkOrderController::class, 'downloadEvidence'])->whereNumber('evidence')->name('evidence.show');
@@ -565,6 +567,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/{order}/cliente-ausente', [WorkOrderController::class, 'clientAbsent'])->name('client-absent');
             Route::get('/{order}/firma', [WorkOrderController::class, 'signatureImage'])->name('signature.show');
             Route::get('/{order}/constancia', [WorkOrderController::class, 'receipt'])->name('receipt');
+            // 2.52 · contrato (instalación) u hoja de servicio técnico (soporte)
+            Route::get('/{order}/documento', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'edit'])->name('document');
+            Route::put('/{order}/documento', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'update'])->name('document.update');
+            Route::get('/{order}/documento.pdf', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'pdf'])->name('document.pdf');
+            Route::post('/{order}/documento/enviar', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'send'])->name('document.send');
             // 2.10 · NAP y puerto del cliente
             Route::put('/{order}/ftth', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'connect'])->name('ftth.connect');
             Route::put('/{order}/ftth/liberar', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'release'])->name('ftth.release');
@@ -608,6 +615,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware('permission:integrations.manage')->group(function () {
             Route::get('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'orders'])->name('settings.orders');
             Route::put('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'updateOrders'])->name('settings.orders.update');
+            // 2.52 · datos de la empresa para contratos y hojas de servicio, y catálogo de planes
+            Route::get('/configuraciones/empresa', [\App\Http\Controllers\Admin\SettingsController::class, 'company'])->name('settings.company');
+            Route::put('/configuraciones/empresa', [\App\Http\Controllers\Admin\SettingsController::class, 'updateCompany'])->name('settings.company.update');
         });
         Route::middleware('permission:users.view')->group(function () {
             Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');

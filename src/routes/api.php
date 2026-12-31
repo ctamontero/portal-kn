@@ -41,6 +41,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::post('/orders/{order}/steps', [$c, 'step'])->whereNumber('order')->name('step');
         Route::post('/orders/{order}/evidence', [$c, 'evidence'])->whereNumber('order')->name('evidence');
         Route::post('/orders/{order}/signature', [$c, 'signature'])->whereNumber('order')->name('signature');
+        Route::get('/orders/{order}/document', [$c, 'document'])->whereNumber('order')->name('document');   // 2.52
+        Route::put('/orders/{order}/document', [$c, 'saveDocument'])->whereNumber('order')->name('document.save');
+        Route::get('/orders/{order}/document.pdf', [$c, 'documentPdf'])->whereNumber('order')->name('document.pdf');
         Route::get('/orders/{order}/nap-check', [$c, 'napCheck'])->whereNumber('order')->name('nap-check');
         Route::post('/orders/{order}/nap-check', [$c, 'saveNapCheck'])->whereNumber('order')->name('nap-check.save');
         Route::get('/orders/{order}/evidence/{evidence}', [$c, 'evidenceFile'])->whereNumber('order')->whereNumber('evidence')->name('evidence.file');

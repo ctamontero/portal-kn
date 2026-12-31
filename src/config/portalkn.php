@@ -20,7 +20,7 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.51.0',
+    'version' => '2.52.0',
 
     // 2.51 · Salida automática de los técnicos que no marcaron su salida (HH:MM; PORTALKN_AUTO_OUT=false la apaga)
     'attendance' => ['auto_checkout' => [

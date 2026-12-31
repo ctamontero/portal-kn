@@ -46,6 +46,17 @@ class PdfDocument
         return $this;
     }
 
+    /** 2.52 · Volver a una hoja ya creada (p. ej. para numerar «hoja 1 de 3» al final). */
+    public function page(int $index): self
+    {
+        if (isset($this->pages[$index])) {
+            $this->page = $index;
+            ['w' => $this->w, 'h' => $this->h] = $this->pages[$index];
+        }
+
+        return $this;
+    }
+
     public function pageCount(): int
     {
         return count($this->pages);

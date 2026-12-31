@@ -32,6 +32,7 @@ class SettingsController extends Controller
             ['integrations.mail', 'Correo electrónico', 'Servidor de correo (SMTP) para enviar los comprobantes de pago, el cierre diario y los avisos.', 'integrations.manage', ['integrations.mail*']],
             ['attendance.settings', 'Ponchador y asistencia', 'Ubicación y radio de la oficina, horarios, feriados, códigos y conexión del ponchador.', 'attendance.manage', ['attendance.settings']],
             ['admin.settings.orders', 'Órdenes y SLA', 'Alerta de órdenes sin salir, recordatorios, horario laboral, firma del cliente por tipo de orden, encuesta de satisfacción y actualización de cajas NAP al cerrar.', 'integrations.manage', ['admin.settings.orders*']],
+            ['admin.settings.company', 'Empresa y contratos', 'Datos de la empresa, planes y tarifas que llenan el contrato de las instalaciones y la hoja de servicio de los soportes.', 'integrations.manage', ['admin.settings.company*']],
             ['admin.settings.shift', 'Apertura de turno', 'Quién poncha, a quién ve la secretaría en el pase de lista y reglas de la apertura.', 'attendance.manage', ['admin.settings.shift*']],
             ['site.admin.settings', 'Sitio público', 'Página pública de la empresa.', 'site.manage', ['site.admin.*']],
             ['migration.index', 'Migración', 'Datos del portal anterior.', 'migration.run', ['migration.*']],
@@ -95,6 +96,53 @@ class SettingsController extends Controller
         });
 
         return redirect()->route('admin.settings.orders')->with('status', 'Configuración de órdenes guardada.');
+    }
+
+    /* ------------------------------------------------------------------ empresa y contratos (2.52) */
+
+    public function company(): View
+    {
+        $c = \App\Models\CompanySetting::current();
+        $plans = implode("\n", array_map(fn ($p) => $p['name'].' | '.$p['down'].' | '.$p['up'].' | '.rtrim(rtrim(number_format($p['price'], 2, '.', ''), '0'), '.'), $c->planList()));
+
+        return view('admin.settings.company', ['c' => $c, 'plans' => $plans]);
+    }
+
+    public function updateCompany(Request $request, AuditLogger $audit): RedirectResponse
+    {
+        $data = $request->validate([
+            'legal_name' => ['required', 'string', 'max:160'], 'brand' => ['nullable', 'string', 'max:120'], 'rnc' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:250'], 'city' => ['nullable', 'string', 'max:120'],
+            'representative' => ['nullable', 'string', 'max:120'], 'representative_title' => ['nullable', 'string', 'max:80'],
+            'phone' => ['nullable', 'string', 'max:40'], 'whatsapp' => ['nullable', 'string', 'max:40'], 'email' => ['nullable', 'email', 'max:160'],
+            'support_hours' => ['nullable', 'string', 'max:160'], 'indotel' => ['nullable', 'string', 'max:160'],
+            'install_meters' => ['required', 'integer', 'min:0', 'max:2000'], 'install_cost' => ['required', 'numeric', 'min:0', 'max:999999'],
+            'reconnection_fee' => ['required', 'numeric', 'min:0', 'max:999999'], 'temp_suspension_fee' => ['required', 'numeric', 'min:0', 'max:999999'],
+            'deposit' => ['required', 'numeric', 'min:0', 'max:999999'], 'suspend_after_days' => ['required', 'integer', 'min:1', 'max:60'],
+            'terminate_after_months' => ['required', 'integer', 'min:1', 'max:24'], 'default_billing_day' => ['required', 'in:1,15'],
+            'plans' => ['nullable', 'string', 'max:5000'], 'require_documents' => ['nullable', 'boolean'],
+        ]);
+        $plans = [];
+        foreach (preg_split('/\R/u', (string) ($data['plans'] ?? '')) as $n => $line) {
+            if (trim($line) === '') {
+                continue;
+            }
+            $parts = array_map('trim', explode('|', $line));
+            $price = str_replace([',', 'RD$', '$', ' '], '', $parts[3] ?? '');
+            if (count($parts) < 4 || $parts[0] === '' || ! ctype_digit($parts[1]) || ! ctype_digit($parts[2]) || ! is_numeric($price)) {
+                return back()->withInput()->withErrors(['plans' => 'Plan en la línea '.($n + 1).': escriba «Nombre | bajada | subida | precio», por ejemplo «Fibra Hogar 100 | 100 | 50 | 1800».']);
+            }
+            $plans[] = ['name' => mb_substr($parts[0], 0, 80), 'down' => (int) $parts[1], 'up' => (int) $parts[2], 'price' => round((float) $price, 2)];
+        }
+        $c = \App\Models\CompanySetting::current();
+        $before = $c->toArray();
+        $c->forceFill(array_merge(\Illuminate\Support\Arr::except($data, ['plans', 'require_documents']), [
+            'default_billing_day' => (int) $data['default_billing_day'], 'plans' => $plans,
+            'require_documents' => (bool) ($data['require_documents'] ?? false), 'updated_by' => $request->user()->id,
+        ]))->save();
+        $audit->record('settings.company', $request->user(), $c, \Illuminate\Support\Arr::only($before, ['legal_name', 'rnc', 'plans']), ['legal_name' => $c->legal_name, 'rnc' => $c->rnc, 'plans' => $plans]);
+
+        return redirect()->route('admin.settings.company')->with('status', 'Datos de la empresa guardados.');
     }
 
     /* ------------------------------------------------------------------ apertura de turno */
