@@ -39,7 +39,7 @@ class ServiceDocumentsTest extends TestCase
 
     private function company(): void
     {
-        $admin = $this->userWithRoles('gerente');
+        $admin = $this->userWithRoles('superusuario');
         $this->actingAs($admin)->put(route('admin.settings.company.update'), ['legal_name' => 'Soluciones Liven, S.R.L.', 'brand' => 'Kamsys Network',
             'rnc' => '1-32-00000-1', 'address' => 'Andrés, Boca Chica', 'city' => 'Andrés', 'representative' => 'Iván Montero', 'representative_title' => 'Gerente',
             'phone' => '809-000-0000', 'whatsapp' => '809-000-0001', 'email' => 'servicio@kamsys.net', 'support_hours' => 'L-S 8 a 6',
@@ -65,10 +65,11 @@ class ServiceDocumentsTest extends TestCase
         $this->assertSame(2500.0, $c->planList()[1]['price']);
         $this->assertSame('Fibra Hogar 100', $c->matchPlan('FIBRA HOGAR 100')['name']);
         $this->assertSame('Fibra Hogar 200', $c->matchPlan('Plan Fibra Hogar 200 Mbps')['name']);
-        $this->actingAs($this->userWithRoles('gerente'))->put(route('admin.settings.company.update'), ['legal_name' => 'X', 'install_meters' => 1, 'install_cost' => 0,
+        $this->actingAs($this->userWithRoles('superusuario'))->put(route('admin.settings.company.update'), ['legal_name' => 'X', 'install_meters' => 1, 'install_cost' => 0,
             'reconnection_fee' => 0, 'temp_suspension_fee' => 0, 'deposit' => 0, 'suspend_after_days' => 5, 'terminate_after_months' => 3,
             'default_billing_day' => 1, 'plans' => 'Plan malo | cien | 50 | 1800'])->assertSessionHasErrors('plans');
-        $this->actingAs($this->userWithRoles('gerente'))->get(route('admin.settings'))->assertSee('Empresa y contratos');
+        $this->actingAs($this->userWithRoles('superusuario'))->get(route('admin.settings'))->assertSee('Empresa y contratos');
+        $this->actingAs($this->userWithRoles('gerente'))->get(route('admin.settings.company'))->assertForbidden();
         $this->actingAs($this->userWithRoles('tecnico'))->get(route('admin.settings.company'))->assertForbidden();
     }
 
