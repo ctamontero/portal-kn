@@ -93,6 +93,7 @@ class AutoCheckoutTest extends TestCase
 
         // Portal: al próximo clic se cierra la sesión y se muestra el aviso (en cada petición real el usuario se lee de nuevo)
         $this->app['auth']->forgetGuards();
+        $this->flushHeaders();
         $this->get(route('my-profile'))->assertRedirect(route('login'));
         $this->get(route('login'))->assertSee('Su salida ha sido registrada en el ponchador');
         $this->assertGuest();
@@ -102,6 +103,7 @@ class AutoCheckoutTest extends TestCase
         $this->get(route('my-profile'))->assertOk();
         $token2 = $this->postJson('/api/mobile/v1/login', ['username' => $open->username, 'password' => self::PASSWORD, 'device_name' => 'Flota 3'])->assertCreated()->json('token');
         $this->withHeaders(['Authorization' => 'Bearer '.$token2, 'Accept' => 'application/json'])->getJson('/api/mobile/v1/me')->assertOk();
+        $this->flushHeaders();
         $this->mark($open, 'in', '2026-12-28 18:20');
         Carbon::setTestNow('2026-12-28 18:30:00');
         $this->assertSame(0, $auto->run());
