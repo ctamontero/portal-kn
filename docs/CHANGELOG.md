@@ -628,3 +628,18 @@
   vuelva a ingresar y notifique a su supervisor inmediato.». Si vuelve a entrar y marca entrada después de esa hora, ya no se le
   cierra de nuevo ese día. Horas en el .env: `PORTALKN_AUTO_OUT_WEEKDAYS`, `PORTALKN_AUTO_OUT_SATURDAY`; `PORTALKN_AUTO_OUT=false` la apaga.
 - Migración: `users.logout_notice`, `users.logout_notice_at` y `device_tokens.revoke_reason`.
+
+## 2.52.0 · Contrato de servicio, resumen para el cliente y hoja de servicio técnico
+- **Instalaciones → contrato de servicio** (modelo revisado el 31/12/2026): 14 cláusulas, Anexo A (instalación y equipos en
+  comodato) y Anexo B (plan y tarifas), con los datos del cliente y del plan que trae la orden de DomISP, los de la empresa, la
+  fecha de instalación y la firma del cliente. Número CT-AAAA-NNNNN.
+- **Resumen del contrato** de una hoja para enviar al cliente por WhatsApp (API) o correo, junto con el contrato completo si se marca.
+- **Soportes y demás órdenes → hoja de servicio técnico**: falla, diagnóstico, trabajo realizado, mediciones, equipos cambiados,
+  resultado y firma. Número HS-AAAA-NNNNN. Cada orden queda con su documento al firmar, al marcar «cliente no presente» o al completar.
+- **Día de pago 1 o 15**: el 1 cubre del día 1 al fin de mes; el 15, del 15 al 14 del mes siguiente.
+- **Configuraciones → Empresa y contratos**: razón social, RNC, domicilio, representante, contactos, horario de soporte, costos
+  (instalación, reconexión, suspensión temporal, depósito), días de atraso, catálogo de planes (nombre | bajada | subida | precio) y la
+  opción de exigir el documento antes de la firma. Un documento firmado conserva los datos de la empresa de ese día.
+- **Documentos del cliente** (por NIC): todos sus contratos y hojas de servicio.
+- PDF con el logo y los colores de la empresa. API de la app: `GET/PUT /orders/{id}/document` y `GET /orders/{id}/document.pdf`.
+- Migración: `company_settings` y `work_order_documents`.

@@ -222,9 +222,12 @@
                 <form method="post" action="{{ route('orders.approve-no-signature', $order) }}" style="margin-top:8px">@csrf @method('PUT')
                     <button class="btn sm" type="submit">Aprobar sin firma</button></form>
             @endif
-            @if ($office)
-                <p style="margin:12px 0 0"><a class="btn ghost sm" href="{{ route('orders.receipt', $order) }}" target="_blank">📄 Constancia de servicio (PDF)</a></p>
-            @endif
+            @php($isInstall = $order->isInstallation())
+            <p style="margin:12px 0 0;display:flex;gap:6px;flex-wrap:wrap">
+                <a class="btn ghost sm" href="{{ route('orders.document', $order) }}">{{ $isInstall ? '📝 Contrato de servicio' : '📝 Hoja de servicio técnico' }}{{ $order->document ? ' · '.$order->document->number : '' }}</a>
+                @if ($order->document)<a class="btn ghost sm" target="_blank" href="{{ route('orders.document.pdf', [$order, 'doc' => $isInstall ? 'contract' : 'support']) }}">PDF</a>@endif
+                @if ($office)<a class="btn ghost sm" href="{{ route('orders.receipt', $order) }}" target="_blank">📄 Constancia de servicio (PDF)</a>@endif
+            </p>
         </div>
         @endif
     </div>

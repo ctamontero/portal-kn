@@ -255,6 +255,7 @@ class WorkOrderService
             ])->save();
             $this->event($order, $actor, 'status_changed', $from, 'completed', $resolution);
         });
+        app(ServiceDocuments::class)->onSigned($order);   // 2.52 · contrato u hoja de servicio registrado con la orden
         if ($order->remote_close_state === 'pending') {
             $this->closeRemote($order, $actor);
         }
@@ -376,6 +377,9 @@ class WorkOrderService
         if ($this->isFieldOnly($actor) && $order->fieldStep() !== 'evidence') {
             throw new AccessControlException('La firma del cliente se toma en el paso «Subir evidencias».');
         }
+        if ($this->isFieldOnly($actor)) {
+            app(ServiceDocuments::class)->assertReadyToSign($order);   // 2.52 · contrato u hoja llenos antes de la firma (si se exige)
+        }
         $signer = trim(preg_replace('/\s+/u', ' ', $signer));
         if (mb_strlen($signer) < 3) {
             throw new AccessControlException('Escriba el nombre de quien firma.');
@@ -394,6 +398,7 @@ class WorkOrderService
             \Illuminate\Support\Facades\Storage::disk('local')->delete($old);
         }
         $this->event($order, $actor, 'signed', null, null, 'Firmó el cliente: '.$order->signer_name);
+        app(ServiceDocuments::class)->onSigned($order);   // 2.52
     }
 
     /** 2.32 · Cliente no presente: sin firma, con el motivo. La oficina lo aprueba después. */
@@ -413,6 +418,7 @@ class WorkOrderService
         $order->forceFill(['client_absent_reason' => mb_substr($reason, 0, 500), 'no_signature_approved_at' => null,
             'no_signature_approved_by' => null, 'step_at' => now()])->save();
         $this->event($order, $actor, 'client_absent', null, null, 'Cliente no presente (sin firma): '.$reason);
+        app(ServiceDocuments::class)->onSigned($order);   // 2.52
     }
 
     /** 2.32 · La oficina aprueba una orden sin firma por cliente no presente. */
