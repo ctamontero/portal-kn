@@ -28,6 +28,21 @@
     <p class="small"><b>Escala:</b> @foreach ($guide['scale'] as $k => $t)<span style="margin-right:10px">{{ $k }} = {{ $t }}</span>@endforeach</p>
 </div>
 
+@php($jpRec = $a->version->test->position?->definition['recruitment'] ?? null)
+@if ($jpRec && (! empty($jpRec['interview_questions']) || ! empty($jpRec['process'])))
+<div class="card">
+    <h2 style="margin-top:0">Del perfil de {{ $a->version->test->position->name }}</h2>
+    @if (! empty($jpRec['interview_questions']))
+        <p class="small" style="margin:0 0 4px"><b>Preguntas sugeridas</b> (anote las respuestas en las observaciones):</p>
+        <ol class="small" style="margin:0;padding-left:20px">@foreach ($jpRec['interview_questions'] as $q)<li>{{ $q }}</li>@endforeach</ol>
+    @endif
+    @if (! empty($jpRec['process']))
+        <p class="small noprint" style="margin:8px 0 0"><b>Proceso:</b> {{ implode(' → ', array_column($jpRec['process'], 'step')) }}
+            @can('positions.view')· <a href="{{ route('people.positions.show', $a->version->test->position) }}#reclutamiento">ver el perfil de reclutamiento</a>@endcan</p>
+    @endif
+</div>
+@endif
+
 <form method="post" action="{{ route('recruitment.interview.save', $a) }}">
 @csrf
 <fieldset @disabled($done) style="border:0;padding:0;margin:0">

@@ -20,7 +20,14 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.49.0',
+    'version' => '2.51.0',
+
+    // 2.51 · Salida automática de los técnicos que no marcaron su salida (HH:MM; PORTALKN_AUTO_OUT=false la apaga)
+    'attendance' => ['auto_checkout' => [
+        'enabled' => filter_var(env('PORTALKN_AUTO_OUT', true), FILTER_VALIDATE_BOOLEAN),
+        'weekdays' => env('PORTALKN_AUTO_OUT_WEEKDAYS', '18:10'),
+        'saturday' => env('PORTALKN_AUTO_OUT_SATURDAY', '13:10'),
+    ]],
 
     // 2.26 · Dirección https del portal (Tailscale). Los navegadores solo dan la ubicación en https: si el portal se abre por
     // http, el editor de la red ofrece abrirse aquí. Vacío = no se ofrece.

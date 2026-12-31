@@ -153,4 +153,86 @@ class JobPositionsTest extends TestCase
         $this->actingAs($u->fresh())->get(route('my-position'))->assertOk()->assertSee('Jefe de prueba')->assertDontSee('Empleados en este puesto');
         $this->actingAs($u->fresh())->get(route('my-profile'))->assertOk()->assertSee('ver mi perfil de puesto');
     }
+
+    /** 2.50 · Perfil de reclutamiento sintético (el de la empresa se carga desde el portal). */
+    private function recruitment(string $position = 'SECRE'): array
+    {
+        return ['format' => 'kn-job-recruitment', 'position' => $position, 'recruitment' => [
+            'title' => 'Secretaria (vacante)',
+            'ad' => ['headline' => 'Buscamos secretaria', 'intro' => 'Atiende clientes.', 'highlight' => 'Sin experiencia',
+                'looking_for' => ['Bachiller', ''], 'offer' => ['Curso inicial sin costo'], 'how_to_apply' => 'WhatsApp al [número de la empresa]'],
+            'candidate' => [['aspect' => 'Formación', 'required' => 'Bachiller', 'desirable' => 'Contabilidad']],
+            'benefits' => [['name' => 'Beneficios de ley', 'detail' => 'Desde la firma'], 'Bonificación'],
+            'conditions' => [['name' => 'Salario', 'detail' => 'RD$[monto] mensual']],
+            'process' => [['step' => '1. Recepción', 'what' => 'Datos', 'who' => 'Secretaría', 'looks_for' => 'Datos completos'], ['step' => '2. Entrevista']],
+            'course' => ['intro' => 'Formativo.', 'rules' => [['title' => 'Sin pago.', 'detail' => 'Monto fijo si hay transporte.']]],
+            'interview_questions' => ['¿Qué haría con un cliente molesto?'],
+            'path' => [['stage' => 'Curso', 'relation' => 'Sin contrato', 'does' => 'Aprende']],
+            'internal_notes' => [['title' => 'Riesgo legal', 'detail' => 'Nota solo para RR. HH. [no completar]']],
+        ]];
+    }
+
+    public function test_recruitment_profile_load_view_ad_permissions_and_kept_on_reimport(): void
+    {
+        $hr = $this->userWithRoles('recursos_humanos');
+        app(JobPositions::class)->import($hr, $this->positions());
+        $secre = JobPosition::where('code', 'SECRE')->firstOrFail();
+        $jefe = JobPosition::where('code', 'JEFE')->firstOrFail();
+
+        // Sin perfil: no hay anuncio
+        $this->actingAs($hr)->get(route('people.positions.ad', $secre))->assertNotFound();
+        $this->actingAs($hr)->get(route('people.positions.show', $secre))->assertOk()->assertSee('Cargar el perfil de reclutamiento');
+
+        $file = fn ($d) => UploadedFile::fake()->createWithContent('rec.json', json_encode($d));
+        $this->actingAs($hr)->post(route('people.positions.recruitment', $secre), ['file' => $file($this->recruitment())])
+            ->assertSessionHasNoErrors()->assertSessionHas('status', fn ($m) => str_contains($m, '[monto]') && str_contains($m, '[número de la empresa]') && ! str_contains($m, '[no completar]'));
+        $rec = $secre->fresh()->definition['recruitment'];
+        $this->assertSame(['Bachiller'], $rec['ad']['looking_for']);
+        $this->assertSame('Bonificación', $rec['benefits'][1]['name']);
+        $this->assertSame('', $rec['process'][1]['who']);
+        $this->assertEqualsCanonicalizing(['[número de la empresa]', '[monto]'], JobPositions::placeholders($rec));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'positions.recruitment_loaded']);
+
+        // Otro puesto en el archivo, o un archivo que no es de reclutamiento
+        $this->actingAs($hr)->post(route('people.positions.recruitment', $jefe), ['file' => $file($this->recruitment())])->assertSessionHasErrors('recruitment');
+        $this->actingAs($hr)->post(route('people.positions.recruitment', $jefe), ['file' => $file(['format' => 'kn-job-positions'])])->assertSessionHasErrors('recruitment');
+        $this->actingAs($hr)->post(route('people.positions.recruitment', $jefe), ['file' => $file(['format' => 'kn-job-recruitment', 'recruitment' => ['title' => 'Vacío']])])->assertSessionHasErrors('recruitment');
+        $this->assertNull($jefe->fresh()->definition['recruitment'] ?? null);
+
+        // Recursos humanos ve todo, con las notas internas; el anuncio nunca las muestra
+        $this->actingAs($hr)->get(route('people.positions.show', $secre))->assertOk()->assertSee('Reclutamiento · Secretaria (vacante)')
+            ->assertSee('Bachiller')->assertSee('Contabilidad')->assertSee('2. Entrevista')->assertSee('Sin pago.')->assertSee('¿Qué haría con un cliente molesto?')
+            ->assertSee('Notas internas para quien contrata')->assertSee('Nota solo para RR. HH.')->assertSee('[monto]');
+        $this->actingAs($hr)->get(route('people.positions.ad', $secre))->assertOk()->assertSee('Buscamos secretaria')->assertSee('Curso inicial sin costo')
+            ->assertSee('Falta completar antes de publicar')->assertDontSee('Nota solo para RR. HH.')->assertDontSee('Riesgo legal');
+        $this->actingAs($hr)->get(route('people.positions.index'))->assertSee('anuncio')->assertSee('por completar');
+
+        // El encargado ve el perfil y el anuncio, pero no las notas internas ni puede cargarlo
+        $enc = $this->userWithRoles('encargado');
+        $this->actingAs($enc)->get(route('people.positions.show', $secre))->assertOk()->assertSee('Reclutamiento')->assertDontSee('Nota solo para RR. HH.')
+            ->assertDontSee('Cargar el perfil de reclutamiento')->assertDontSee('Reemplazar el perfil de reclutamiento');
+        $this->actingAs($enc)->get(route('people.positions.ad', $secre))->assertOk();
+        $this->actingAs($enc)->post(route('people.positions.recruitment', $secre), ['file' => $file($this->recruitment())])->assertForbidden();
+        $this->actingAs($enc)->get(route('people.positions.recruitment.download', $secre))->assertForbidden();
+        $this->actingAs($this->userWithRoles('secretaria'))->get(route('people.positions.ad', $secre))->assertForbidden();
+
+        // «Mi puesto» no muestra el reclutamiento
+        $e = Employee::factory()->create(['job_position_id' => $secre->id]);
+        $u = $this->userWithRoles('tecnico');
+        $u->forceFill(['employee_id' => $e->id])->save();
+        $this->actingAs($u->fresh())->get(route('my-position'))->assertOk()->assertSee('Secretaria de prueba')->assertDontSee('2. Entrevista')->assertDontSee('Sin pago.');
+
+        // Descargar el JSON para corregirlo; al recargar los perfiles de puesto el reclutamiento se conserva
+        $json = $this->actingAs($hr)->get(route('people.positions.recruitment.download', $secre))->assertOk()->streamedContent();
+        $this->assertSame('SECRE', json_decode($json, true)['position']);
+        app(JobPositions::class)->import($hr, $this->positions());
+        $this->assertSame('Secretaria (vacante)', $secre->fresh()->definition['recruitment']['title']);
+
+        // Con otro código, marcándolo; luego quitarlo
+        $this->actingAs($hr)->post(route('people.positions.recruitment', $jefe), ['file' => $file($this->recruitment()), 'other_code' => '1'])->assertSessionHasNoErrors();
+        $this->actingAs($hr)->delete(route('people.positions.recruitment.remove', $jefe))->assertSessionHasNoErrors();
+        $this->assertNull($jefe->fresh()->definition['recruitment']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'positions.recruitment_removed']);
+    }
 }
+

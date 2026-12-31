@@ -22,6 +22,12 @@ class AuthenticateDevice
         $device = $plain !== '' ? DeviceToken::findActive($plain) : null;
         $user = $device?->user;
         if (! $device || ! $user || ! $user->canUseApp()) {
+            // 2.51 · teléfono cerrado por la salida automática: se le muestra el aviso
+            $revoked = ! $device && $plain !== '' ? DeviceToken::with('user')->where('token_hash', hash('sha256', $plain))->where('revoke_reason', 'auto_checkout')->first() : null;
+            if ($revoked) {
+                return response()->json(['message' => $revoked->user?->logout_notice ?: \App\Domain\Attendance\AutoCheckout::MESSAGE, 'code' => 'auto_checkout'], 401);
+            }
+
             return response()->json(['message' => 'Sesión no válida. Inicie sesión de nuevo.'], 401);
         }
         if ($device->last_used_at === null || $device->last_used_at->lt(now()->subMinute()) || $device->last_ip !== $request->ip()) {

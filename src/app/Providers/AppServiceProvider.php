@@ -31,6 +31,13 @@ class AppServiceProvider extends ServiceProvider
             ])]);
         }
 
+        // 2.51 · hora de inicio de la sesión web (una salida automática posterior la cierra)
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, function ($e) {
+            if ($e->guard === 'web' && app()->bound('session.store') && request()->hasSession()) {
+                request()->session()->put('kn_login_at', now()->getTimestamp());
+            }
+        });
+
         // Los permisos del portal se usan también como Gates: @can('users.manage')
         Gate::before(fn (User $user, string $ability) => $user->hasPermission($ability) ? true : null);
 

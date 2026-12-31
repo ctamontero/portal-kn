@@ -17,7 +17,7 @@ class AttendanceMark extends Model
 
     public const TYPES = ['in' => 'Entrada', 'out' => 'Salida', 'punch' => 'Marca del reloj'];
 
-    public const SOURCES = ['app' => 'App', 'web' => 'Portal', 'reloj' => 'Reloj', 'manual' => 'Manual', 'turno' => 'Pase de lista'];
+    public const SOURCES = ['app' => 'App', 'web' => 'Portal', 'reloj' => 'Reloj', 'manual' => 'Manual', 'turno' => 'Pase de lista', 'auto' => 'Salida automática'];
 
     protected $fillable = ['employee_id', 'user_id', 'type', 'marked_at', 'source', 'latitude', 'longitude', 'accuracy_m',
         'distance_m', 'ip', 'photo_path', 'note', 'import_id', 'voided_at', 'voided_by', 'void_reason', 'approval', 'reviewed_by', 'reviewed_at', 'review_note',

@@ -94,7 +94,13 @@ class SurveyAndBoardTest extends TestCase
         $this->assertSame([4.0, 1], [$perf->forEmployee($pedro->employee, now())['satisfaction'], $perf->forEmployee($pedro->employee, now())['surveys']]);
         $item = collect($perf->selfItems($juan->employee, now()))->firstWhere('key', 'satisfaction');
         $this->assertSame(80.0, $item['value']);
-        $this->actingAs($this->userWithRoles('gerente'))->get(route('performance'))->assertOk()->assertSee('Satisfacción (1–5)');
+        $gte = $this->userWithRoles('gerente');
+        $this->actingAs($gte)->get(route('performance'))->assertOk()->assertSee('Satisfacción (1–5)')->assertSee('80 %')->assertSee('1 encuesta')
+            ->assertSee(route('performance.surveys', [$pedro->employee, 'mes' => now()->format('Y-m')]), false);
+        // 2.50 · el detalle de las encuestas del técnico
+        $this->actingAs($gte)->get(route('performance.surveys', [$pedro->employee, 'mes' => now()->format('Y-m')]))->assertOk()
+            ->assertSee('Encuestas de satisfacción')->assertSee($order->code)->assertSee('Muy amable')->assertSee('80 %')->assertSee('Trato');
+        $this->actingAs($juan)->get(route('performance.surveys', $pedro->employee))->assertForbidden();
         $this->actingAs($juan)->post(route('orders.survey', $order), ['action' => 'refused'])->assertForbidden();
         $this->actingAs($juan)->post(route('orders.close', $order))->assertForbidden();
     }

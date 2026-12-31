@@ -84,6 +84,29 @@
     @endif
 </div>
 
+@if ($rec)
+    @include('people.positions._recruitment')
+@endif
+
+@if ($full && auth()->user()->hasPermission('positions.manage'))
+<div class="card noprint">
+    <h2 style="margin-top:0">Perfil de reclutamiento</h2>
+    <form method="post" action="{{ route('people.positions.recruitment', $position) }}" enctype="multipart/form-data" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        @csrf
+        <div class="field" style="flex:1;min-width:260px;margin:0"><label>{{ $rec ? 'Reemplazar' : 'Cargar' }} el perfil de reclutamiento (archivo JSON «kn-job-recruitment»)</label>
+            <input type="file" name="file" accept=".json,application/json" required>
+            <label class="check small"><input type="checkbox" name="other_code" value="1"> El archivo indica otro código de puesto; cargarlo aquí de todos modos</label>
+            <div class="muted small">Anuncio, requisitos del candidato, beneficios, condiciones, proceso de selección, reglas del curso previo, preguntas de entrevista y notas internas.
+                Al recargar el archivo de perfiles de puesto, el reclutamiento se conserva.</div></div>
+        <button class="btn" type="submit">⬆ Cargar</button>
+    </form>
+    @if ($rec)
+        <form method="post" action="{{ route('people.positions.recruitment.remove', $position) }}" style="margin-top:8px" onsubmit="return confirm('¿Quitar el perfil de reclutamiento de este puesto?')">
+            @csrf @method('delete')<button class="btn ghost sm" type="submit">Quitar el perfil de reclutamiento</button></form>
+    @endif
+</div>
+@endif
+
 @if ($full && $employees->isNotEmpty())
 <div class="card noprint">
     <h2>Empleados en este puesto ({{ $employees->count() }})</h2>

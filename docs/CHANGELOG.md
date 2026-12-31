@@ -602,3 +602,29 @@
   El instalador lo prepara solo (descarga y verifica los modelos); si falla, el portal funciona igual con contraseña.
   Reintento: `sudo portalkn rostro`. No toca el SICF, Nginx ni los paquetes del sistema.
 - Permiso nuevo: «Acceso facial: registrar el rostro» (Gerente, Recursos humanos). Registro de accesos: «face_login» y «face_failed».
+
+## 2.50.0 · Perfil de reclutamiento en los perfiles de puesto
+- **Reclutamiento** dentro de cada perfil de puesto (Personal → Perfiles de puesto → puesto): descripción del puesto, perfil del
+  candidato (requisito y deseable), lo que ofrecemos, condiciones, proceso de selección (paso, qué se hace, quién, qué se busca),
+  reglas del curso práctico previo, etapas del ingreso a fijo y preguntas sugeridas para la entrevista.
+- **Notas internas** solo para quien contrata (permisos «Cargar y actualizar los perfiles de puesto» o «Selección de personal»):
+  el Encargado ve el perfil sin las notas; «Mi puesto» no muestra el reclutamiento.
+- **Anuncio de la vacante**: página lista para imprimir, guardar en PDF o copiar, solo con lo publicable. Avisa los datos por
+  completar escritos entre corchetes (p. ej. «RD$[monto]», «[número de la empresa]») en el perfil, el anuncio y la lista de puestos.
+- Se carga por puesto desde un archivo JSON «kn-job-recruitment» (el contenido es de la empresa y no va en el código); se puede
+  descargar, corregir y volver a cargar, o quitar. Al recargar el archivo de perfiles de puesto, el reclutamiento se conserva.
+- La **entrevista** de un candidato cuya prueba está enlazada al puesto muestra las preguntas sugeridas y el proceso del perfil.
+- Auditoría: «positions.recruitment_loaded» y «positions.recruitment_removed». Sin migraciones ni permisos nuevos.
+- El cargador general de Perfiles de puesto también acepta un perfil de reclutamiento («kn-job-recruitment») y lo pone en el puesto
+  que indica «position» (el del Técnico FTTH va en **TJR**, Técnico Junior).
+
+## 2.51.0 · Salida automática y encuestas en Desempeño
+- **Desempeño:** la satisfacción muestra el porcentaje (5 = 100 %) y la cantidad de encuestas; es un enlace a **las encuestas del mes**
+  del técnico: orden, cliente, cada respuesta, puntuación, comentario y quién encuestó, con el promedio de cada pregunta.
+- **Salida automática de los técnicos** (quienes trabajan órdenes de campo): de lunes a viernes a las **6:10 p. m.** y los sábados
+  a la **1:10 p. m.**, a quien entró y no marcó su salida se le registra en el ponchador a esa hora (origen «Salida automática»).
+  Se le avisa en el teléfono y se cierra su sesión: en la app al instante (Kamsys MDM bloquea el teléfono al no haber sesión) y en el
+  portal al próximo clic, con el mensaje «Su salida ha sido registrada en el ponchador. Si está en medio de una asignación aún,
+  vuelva a ingresar y notifique a su supervisor inmediato.». Si vuelve a entrar y marca entrada después de esa hora, ya no se le
+  cierra de nuevo ese día. Horas en el .env: `PORTALKN_AUTO_OUT_WEEKDAYS`, `PORTALKN_AUTO_OUT_SATURDAY`; `PORTALKN_AUTO_OUT=false` la apaga.
+- Migración: `users.logout_notice`, `users.logout_notice_at` y `device_tokens.revoke_reason`.
