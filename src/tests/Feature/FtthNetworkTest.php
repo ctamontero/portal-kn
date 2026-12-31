@@ -86,7 +86,7 @@ class FtthNetworkTest extends TestCase
 
     public function test_fiber_route_snaps_to_poles_finds_its_ends_and_gets_colored_strands(): void
     {
-        $boss = $this->userWithRoles('superusuario');   // 2.53 · documentación de la red: solo superusuarios
+        $boss = $this->userWithRoles('gerente');
         $this->actingAs($boss);
         $odf = $this->reg(['type' => 'odf', 'code' => 'ODF-1', 'latitude' => 18.4500, 'longitude' => -69.6800, 'total_ports' => 24])->json('id');
         $p1 = $this->reg(['type' => 'poste', 'code' => 'P-1', 'latitude' => 18.4510, 'longitude' => -69.6800])->json('id');
@@ -145,7 +145,7 @@ class FtthNetworkTest extends TestCase
 
     public function test_documentation_summary_materials_map_and_diagram(): void
     {
-        $boss = $this->userWithRoles('gerente');
+        $boss = $this->userWithRoles('superusuario');   // 2.53 · documentación de la red: solo superusuarios
         $this->actingAs($boss);
         $this->post(route('ftth.projects.store'), ['name' => 'Boca Chica Norte', 'status' => 'building']);
         $p = FtthProject::firstOrFail();
