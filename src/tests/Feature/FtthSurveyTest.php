@@ -118,7 +118,14 @@ class FtthSurveyTest extends TestCase
         $this->flushHeaders();
         $this->get($url)->assertRedirect(route('ftth.surveys.mapeo'));
 
-        $boss = $this->userWithRoles('gerente');
+        // 2.53 · el dashboard en la app: solo superusuarios (la gerencia ve el Mapa FTTH)
+        $gte = $this->userWithRoles('gerente');
+        $gte->forceFill(['employee_id' => Employee::factory()->create()->id])->save();
+        $t1 = $this->postJson('/api/mobile/v1/login', ['username' => $gte->username, 'password' => self::PASSWORD, 'device_name' => 'S23'])->json('token');
+        $this->withHeaders(['Authorization' => 'Bearer '.$t1, 'Accept' => 'application/json'])->getJson('/api/mobile/v1/me')
+            ->assertJsonPath('ftth_network.dashboard', false)->assertJsonPath('ftth_network.map', true);
+        $this->withHeaders(['Authorization' => 'Bearer '.$t1, 'Accept' => 'application/json'])->postJson('/api/mobile/v1/web-session', ['to' => 'ftth.dashboard'])->assertForbidden();
+        $boss = $this->userWithRoles('superusuario');
         $boss->forceFill(['employee_id' => Employee::factory()->create()->id])->save();
         $token = $this->postJson('/api/mobile/v1/login', ['username' => $boss->username, 'password' => self::PASSWORD, 'device_name' => 'S24'])->json('token');
         $this->withHeaders(['Authorization' => 'Bearer '.$token, 'Accept' => 'application/json'])->getJson('/api/mobile/v1/me')

@@ -68,6 +68,12 @@ class WorkOrder extends Model
         ];
     }
 
+    /** 2.52 · Contrato (instalación) u hoja de servicio técnico (soporte). */
+    public function document(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(WorkOrderDocument::class);
+    }
+
     public function type(): BelongsTo
     {
         return $this->belongsTo(WorkOrderType::class, 'work_order_type_id');

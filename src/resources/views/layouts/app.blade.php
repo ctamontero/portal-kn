@@ -44,7 +44,7 @@
             @if ($me->hasPermission('orders.own'))
                 <a href="{{ route('orders.mine') }}" @class(['on' => request()->routeIs('orders.mine')])>Mis órdenes</a>
             @endif
-            @if ($me->hasPermission('ftth.dashboard'))
+            @if ($me->isSuperuser())   {{-- 2.53 · Dashboard de Documentación de la Red: solo superusuarios --}}
                 {{-- 2.27 · «Documentación de la red» y «Registrar en la red» se unieron en el Dashboard FTTH (2.28: solo gerencia) --}}
                 <a href="{{ route('ftth.dashboard') }}" @class(['on' => request()->routeIs('ftth.dashboard*', 'ftth.docs*', 'ftth.register*')])>Dashboard FTTH</a>
             @endif
@@ -75,7 +75,10 @@
             @endif
             @if ($me->hasPermission('fleet.view'))
                 @php($fleetPending = \App\Models\FuelLoad::where('status', 'pending')->count() + \App\Models\MaintenanceRecord::where('status', 'pending')->count())
-                <a href="{{ route('fleet.index') }}" @class(['on' => request()->routeIs('fleet.*')])>Flotilla @if ($fleetPending && \App\Domain\Fleet\FleetService::canApproveFuel($me))<span class="badge warn contador">{{ $fleetPending }}</span>@endif</a>
+                <a href="{{ route('fleet.index') }}" @class(['on' => request()->routeIs('fleet.*') && ! request()->routeIs('fleet.phones*')])>Flotilla @if ($fleetPending && \App\Domain\Fleet\FleetService::canApproveFuel($me))<span class="badge warn contador">{{ $fleetPending }}</span>@endif</a>
+            @endif
+            @if ($me->isSuperuser())
+                <a href="{{ route('fleet.phones') }}" @class(['on' => request()->routeIs('fleet.phones*')])>Códigos de los teléfonos</a>
             @endif
             @if (\App\Models\IncidentReport::typesFor($me))
                 @php($openIncidents = \App\Models\IncidentReport::visibleTo($me)->where('status', '!=', 'closed')->count())

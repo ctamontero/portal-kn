@@ -15,11 +15,11 @@ class Conversation extends Model
 
     protected $table = 'chat_conversations';
 
-    protected $fillable = ['type', 'title', 'direct_key', 'work_order_id', 'created_by', 'closed_at', 'closed_by', 'last_message_id', 'last_message_at'];
+    protected $fillable = ['type', 'title', 'direct_key', 'work_order_id', 'created_by', 'closed_at', 'closed_by', 'archived_at', 'last_message_id', 'last_message_at'];
 
     protected function casts(): array
     {
-        return ['closed_at' => 'datetime', 'last_message_at' => 'datetime'];
+        return ['closed_at' => 'datetime', 'archived_at' => 'datetime', 'last_message_at' => 'datetime'];
     }
 
     public function participants(): HasMany
@@ -47,6 +47,12 @@ class Conversation extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /** 2.53 · En el historial (orden cerrada o cancelada): solo lectura. */
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
     public function isClosed(): bool
     {
         return $this->closed_at !== null;
@@ -68,9 +74,14 @@ class Conversation extends Model
     public function displayName(?User $viewer = null): string
     {
         if ($this->type === 'direct') {
-            $other = $this->participants->first(fn ($p) => $p->user_id !== $viewer?->id)?->user;
+            // 2.55 · los superusuarios también están en las directas: el nombre sale de las dos personas de la conversación
+            $pair = array_map('intval', explode('-', (string) $this->direct_key));
+            $names = $this->participants->filter(fn ($p) => in_array($p->user_id, $pair, true))->mapWithKeys(fn ($p) => [$p->user_id => $p->user?->name]);
+            if ($viewer && in_array($viewer->id, $pair, true)) {
+                return $names->first(fn ($n, $id) => $id !== $viewer->id) ?? 'Conversación directa';
+            }
 
-            return $other?->name ?? 'Conversación directa';
+            return $names->filter()->implode(' ↔ ') ?: 'Conversación directa';
         }
         if ($this->type === 'order') {
             $o = $this->workOrder;

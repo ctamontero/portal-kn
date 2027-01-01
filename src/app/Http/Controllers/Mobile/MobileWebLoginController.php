@@ -21,18 +21,48 @@ class MobileWebLoginController extends Controller
 {
     /** Destino → [ruta, permiso]. */
     public const PAGES = [
-        'ftth.register' => ['ftth.register', ['ftth.dashboard']],      // app 1.11
-        'ftth.docs' => ['ftth.dashboard', ['ftth.dashboard']],         // app 1.11
-        'ftth.dashboard' => ['ftth.dashboard', ['ftth.dashboard']],
+        'ftth.register' => ['ftth.register', ['superuser']],      // app 1.11 · 2.53: solo superusuarios
+        'ftth.docs' => ['ftth.dashboard', ['superuser']],         // app 1.11
+        'ftth.dashboard' => ['ftth.dashboard', ['superuser']],
         'ftth.map' => ['ftth.map', ['ftth.view']],
         'ftth.surveys' => ['ftth.surveys.index', ['ftth.view', 'ftth.survey']],
         'ftth.mapeo' => ['ftth.surveys.mapeo', ['ftth.survey']],
+        // 2.55 · opciones de gestión en la app (según los permisos de cada usuario)
+        'people.employees' => ['people.employees.index', ['employees.view']],
+        'attendance' => ['attendance.today', ['attendance.view']],
+        'leave' => ['people.leave.index', ['leave.approve']],
+        'orders.board' => ['orders.board', ['orders.view']],
+        'fleet' => ['fleet.index', ['fleet.view']],
+        'fleet.phones' => ['fleet.phones', ['superuser']],
     ];
+
+    /** 2.55 · Menú «Gestión» de la app: destino, título, detalle e icono. Solo se mandan los que el usuario puede abrir. */
+    public const MANAGE = [
+        'orders.board' => ['Tablero en vivo', 'Ubicación de los técnicos y sus teléfonos en el mapa, y el estado de las órdenes', 'map'],
+        'people.employees' => ['Personal', 'Fichas, puestos, asistencia y recorrido de cada empleado', 'people'],
+        'attendance' => ['Asistencia de hoy', 'Quién marcó, tardanzas y ausencias', 'clock'],
+        'leave' => ['Permisos y vacaciones', 'Aprobar o rechazar las solicitudes del personal', 'event'],
+        'fleet' => ['Flotilla', 'Vehículos, combustible y mantenimientos', 'car'],
+        'fleet.phones' => ['Códigos de los teléfonos', 'Desbloqueo por 30 minutos y liberar el teléfono (Kamsys MDM)', 'key'],
+    ];
+
+    /** @return list<array{to:string,title:string,subtitle:string,icon:string}> */
+    public static function manageFor(User $user): array
+    {
+        $out = [];
+        foreach (self::MANAGE as $to => [$title, $sub, $icon]) {
+            if (self::allowed($user, self::PAGES[$to])) {
+                $out[] = ['to' => $to, 'title' => $title, 'subtitle' => $sub, 'icon' => $icon];
+            }
+        }
+
+        return $out;
+    }
 
     private static function allowed(User $user, array $page): bool
     {
         foreach ($page[1] as $perm) {
-            if ($user->hasPermission($perm)) {
+            if ($perm === 'superuser' ? $user->isSuperuser() : $user->hasPermission($perm)) {
                 return true;
             }
         }

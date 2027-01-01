@@ -41,7 +41,7 @@ class FaceLoginController extends Controller
         $data = $request->validate([
             'username' => ['required', 'string', 'max:190'],
             'challenge' => ['required', 'string', 'size:40'],
-            'frames' => ['required', 'array', 'size:3'],
+            'frames' => ['required', 'array', 'min:1', 'max:3'], // 2.54 · modo rápido: 1 foto; con poses: 3
             'frames.*' => ['required', 'file', 'image', 'max:4096'],
         ]);
         $identifier = Str::lower(preg_replace('/\s+/u', '', $data['username']));

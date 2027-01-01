@@ -500,6 +500,10 @@
             } else {
                 L.polyline(c.c, { color: '#3d6fb6', weight: 2, opacity: 0.65, interactive: false }).addTo(cableLayer);
             }
+            if (cfg.register) {   // 2.53 · franja invisible para el clic derecho sobre la fibra
+                L.polyline(c.c, { color: '#000', weight: 12, opacity: 0, interactive: true }).bindTooltip(esc((c.code || ('Tramo ' + c.id)) + (c.fibers ? ' · ' + c.fibers + ' hilos' : '') + ' · clic derecho: propiedades'), { sticky: true })
+                    .on('contextmenu', function (e) { L.DomEvent.stop(e); openEdit(cableItem(c)); }).addTo(cableLayer);
+            }
         });
     }
     function napState(it) {
@@ -535,6 +539,7 @@
             map.on('zoomend', drawCables);
             netLayer = L.featureGroup().addTo(map);
             routeLayer = L.featureGroup().addTo(map);
+            editTools();   // 2.53
         }
         netLayer.clearLayers();
         var bounds = [];
@@ -556,6 +561,7 @@
         });
         drawCables();
         var SYM = window.FtthSymbols;
+        shownPoints = list;
         list.forEach(function (it) {
             var m, sym = SYM && (it.t === 'nap' || it.t === 'mufa' || it.t === 'splitter' || it.t === 'distribucion')
                 ? SYM.icon(it.t, it.t === 'nap' ? napState(it) : null, false, it.hn) : null;
@@ -574,6 +580,7 @@
             }
             m.bindTooltip(esc((TSHORT[it.t] || '') + ' · ' + (it.code || it.name || it.id)));
             m.on('click', function () { select(it); });
+            wireEdit(m, it);   // 2.53 · arrastrar, conectar y clic derecho
             m.addTo(netLayer);
             bounds.push(L.latLngBounds([[it.lat, it.lng], [it.lat, it.lng]]));
         });
@@ -661,8 +668,15 @@
         h += '<div><label>Código</label><input id="m-code" value="' + esc(f.code) + '" maxlength="80"' + dis + ' style="text-transform:uppercase"></div>';
         h += '<div><label>Nombre</label><input id="m-name" value="' + esc(f.name) + '" maxlength="190"' + dis + '></div>';
         h += '<div><label>Estado</label><select id="m-status"' + dis + '>' + opts(cfg.statuses, f.status || 'active') + '</select></div>';
+        if (it.t === 'cable') {   // 2.53 · propiedades de la fibra
+            h += '<div><label>Tipo de cable</label><select id="m-cable_type"' + dis + '><option value="">—</option>' + opts(cfg.cableTypes || {}, f.cable_type || '') + '</select></div>';
+            h += '<div><label>Hilos</label><input id="m-fiber_count" type="number" min="1" max="864" value="' + esc(f.fiber_count) + '"' + dis + '></div>';
+            h += '<div><label>Nivel de red</label><select id="m-network_level"' + dis + '><option value="">—</option>' + opts(cfg.levels || {}, f.network_level || '') + '</select></div>';
+            h += '<div><label>Reserva (m)</label><input id="m-slack_m" type="number" min="0" max="5000" value="' + esc(f.slack_m) + '"' + dis + '></div>';
+        } else {
         h += '<div><label>Pertenece a / conectado a</label><select id="m-parent"' + dis + '><option value="">(automático por las fibras)</option>' +
             parents.map(function (p) { return '<option value="' + p.eid + '"' + (Number(f.parent_id) === p.eid ? ' selected' : '') + '>' + esc(TSHORT[p.t] + ' · ' + p.label) + '</option>'; }).join('') + '</select></div>';
+        }
         if (['nap', 'olt', 'odf', 'distribucion', 'splitter', 'equipo'].indexOf(it.t) >= 0) {
             h += '<div><label>Puertos</label><input id="m-total_ports" type="number" min="0" max="4096" value="' + esc(f.total_ports) + '"' + dis + '></div>';
             h += '<div><label>Splitter</label><input id="m-splitter" maxlength="40" placeholder="1x16" value="' + esc(f.splitter) + '"' + dis + '></div>';
@@ -681,15 +695,140 @@
         if (ro) { return; }
         $('m-save').onclick = function () {
             var b = this, body = {};
-            ['code', 'name', 'status', 'splitter', 'brand', 'model', 'address', 'notes'].forEach(function (k) { if ($('m-' + k)) { body[k] = $('m-' + k).value.trim() || null; } });
-            ['total_ports', 'splice_capacity'].forEach(function (k) { if ($('m-' + k)) { var v = $('m-' + k).value.trim(); body[k] = v === '' ? null : Number(v); } });
-            body.parent_id = $('m-parent').value ? Number($('m-parent').value) : null;
+            ['code', 'name', 'status', 'splitter', 'brand', 'model', 'address', 'notes', 'cable_type', 'network_level'].forEach(function (k) { if ($('m-' + k)) { body[k] = $('m-' + k).value.trim() || null; } });
+            ['total_ports', 'splice_capacity', 'fiber_count', 'slack_m'].forEach(function (k) { if ($('m-' + k)) { var v = $('m-' + k).value.trim(); body[k] = v === '' ? null : Number(v); } });
+            if ($('m-parent')) { body.parent_id = $('m-parent').value ? Number($('m-parent').value) : null; }
             b.disabled = true; b.textContent = 'Guardando…';
             fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': cfg.csrf }, body: JSON.stringify(body) })
                 .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { throw new Error(j.errors ? Object.keys(j.errors).map(function (k) { return j.errors[k][0]; }).join(' ') : (j.message || 'No se pudo guardar.')); } return j; }); })
                 .then(function (j) { closeModal(); toast(j.message || 'Guardado.'); var keepId = it.id; return load().then(function () { selected = byId[keepId] || selected; refresh(true); kpis(); }); })
                 .catch(function (e) { b.disabled = false; b.textContent = 'Guardar'; toast(e.message, true); });
         };
+    }
+
+
+    /* ================= 2.53 · editar en el mapa: arrastrar, conectar con el mouse, clic derecho y pantalla completa ================= */
+    var editMode = '', gesture = null, tempLine = null, shownPoints = [];
+    function urlFor(eid, suffix) { return cfg.urls.element.replace(/\/0$/, '/' + eid) + (suffix || ''); }
+    function sendJson(url, method, body) {
+        return fetch(url, { method: method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': cfg.csrf }, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { throw new Error(j.errors ? Object.keys(j.errors).map(function (k) { return j.errors[k][0]; }).join(' ') : (j.message || 'No se pudo guardar.')); } return j; }); });
+    }
+    function reloadKeep() { var keepId = selected && selected.id; return load().then(function () { selected = (keepId && byId[keepId]) || selected; refresh(true); kpis(); }); }
+    function setEditMode(m) {
+        editMode = editMode === m ? '' : m;
+        document.querySelectorAll('.edtools [data-mode]').forEach(function (b) { b.classList.toggle('on', b.dataset.mode === editMode); });
+        if (map) { map.getContainer().classList.toggle('mode-move', editMode === 'move'); map.getContainer().classList.toggle('mode-connect', editMode === 'connect'); }
+        if (editMode === 'move') { toast('Mover: arrastre un elemento a su nueva ubicación. Las fibras que llegan a él lo siguen.'); }
+        if (editMode === 'connect') { toast('Conectar: presione sobre un elemento y suelte sobre otro para unirlos con una fibra.'); }
+    }
+    function wireEdit(m, it) {
+        if (!cfg.register) { return; }
+        m.on('contextmenu', function (e) { L.DomEvent.stop(e); select(it); openEdit(it); });
+        m.on('mousedown', function (e) {
+            if (!editMode || e.originalEvent.button !== 0) { return; }
+            L.DomEvent.stop(e);
+            map.dragging.disable();
+            gesture = { m: m, it: it, start: L.latLng(it.lat, it.lng), moved: false };
+            if (editMode === 'connect') {
+                tempLine = L.polyline([gesture.start, gesture.start], { color: '#ff6d00', weight: 3, dashArray: '6 6', interactive: false }).addTo(map);
+            }
+        });
+    }
+    function nearestPoint(latlng, except) {
+        var p = map.latLngToContainerPoint(latlng), best = null, bd = 28;
+        shownPoints.forEach(function (it) {
+            if (except && it.eid === except.eid) { return; }
+            var d = p.distanceTo(map.latLngToContainerPoint([it.lat, it.lng]));
+            if (d < bd) { bd = d; best = it; }
+        });
+        return best;
+    }
+    function onMapMove(ev) {
+        if (!gesture) { return; }
+        if (editMode === 'move') { gesture.m.setLatLng(ev.latlng); gesture.moved = true; }
+        if (editMode === 'connect' && tempLine) {
+            var t = nearestPoint(ev.latlng, gesture.it);
+            tempLine.setLatLngs([gesture.start, t ? [t.lat, t.lng] : ev.latlng]);
+        }
+    }
+    document.addEventListener('mouseup', function (ev) {
+        if (!gesture || !map) { return; }
+        var g = gesture, ll = map.mouseEventToLatLng(ev);
+        gesture = null;
+        map.dragging.enable();
+        if (tempLine) { map.removeLayer(tempLine); tempLine = null; }
+        if (editMode === 'move' && g.moved) {
+            var ok = window.confirm('¿Mover ' + (g.it.code || g.it.label) + ' aquí?');
+            if (!ok) { g.m.setLatLng(g.start); return; }
+            sendJson(urlFor(g.it.eid, '/mover'), 'PUT', { latitude: Number(ll.lat.toFixed(7)), longitude: Number(ll.lng.toFixed(7)) })
+                .then(function (j) { toast(j.message || 'Movido.'); return reloadKeep(); })
+                .catch(function (e) { g.m.setLatLng(g.start); toast(e.message, true); });
+        } else if (editMode === 'connect') {
+            var target = nearestPoint(ll, g.it);
+            if (target) { connectDialog(g.it, target); } else { toast('Suelte sobre otro elemento para conectarlos.', true); }
+        }
+    });
+    function connectDialog(a, b) {
+        if (!cfg.urls.connect) { toast('No tiene permiso para editar la red.', true); return; }
+        var h = '<p>Nueva fibra de <b>' + esc(TSHORT[a.t] + ' ' + (a.code || a.label)) + '</b> a <b>' + esc(TSHORT[b.t] + ' ' + (b.code || b.label)) + '</b>, en línea recta. La ruta por los postes se puede ajustar después en el Mapa de red.</p>';
+        h += '<div class="f"><div><label>Código</label><input id="c-code" maxlength="80" style="text-transform:uppercase"></div>';
+        h += '<div><label>Nombre</label><input id="c-name" maxlength="190"></div>';
+        h += '<div><label>Tipo de cable</label><select id="c-cable_type"><option value="">—</option>' + opts(cfg.cableTypes || {}, '') + '</select></div>';
+        h += '<div><label>Hilos</label><input id="c-fiber_count" type="number" min="1" max="864" placeholder="12"></div>';
+        h += '<div><label>Nivel de red</label><select id="c-network_level"><option value="">—</option>' + opts(cfg.levels || {}, '') + '</select></div></div>';
+        h += '<div class="acts" style="display:flex;gap:8px;margin-top:12px"><button class="btn pri" id="c-save">Conectar</button></div>';
+        modal('Conectar con una fibra', h);
+        $('c-save').onclick = function () {
+            var btn = this, body = { from_id: a.eid, to_id: b.eid };
+            ['code', 'name', 'cable_type', 'network_level'].forEach(function (k) { var v = $('c-' + k).value.trim(); if (v) { body[k] = v; } });
+            if ($('c-fiber_count').value) { body.fiber_count = Number($('c-fiber_count').value); }
+            btn.disabled = true; btn.textContent = 'Conectando…';
+            sendJson(cfg.urls.connect, 'POST', body).then(function (j) { closeModal(); toast(j.message || 'Conectado.'); return reloadKeep(); })
+                .catch(function (e) { btn.disabled = false; btn.textContent = 'Conectar'; toast(e.message, true); });
+        };
+    }
+    function cableItem(c) { return { k: 'e', eid: c.id, id: 'cable-' + c.id, t: 'cable', code: c.code, label: c.code || ('Tramo ' + c.id), rank: 99 }; }
+    function toggleFull(el) {
+        if (document.fullscreenElement) { document.exitFullscreen(); return; }
+        if (el.classList.contains('fs')) { el.classList.remove('fs'); fullChanged(); return; }
+        if (el.requestFullscreen) { el.requestFullscreen().catch(function () { el.classList.add('fs'); fullChanged(); }); } else { el.classList.add('fs'); fullChanged(); }
+    }
+    function fullChanged() {
+        var on = !!document.fullscreenElement || !!document.querySelector('.fs');
+        document.querySelectorAll('[data-full]').forEach(function (b) { b.textContent = on ? '🗗' : '⛶'; b.title = on ? 'Salir de pantalla completa' : 'Pantalla completa'; });
+        if (map) { setTimeout(function () { map.invalidateSize(); }, 80); }
+    }
+    document.addEventListener('fullscreenchange', fullChanged);
+    document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && document.querySelector('.fs')) { document.querySelector('.fs').classList.remove('fs'); fullChanged(); } });
+    if ($('fullbtn')) { $('fullbtn').onclick = function () { toggleFull(document.documentElement); }; }
+    // clic derecho sobre un elemento del esquema (Resumen) → propiedades
+    document.addEventListener('contextmenu', function (ev) {
+        var n = ev.target.closest && ev.target.closest('#rows [data-id]');
+        if (!n || n.dataset.cli || !cfg.register) { return; }
+        var it = byId[n.dataset.id];
+        if (!it || it.k !== 'e') { return; }
+        ev.preventDefault();
+        select(it);
+        openEdit(it);
+    });
+    function editTools() {
+        var C = L.Control.extend({ options: { position: 'topleft' }, onAdd: function () {
+            var d = L.DomUtil.create('div', 'edtools leaflet-bar');
+            d.innerHTML = (cfg.register ? '<button type="button" data-mode="move" title="Mover elementos arrastrando">✥ Mover</button>' +
+                '<button type="button" data-mode="connect" title="Conectar dos elementos con una fibra">🔗 Conectar</button>' : '') +
+                '<button type="button" data-full title="Pantalla completa">⛶</button>';
+            L.DomEvent.disableClickPropagation(d);
+            d.addEventListener('click', function (ev) {
+                var b = ev.target.closest('button');
+                if (!b) { return; }
+                if (b.dataset.mode) { setEditMode(b.dataset.mode); }
+                if (b.hasAttribute('data-full')) { toggleFull($('p-map')); }
+            });
+            return d;
+        } });
+        new C().addTo(map);
+        map.on('mousemove', onMapMove);
     }
 
     /* ================= exportar ================= */

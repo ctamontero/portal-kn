@@ -32,6 +32,7 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
     Route::middleware(['device', 'throttle:240,1'])->group(function () {
         $c = \App\Http\Controllers\Mobile\MobileApiController::class;
         Route::post('/logout', [$c, 'logout'])->name('logout');
+        Route::post('/fleet/mdm', [\App\Http\Controllers\Fleet\FleetPhoneController::class, 'report'])->middleware('throttle:20,1,fleet-mdm')->name('fleet.mdm');   // 2.55
         Route::get('/me', [$c, 'me'])->name('me');
         // 2.25 · enlace de un solo uso para abrir el registro de la red (o la documentación) dentro de la app
         Route::post('/web-session', [\App\Http\Controllers\Mobile\MobileWebLoginController::class, 'link'])->middleware('throttle:20,1,app-web-session')->name('web-session');
@@ -41,6 +42,9 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
         Route::post('/orders/{order}/steps', [$c, 'step'])->whereNumber('order')->name('step');
         Route::post('/orders/{order}/evidence', [$c, 'evidence'])->whereNumber('order')->name('evidence');
         Route::post('/orders/{order}/signature', [$c, 'signature'])->whereNumber('order')->name('signature');
+        Route::get('/orders/{order}/document', [$c, 'document'])->whereNumber('order')->name('document');   // 2.52
+        Route::put('/orders/{order}/document', [$c, 'saveDocument'])->whereNumber('order')->name('document.save');
+        Route::get('/orders/{order}/document.pdf', [$c, 'documentPdf'])->whereNumber('order')->name('document.pdf');
         Route::get('/orders/{order}/nap-check', [$c, 'napCheck'])->whereNumber('order')->name('nap-check');
         Route::post('/orders/{order}/nap-check', [$c, 'saveNapCheck'])->whereNumber('order')->name('nap-check.save');
         Route::get('/orders/{order}/evidence/{evidence}', [$c, 'evidenceFile'])->whereNumber('order')->whereNumber('evidence')->name('evidence.file');

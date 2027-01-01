@@ -114,7 +114,7 @@ class MobileApiController extends Controller
         $data = $request->validate([
             'username' => ['required', 'string', 'max:190'],
             'challenge' => ['required', 'string', 'size:40'],
-            'frames' => ['required', 'array', 'size:3'],
+            'frames' => ['required', 'array', 'min:1', 'max:3'], // 2.54 · modo rápido: 1 foto; con poses: 3
             'frames.*' => ['required', 'file', 'image', 'max:4096'],
             'device_name' => ['required', 'string', 'max:120'],
             'app_version' => ['nullable', 'string', 'max:30'],
@@ -335,6 +335,37 @@ class MobileApiController extends Controller
         return response()->json(['data' => $this->summary($order->fresh('type'))]);
     }
 
+    /** 2.52 · Datos del contrato u hoja de servicio para el formulario de la app (lo que trae la orden + lo guardado). */
+    public function document(Request $request, WorkOrder $order, \App\Domain\Orders\ServiceDocuments $docs): JsonResponse
+    {
+        $this->assertMine($request, $order);
+
+        return response()->json(['data' => $docs->draft($order)]);
+    }
+
+    public function saveDocument(Request $request, WorkOrder $order, \App\Domain\Orders\ServiceDocuments $docs): JsonResponse
+    {
+        $this->assertMine($request, $order);
+        try {
+            $docs->save($request->user(), $order, $request->all());
+        } catch (AccessControlException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $docs->draft($order->fresh())]);
+    }
+
+    /** El PDF para mostrárselo al cliente antes de firmar (contrato, resumen u hoja de servicio). */
+    public function documentPdf(Request $request, WorkOrder $order, \App\Domain\Orders\ServiceDocuments $docs): \Illuminate\Http\Response
+    {
+        $this->assertMine($request, $order);
+        $doc = $docs->pdf($order, (string) $request->query('doc', 'contract'));
+
+        return response($doc['pdf'], 200, ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="'.$doc['name'].'"']);
+    }
+
+    private ?bool $requireDocs = null;
+
     private ?\App\Domain\Orders\OrderClock $clock = null;
 
     private function clock(): \App\Domain\Orders\OrderClock
@@ -502,6 +533,9 @@ class MobileApiController extends Controller
             'ftth' => $user->hasPermission('ftth.view') || $user->hasPermission('ftth.report'),
             'ftth_report' => $user->hasPermission('ftth.report'),   // 2.38 · reporte FTTH del técnico
             'chat' => $user->hasPermission('chat.use'),   // 2.42 · KN Chat
+            // 2.55 · opciones de gestión (pestaña «Gestión» en la app) según los permisos; superusuarios y administradores con privilegios
+            'manage' => \App\Http\Controllers\Mobile\MobileWebLoginController::manageFor($user),
+            'admin' => $user->isSuperuser() || $user->hasRole('administrador'),
             'chat_unread' => $user->hasPermission('chat.use') ? app(\App\Domain\Chat\ChatService::class)->unreadTotal($user) : 0,
             // 2.13 · técnico de campo (órdenes y rastreo); el resto entra solo al autoservicio
             'field' => $user->isFieldTechnician(),
@@ -509,8 +543,9 @@ class MobileApiController extends Controller
             'must_change_password' => (bool) $user->must_change_password,
             // 2.25 · registro y documentación de la red FTTH (se abren dentro de la app)
             // 2.28 · «view» y «register» las usa la app 1.11 (Documentación / Registrar): ahora solo para la gerencia.
-            'ftth_network' => ['view' => $user->hasPermission('ftth.dashboard'), 'register' => $user->hasPermission('ftth.dashboard'),
-                'dashboard' => $user->hasPermission('ftth.dashboard'), 'map' => $user->hasPermission('ftth.view'),
+            // 2.53 · el Dashboard de Documentación de la Red, solo para superusuarios
+            'ftth_network' => ['view' => $user->isSuperuser(), 'register' => $user->isSuperuser(),
+                'dashboard' => $user->isSuperuser(), 'map' => $user->hasPermission('ftth.view'),
                 'survey' => $user->hasPermission('ftth.survey'), 'surveys' => $user->hasPermission('ftth.view') || $user->hasPermission('ftth.survey')],
             'config' => [
                 'server_time' => now()->toIso8601String(),
@@ -549,6 +584,10 @@ class MobileApiController extends Controller
             'unstarted' => $o->status === 'assigned' && $this->clock()->isUnstarted($o),
             'en_route_at' => $o->en_route_at?->toIso8601String(),
             'requires_signature' => $o->needsSignature(), 'signature' => $o->signatureState(),
+            // 2.52 · contrato (instalación) u hoja de servicio (soporte) que se llena antes de la firma
+            'document' => ['kind' => \App\Domain\Orders\ServiceDocuments::kindFor($o), 'number' => $o->document?->number,
+                'complete' => $o->document ? \App\Domain\Orders\ServiceDocuments::isComplete($o->document->kind, $o->document->data) : false,
+                'required' => $this->requireDocs ??= (bool) \App\Models\CompanySetting::current()->require_documents],
             'signer_name' => $o->signer_name, 'client_absent_reason' => $o->client_absent_reason,
             'step_at' => ($o->step_at ?? $o->assigned_at)?->toIso8601String(),
             'evidence_count' => $o->evidence()->count(),

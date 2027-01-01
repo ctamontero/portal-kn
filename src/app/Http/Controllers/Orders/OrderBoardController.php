@@ -67,6 +67,8 @@ class OrderBoardController extends Controller
                     'ago' => (int) floor($loc->recorded_at->diffInMinutes(now())), 'at' => $loc->recorded_at->format('h:i A'),
                     'order_id' => $current['id'] ?? null, 'order_code' => $current['code'] ?? null, 'state' => $current['status'] ?? 'libre',
                     'overdue' => (bool) ($current['overdue'] ?? false),
+                    // 2.55 · teléfono (flota) que usa y su recorrido de hoy en vivo
+                    'fleet' => $e->fleet_label, 'route_url' => route('people.employees.route', [$e, 'vivo' => 1]),
                 ];
             }
         }

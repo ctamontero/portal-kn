@@ -13,6 +13,10 @@ use App\Http\Controllers\People\MyProfileController;
 use App\Http\Controllers\Tracking\LocationController;
 use Illuminate\Support\Facades\Route;
 
+// 2.55 · mosaicos del mapa por el portal (teléfonos sin salida directa a Internet)
+Route::get('/mapa/mosaico/{layer}/{z}/{x}/{y}', \App\Http\Controllers\MapTileController::class)
+    ->whereIn('layer', ['calles', 'satelite'])->whereNumber(['z', 'x', 'y'])->middleware('throttle:900,1,map-tiles')->name('map.tile');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
@@ -166,6 +170,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/flotilla/archivo/{kind}/{id}/{n?}', [\App\Http\Controllers\Fleet\FleetController::class, 'file'])
         ->whereIn('kind', ['combustible', 'mantenimiento', 'documento', 'inspeccion'])->whereNumber('id')->whereNumber('n')->name('fleet.file');
     Route::prefix('flotilla')->name('fleet.')->group(function () {
+        // 2.55 · teléfonos de la flota (Kamsys MDM) y sus códigos de desbloqueo: solo superusuarios
+        Route::middleware('superuser')->group(function () {
+            Route::get('/telefonos', [\App\Http\Controllers\Fleet\FleetPhoneController::class, 'index'])->name('phones');
+            Route::delete('/telefonos/{phone}', [\App\Http\Controllers\Fleet\FleetPhoneController::class, 'destroy'])->whereNumber('phone')->name('phones.destroy');
+        });
         $f = \App\Http\Controllers\Fleet\FleetController::class;
         $x = \App\Http\Controllers\Fleet\FleetExpenseController::class;
         Route::middleware('permission:fleet.view')->group(function () use ($f, $x) {
@@ -318,13 +327,13 @@ Route::middleware(['auth', 'active'])->group(function () {
         });
         // 2.27 · Dashboard FTTH (documentación + registro en la red)
         $d = \App\Http\Controllers\Ftth\FtthDashboardController::class;
-        // 2.28 · solo superusuarios y gerencia (ftth.dashboard); los técnicos usan Mapa FTTH y el mapeo
-        Route::middleware('permission:ftth.dashboard')->group(function () use ($d) {
+        // 2.28 · solo superusuarios y gerencia (ftth.dashboard); 2.53 · solo superusuarios
+        Route::middleware(['permission:ftth.dashboard', 'superuser'])->group(function () use ($d) {
             Route::get('/dashboard', [$d, 'index'])->name('dashboard');
             Route::get('/dashboard/datos', [$d, 'data'])->middleware('throttle:60,1,ftth-dashboard')->name('dashboard.data');
         });
         // 2.25 · documentación de la red (2.27: la portada es el Dashboard FTTH; 2.28: solo gerencia)
-        Route::middleware('permission:ftth.dashboard')->group(function () use ($n) {
+        Route::middleware(['permission:ftth.dashboard', 'superuser'])->group(function () use ($n) {
             Route::get('/documentacion', fn () => redirect()->route('ftth.dashboard'))->name('docs');
             Route::get('/documentacion/despliegues', [$n, 'docs'])->name('docs.manage');
             Route::get('/documentacion/{project}', [$n, 'project'])->where('project', 'red|[0-9]+')->name('docs.project');
@@ -341,6 +350,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/registrar/elementos/{element}', [$n, 'element'])->whereNumber('element')->name('register.element');
             Route::put('/registrar/elementos/{element}', [$n, 'updateElement'])->whereNumber('element')->name('register.update');
             Route::put('/registrar/elementos/{element}/mover', [$n, 'moveElement'])->whereNumber('element')->name('register.move');
+            Route::post('/registrar/conectar', [$n, 'connect'])->middleware('throttle:120,1,ftth-register')->name('register.connect');   // 2.53
             Route::delete('/registrar/elementos/{element}', [$n, 'destroyElement'])->whereNumber('element')->name('register.destroy');
             Route::post('/elementos/{element}/fotos', [$n, 'storePhoto'])->whereNumber('element')->middleware('throttle:60,1,ftth-photo')->name('photos.store');
         });
@@ -521,6 +531,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/empleados/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
             Route::put('/empleados/{employee}/estado', [EmployeeController::class, 'status'])->name('employees.status');
             Route::post('/empleados/enlazar-sicf', [EmployeeController::class, 'linkSicf'])->name('employees.sicf-link');
+            // 2.56 · importar empleados del SICF (y crear sus usuarios)
+            Route::get('/empleados/importar-sicf', [\App\Http\Controllers\People\SicfImportController::class, 'index'])->name('employees.sicf-import');
+            Route::post('/empleados/importar-sicf', [\App\Http\Controllers\People\SicfImportController::class, 'store'])->name('employees.sicf-import.store');
             Route::post('/empleados/{employee}/enlazar-sicf', [EmployeeController::class, 'linkSicfOne'])->name('employees.sicf-link-one');
             Route::delete('/empleados/{employee}/pin', [EmployeeController::class, 'clearPin'])->name('employees.pin.clear');
             Route::put('/empleados/{employee}/usuario', [EmployeeController::class, 'linkUser'])->middleware('permission:users.manage')->name('employees.user');
@@ -550,6 +563,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/brigadas', [\App\Http\Controllers\Orders\BrigadeController::class, 'save'])->name('brigades.save');
             Route::post('/brigadas/copiar', [\App\Http\Controllers\Orders\BrigadeController::class, 'copy'])->name('brigades.copy');
         });
+        Route::get('/clientes/{nic}/documentos', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'client'])
+            ->where('nic', '[A-Za-z0-9._-]{1,60}')->middleware('permission:orders.view')->name('client-documents');   // 2.52
         Route::middleware('permission:orders.view|orders.own')->where(['order' => '[0-9]+'])->group(function () {
             Route::get('/{order}', [WorkOrderController::class, 'show'])->name('show');
             Route::get('/{order}/evidencias/{evidence}', [WorkOrderController::class, 'downloadEvidence'])->whereNumber('evidence')->name('evidence.show');
@@ -565,6 +580,11 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/{order}/cliente-ausente', [WorkOrderController::class, 'clientAbsent'])->name('client-absent');
             Route::get('/{order}/firma', [WorkOrderController::class, 'signatureImage'])->name('signature.show');
             Route::get('/{order}/constancia', [WorkOrderController::class, 'receipt'])->name('receipt');
+            // 2.52 · contrato (instalación) u hoja de servicio técnico (soporte)
+            Route::get('/{order}/documento', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'edit'])->name('document');
+            Route::put('/{order}/documento', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'update'])->name('document.update');
+            Route::get('/{order}/documento.pdf', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'pdf'])->name('document.pdf');
+            Route::post('/{order}/documento/enviar', [\App\Http\Controllers\Orders\ServiceDocumentController::class, 'send'])->name('document.send');
             // 2.10 · NAP y puerto del cliente
             Route::put('/{order}/ftth', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'connect'])->name('ftth.connect');
             Route::put('/{order}/ftth/liberar', [\App\Http\Controllers\Ftth\OrderFtthController::class, 'release'])->name('ftth.release');
@@ -608,6 +628,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::middleware('permission:integrations.manage')->group(function () {
             Route::get('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'orders'])->name('settings.orders');
             Route::put('/configuraciones/ordenes', [\App\Http\Controllers\Admin\SettingsController::class, 'updateOrders'])->name('settings.orders.update');
+            // 2.52 · datos de la empresa para contratos y hojas de servicio, y catálogo de planes
+            Route::get('/configuraciones/empresa', [\App\Http\Controllers\Admin\SettingsController::class, 'company'])->name('settings.company');
+            Route::put('/configuraciones/empresa', [\App\Http\Controllers\Admin\SettingsController::class, 'updateCompany'])->name('settings.company.update');
         });
         Route::middleware('permission:users.view')->group(function () {
             Route::get('/usuarios', [UserController::class, 'index'])->name('users.index');
@@ -622,6 +645,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/usuarios/{user}/cuenta', [UserController::class, 'account'])->name('users.account');
             Route::put('/usuarios/{user}/clave', [UserController::class, 'setPassword'])->name('users.set-password');
             Route::delete('/usuarios/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+            // 2.56 · eliminar desde la raíz (solo superusuario, doble confirmación)
+            Route::get('/usuarios/{user}/eliminar-raiz', [\App\Http\Controllers\Admin\UserPurgeController::class, 'show'])->middleware('superuser')->name('users.purge');
+            Route::delete('/usuarios/{user}/eliminar-raiz', [\App\Http\Controllers\Admin\UserPurgeController::class, 'destroy'])->middleware('superuser')->name('users.purge.destroy');
         });
         Route::put('/usuarios/{user}/contrasena', [UserController::class, 'resetPassword'])->middleware('permission:users.reset_password')->name('users.password');
         Route::middleware('permission:users.access')->group(function () {

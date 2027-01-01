@@ -16,6 +16,7 @@
 @endif
 @if ($user->isDeleted())
     <div class="alert bad">Usuario eliminado el {{ $user->deleted_at->format('d/m/Y H:i') }} (era «{{ $user->deleted_username }}»). Se conserva solo por su historial; no tiene acceso.</div>
+    @if ($me->isSuperuser())<p class="small"><a class="btn ghost sm" href="{{ route('admin.users.purge', $user) }}">Eliminar desde la raíz…</a> (borra también su historial)</p>@endif
 @endif
 @if ($me->isSuperuser() && ! $user->isDeleted())
 <details class="card" @if ($errors->hasAny(['username', 'password', 'confirm', 'employee_id'])) open @endif>
@@ -56,6 +57,7 @@
                     @error('confirm')<div class="small" style="color:var(--bad)">{{ $message }}</div>@enderror</div>
                 <button class="btn danger" type="submit">Eliminar usuario</button>
             </form>
+            <p class="small" style="margin-top:10px">¿Debe desaparecer todo, no solo el acceso? <a class="btn ghost sm" href="{{ route('admin.users.purge', $user) }}">Eliminar desde la raíz…</a></p>
             @endunless
         </div>
     </div>

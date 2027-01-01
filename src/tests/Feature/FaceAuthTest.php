@@ -42,6 +42,8 @@ class FaceAuthTest extends TestCase
         Storage::fake('local');
         $this->engine = new QueueFaceEngine;
         $this->app->instance(FaceEngine::class, $this->engine);
+        // Estas pruebas son del modo con 3 poses; el modo rápido (2.54) tiene la suya.
+        config(['portalkn.face.mode' => 'poses']);
     }
 
     /** Vector unitario de 128 números para una «persona»; $noise lo cambia un poco (otra foto de la misma persona). */
@@ -218,4 +220,28 @@ class FaceAuthTest extends TestCase
         $this->assertDatabaseCount('face_profiles', 0);
         Storage::disk('local')->assertMissing($path);
     }
+    public function test_quick_mode_one_front_photo_enters_fast_and_another_face_fails(): void
+    {
+        [$user] = $this->enrolled();
+        config(['portalkn.face.mode' => 'rapido']);
+        $ch = $this->postJson(route('login.face.challenge'), ['username' => $user->username])->assertOk()
+            ->assertJsonPath('mode', 'rapido')->assertJsonCount(1, 'poses')->json();
+        $this->assertSame('frente', $ch['poses'][0]['pose']);
+
+        // Otra cara: no entra y cuenta como intento fallido.
+        $this->engine->queue = [$this->frame(8, 0.02)];
+        $this->post(route('login.face.attempt'), ['username' => $user->username, 'challenge' => $ch['challenge'], 'frames' => $this->photos(1)], ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonPath('message', 'El rostro no coincide con el registrado.');
+        $this->assertGuest();
+        $this->assertSame(1, $user->faceProfile()->first()->failures);
+
+        // La persona registrada, de frente: una sola foto basta.
+        $ch = $this->postJson(route('login.face.challenge'), ['username' => $user->username])->assertOk()->json();
+        $this->engine->queue = [$this->frame(7, 0.03)];
+        $this->post(route('login.face.attempt'), ['username' => $user->username, 'challenge' => $ch['challenge'], 'frames' => $this->photos(1)], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('ok', true);
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(0, $user->faceProfile()->first()->failures);
+    }
+
 }

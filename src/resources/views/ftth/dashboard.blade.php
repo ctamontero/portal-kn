@@ -174,6 +174,17 @@
     /* cobertura */
     .cov { display: flex; flex: 1; min-height: 280px; gap: 0; }
     #covmap { flex: 1; min-width: 0; min-height: 280px; background: #eef1f4; }
+    /* 2.53 · edición en el mapa y pantalla completa */
+    .edtools { display: flex; flex-direction: column; background: #fff; }
+    .edtools button { border: 0; border-bottom: 1px solid #ccc; background: #fff; padding: 6px 9px; font: 600 12px Inter, Arial, sans-serif; cursor: pointer; text-align: left; color: #0c1f44; }
+    .edtools button:last-child { border-bottom: 0; text-align: center; font-size: 16px; }
+    .edtools button.on { background: #1e6fd9; color: #fff; }
+    #covmap.mode-move .leaflet-interactive, #covmap.mode-move .leaflet-marker-icon { cursor: move; }
+    #covmap.mode-connect, #covmap.mode-connect .leaflet-interactive, #covmap.mode-connect .leaflet-marker-icon { cursor: crosshair; }
+    #p-map:fullscreen, #p-map.fs { background: #fff; padding: 10px; overflow: auto; }
+    #p-map.fs { position: fixed; inset: 0; z-index: 3000; }
+    #p-map:fullscreen #covmap, #p-map.fs #covmap { min-height: calc(100vh - 70px) !important; }
+    html.fs #main, html:fullscreen { overflow: auto; }
     .refs { width: 148px; flex: none; padding: 10px 10px; border-left: 1px solid #edf1f7; background: #fbfcfe; overflow: auto; }
     .refs h3 { margin: 0 0 8px; font-size: 13.5px; }
     .refs div { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 500; margin: 0 0 11px; line-height: 1.15; }
@@ -280,6 +291,7 @@
         <button id="burger" aria-label="Menú">☰</button>
         <span class="hico" id="hico"></span>
         <h1><span class="long">Dashboard de Documentación de la Red</span><span class="short">Dashboard FTTH</span></h1>
+        <button class="bell" id="fullbtn" data-full title="Pantalla completa">⛶</button>
         <button class="bell" id="bell" title="Pendientes"></button>
         <div class="user" id="user"></div>
     </header>

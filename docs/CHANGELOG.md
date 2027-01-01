@@ -628,3 +628,60 @@
   vuelva a ingresar y notifique a su supervisor inmediato.». Si vuelve a entrar y marca entrada después de esa hora, ya no se le
   cierra de nuevo ese día. Horas en el .env: `PORTALKN_AUTO_OUT_WEEKDAYS`, `PORTALKN_AUTO_OUT_SATURDAY`; `PORTALKN_AUTO_OUT=false` la apaga.
 - Migración: `users.logout_notice`, `users.logout_notice_at` y `device_tokens.revoke_reason`.
+
+## 2.52.0 · Contrato de servicio, resumen para el cliente y hoja de servicio técnico
+- **Instalaciones → contrato de servicio** (modelo revisado el 31/12/2026): 14 cláusulas, Anexo A (instalación y equipos en
+  comodato) y Anexo B (plan y tarifas), con los datos del cliente y del plan que trae la orden de DomISP, los de la empresa, la
+  fecha de instalación y la firma del cliente. Número CT-AAAA-NNNNN.
+- **Resumen del contrato** de una hoja para enviar al cliente por WhatsApp (API) o correo, junto con el contrato completo si se marca.
+- **Soportes y demás órdenes → hoja de servicio técnico**: falla, diagnóstico, trabajo realizado, mediciones, equipos cambiados,
+  resultado y firma. Número HS-AAAA-NNNNN. Cada orden queda con su documento al firmar, al marcar «cliente no presente» o al completar.
+- **Día de pago 1 o 15**: el 1 cubre del día 1 al fin de mes; el 15, del 15 al 14 del mes siguiente.
+- **Configuraciones → Empresa y contratos**: razón social, RNC, domicilio, representante, contactos, horario de soporte, costos
+  (instalación, reconexión, suspensión temporal, depósito), días de atraso, catálogo de planes (nombre | bajada | subida | precio) y la
+  opción de exigir el documento antes de la firma. Un documento firmado conserva los datos de la empresa de ese día.
+- **Documentos del cliente** (por NIC): todos sus contratos y hojas de servicio.
+- PDF con el logo y los colores de la empresa. API de la app: `GET/PUT /orders/{id}/document` y `GET /orders/{id}/document.pdf`.
+- Migración: `company_settings` y `work_order_documents`.
+
+## 2.53.0 · Historial de KN Chat y edición del Dashboard de la red
+- **KN Chat:** cuando la oficina cierra una orden o se cancela, su conversación pasa al **Historial** (solo lectura, sus mensajes
+  no cuentan como no leídos). La lista muestra solo las conversaciones activas; el botón «🗄 Historial» muestra las archivadas, en el
+  portal y en la app (Kamsys Agents 1.28). Si la orden se reactiva, la conversación vuelve a las activas. Al instalar, se archivan las
+  conversaciones de las órdenes que ya estaban cerradas o canceladas.
+- **Dashboard de Documentación de la Red: solo superusuarios**, en el portal (menú y páginas de documentación) y en la app.
+- **Editar en el mapa del dashboard:** «✥ Mover» para arrastrar elementos (las fibras que llegan a ellos los siguen); «🔗 Conectar»
+  para unir dos elementos con una fibra presionando sobre uno y soltando sobre otro; **clic derecho** sobre un elemento (en el mapa o
+  en el esquema) o sobre una fibra para editar sus propiedades; botón **⛶ pantalla completa / normal** en el mapa y en la cabecera.
+- Migración: `chat_conversations.archived_at`.
+
+## 2.56.0 · Importar empleados del SICF y eliminar usuarios desde la raíz (01/01/2027)
+
+- **Personal → Empleados → «Importar del SICF»**: consulta el SICF (solo lectura, la misma API firmada de los volantes) y lista a sus
+  empleados con su estado frente al portal (nuevo, ya hay ficha con esa cédula, ya enlazado, cédula repetida, sin cédula). Los marcados
+  quedan con su ficha enlazada y el código del SICF; si ya había ficha con la misma cédula se enlaza en vez de duplicarla. Opcionalmente
+  crea su usuario (nombre sugerido nombre.apellido, rol a elegir, contraseña temporal que debe cambiar al entrar). Las contraseñas se
+  muestran una sola vez y no van a la auditoría. Requiere `employees.manage` (y `users.manage` para crear usuarios); solo un superusuario
+  puede dar el rol de superusuario. El SICF no cambia en nada.
+- **Usuarios → «Eliminar desde la raíz…»** (solo superusuarios): borra para siempre la cuenta, la ficha de empleado (opcional) y todo lo que
+  depende de ellas según las llaves de la base (asistencia, ubicaciones, permisos, documentos, rostro, dispositivos, mensajes…), y sus
+  archivos del disco. Lo que es de la empresa y solo la menciona (órdenes, auditoría…) se conserva sin su nombre. Muestra antes qué tablas y
+  cuántos registros se tocan. Doble confirmación: escribir el nombre de usuario **y** la contraseña del superusuario (más la casilla y un
+  aviso final). Si tiene cierres de caja, aperturas de turno o brigadas a su nombre, no se permite (se usa «Eliminar usuario», que lo retira).
+  Sirve también para usuarios ya retirados. Queda una nota `users.purged` en la auditoría.
+
+## 2.55.0 · Superusuarios: KN Chat completo, gestión en la app y códigos de los teléfonos
+- **KN Chat**: los superusuarios entran solos (como «Administra») a toda conversación que se abre: directas, grupos y órdenes.
+  Las que ya existían los agregan al abrir su bandeja. Escriben en cualquier conversación, aun cerrada o en el historial.
+  En las directas, cada persona sigue viendo el nombre de la otra; el superusuario ve «Ana ↔ Juan».
+- **App (menú «Gestión»)**: `GET /me` trae `manage` con las opciones que cada usuario puede abrir según sus permisos
+  (Tablero en vivo, Personal, Asistencia de hoy, Permisos y vacaciones, Flotilla y, solo superusuarios, Códigos de los teléfonos),
+  y `admin` (superusuario o rol Administrador). Se abren dentro de la app con el enlace de un solo uso.
+- **Códigos de los teléfonos** (Flotilla → Códigos de los teléfonos, solo superusuarios): ID y flota de cada teléfono con
+  Kamsys MDM, quién lo usa y sus códigos de emergencia de la hora (salir del kiosco por 30 minutos y liberar el teléfono),
+  calculados igual que el MDM. Kamsys Agents 1.30 reporta el ID y el secreto (cifrado en la base) que le pasa Kamsys MDM 1.26.
+  Cada consulta queda en la auditoría.
+- **Mosaicos del mapa por el portal** (`/portal/mapa/mosaico/…`, con caché de 30 días) para los teléfonos sin salida directa
+  a Internet; los usa el mapa de Kamsys MDM Admin 1.3 cuando no cargan las calles de Esri.
+- **Tablero en vivo**: cada técnico muestra la flota que usa y el enlace «Recorrido de hoy en vivo»; el recorrido de hoy
+  se actualiza cada minuto (casilla «En vivo»).
