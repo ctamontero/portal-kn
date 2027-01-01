@@ -32,6 +32,7 @@ Route::prefix('mobile/v1')->name('mobile.')->middleware(\App\Http\Middleware\For
     Route::middleware(['device', 'throttle:240,1'])->group(function () {
         $c = \App\Http\Controllers\Mobile\MobileApiController::class;
         Route::post('/logout', [$c, 'logout'])->name('logout');
+        Route::post('/fleet/mdm', [\App\Http\Controllers\Fleet\FleetPhoneController::class, 'report'])->middleware('throttle:20,1,fleet-mdm')->name('fleet.mdm');   // 2.55
         Route::get('/me', [$c, 'me'])->name('me');
         // 2.25 · enlace de un solo uso para abrir el registro de la red (o la documentación) dentro de la app
         Route::post('/web-session', [\App\Http\Controllers\Mobile\MobileWebLoginController::class, 'link'])->middleware('throttle:20,1,app-web-session')->name('web-session');

@@ -43,6 +43,7 @@ class OrderChat
             }
             $this->chat->system($c, 'Conversación de la orden '.$order->code.' · '.trim(($order->client_name ?: $order->title).($order->type ? ' · '.$order->type->name : '')));
             $this->syncCrew($order, $c, false);
+            $this->chat->addSuperusers($c);   // 2.55 · los superusuarios entran a toda conversación que se abre
         }
 
         return $c;

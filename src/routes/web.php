@@ -166,6 +166,11 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/flotilla/archivo/{kind}/{id}/{n?}', [\App\Http\Controllers\Fleet\FleetController::class, 'file'])
         ->whereIn('kind', ['combustible', 'mantenimiento', 'documento', 'inspeccion'])->whereNumber('id')->whereNumber('n')->name('fleet.file');
     Route::prefix('flotilla')->name('fleet.')->group(function () {
+        // 2.55 · teléfonos de la flota (Kamsys MDM) y sus códigos de desbloqueo: solo superusuarios
+        Route::middleware('superuser')->group(function () {
+            Route::get('/telefonos', [\App\Http\Controllers\Fleet\FleetPhoneController::class, 'index'])->name('phones');
+            Route::delete('/telefonos/{phone}', [\App\Http\Controllers\Fleet\FleetPhoneController::class, 'destroy'])->whereNumber('phone')->name('phones.destroy');
+        });
         $f = \App\Http\Controllers\Fleet\FleetController::class;
         $x = \App\Http\Controllers\Fleet\FleetExpenseController::class;
         Route::middleware('permission:fleet.view')->group(function () use ($f, $x) {

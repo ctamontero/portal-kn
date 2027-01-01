@@ -74,9 +74,14 @@ class Conversation extends Model
     public function displayName(?User $viewer = null): string
     {
         if ($this->type === 'direct') {
-            $other = $this->participants->first(fn ($p) => $p->user_id !== $viewer?->id)?->user;
+            // 2.55 · los superusuarios también están en las directas: el nombre sale de las dos personas de la conversación
+            $pair = array_map('intval', explode('-', (string) $this->direct_key));
+            $names = $this->participants->filter(fn ($p) => in_array($p->user_id, $pair, true))->mapWithKeys(fn ($p) => [$p->user_id => $p->user?->name]);
+            if ($viewer && in_array($viewer->id, $pair, true)) {
+                return $names->first(fn ($n, $id) => $id !== $viewer->id) ?? 'Conversación directa';
+            }
 
-            return $other?->name ?? 'Conversación directa';
+            return $names->filter()->implode(' ↔ ') ?: 'Conversación directa';
         }
         if ($this->type === 'order') {
             $o = $this->workOrder;

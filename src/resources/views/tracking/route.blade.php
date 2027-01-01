@@ -61,4 +61,19 @@
 <script src="{{ asset('vendor/leaflet/leaflet.js') }}?v=1.9.4"></script>
 <script src="{{ asset('js/route-view.js') }}?v=2.15.0"></script>
 @endif
+{{-- 2.55 · recorrido de hoy en vivo: se actualiza cada minuto --}}
+@if ($to->isToday())
+<label class="small" style="display:flex;gap:6px;align-items:center;margin-top:10px;font-weight:400">
+    <input type="checkbox" id="rv-live" style="width:auto;margin:0" @checked(request()->boolean('vivo'))> En vivo: actualizar el recorrido cada minuto</label>
+<script>
+(function () {
+    var box = document.getElementById('rv-live');
+    setInterval(function () {
+        if (!box.checked || document.hidden) return;
+        var u = new URL(location.href); u.searchParams.set('vivo', '1'); location.replace(u.toString());
+    }, 60000);
+    box.addEventListener('change', function () { var u = new URL(location.href); if (box.checked) u.searchParams.set('vivo', '1'); else u.searchParams.delete('vivo'); history.replaceState(null, '', u); });
+})();
+</script>
+@endif
 @endsection

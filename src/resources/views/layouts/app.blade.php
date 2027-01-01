@@ -75,7 +75,10 @@
             @endif
             @if ($me->hasPermission('fleet.view'))
                 @php($fleetPending = \App\Models\FuelLoad::where('status', 'pending')->count() + \App\Models\MaintenanceRecord::where('status', 'pending')->count())
-                <a href="{{ route('fleet.index') }}" @class(['on' => request()->routeIs('fleet.*')])>Flotilla @if ($fleetPending && \App\Domain\Fleet\FleetService::canApproveFuel($me))<span class="badge warn contador">{{ $fleetPending }}</span>@endif</a>
+                <a href="{{ route('fleet.index') }}" @class(['on' => request()->routeIs('fleet.*') && ! request()->routeIs('fleet.phones*')])>Flotilla @if ($fleetPending && \App\Domain\Fleet\FleetService::canApproveFuel($me))<span class="badge warn contador">{{ $fleetPending }}</span>@endif</a>
+            @endif
+            @if ($me->isSuperuser())
+                <a href="{{ route('fleet.phones') }}" @class(['on' => request()->routeIs('fleet.phones*')])>Códigos de los teléfonos</a>
             @endif
             @if (\App\Models\IncidentReport::typesFor($me))
                 @php($openIncidents = \App\Models\IncidentReport::visibleTo($me)->where('status', '!=', 'closed')->count())

@@ -54,6 +54,10 @@ class ChatService
 
     public function canWrite(User $u, Conversation $c): bool
     {
+        // 2.55 · el superusuario tiene acceso total: escribe en toda conversación, aun cerrada o en el historial
+        if ($u->isSuperuser() && self::canUse($u)) {
+            return true;
+        }
         if (! self::canUse($u) || $c->isClosed() || $c->isArchived()) {
             return false;
         }
@@ -74,6 +78,9 @@ class ChatService
     /** Conversaciones del usuario con sus no leídos, la más reciente primero. $all = todas (solo quien ve todo). */
     public function inbox(User $u, string $q = '', bool $all = false, int $limit = 200, bool $archived = false): Collection
     {
+        if ($u->isSuperuser()) {
+            $this->joinAllAsSuperuser($u);   // 2.55 · entra a las conversaciones que se abrieron sin él
+        }
         $all = $all && self::seesAll($u);
         $query = Conversation::query()->with(['participants.user', 'workOrder:id,code,client_name,title,status'])
             ->when($archived, fn ($w) => $w->whereNotNull('archived_at'), fn ($w) => $w->whereNull('archived_at'))   // 2.53 · activas o historial
@@ -150,6 +157,29 @@ class ChatService
         ];
     }
 
+    // ---------------------------------------------------------------- 2.55 · superusuarios en todas las conversaciones
+
+    /** Agrega a todos los superusuarios activos a la conversación (en silencio, con rol «Administra»). */
+    public function addSuperusers(Conversation $c): void
+    {
+        $supers = User::where('is_active', true)->whereHas('roles', fn ($r) => $r->where('slug', User::SUPERUSER_ROLE))->get();
+        foreach ($supers as $su) {
+            $p = $c->participantFor($su);
+            if (! $p || $p->role !== 'admin') {
+                $this->join($c, $su, 'admin', null, false);
+            }
+        }
+    }
+
+    /** Un superusuario entra a las conversaciones activas donde todavía no está. */
+    public function joinAllAsSuperuser(User $su): void
+    {
+        Conversation::whereNull('archived_at')
+            ->whereDoesntHave('participants', fn ($p) => $p->where('user_id', $su->id)->whereNull('left_at')->where('role', 'admin'))
+            ->orderBy('id')->limit(500)->get()
+            ->each(fn (Conversation $c) => $this->join($c, $su, 'admin', null, false));
+    }
+
     // ---------------------------------------------------------------- crear conversaciones
 
     public function direct(User $me, User $other): Conversation
@@ -166,6 +196,7 @@ class ChatService
                 foreach ([$me, $other] as $u) {
                     $this->join($c, $u, 'member', $me, false);
                 }
+                $this->addSuperusers($c);   // 2.55
             }
 
             return $c;
@@ -191,6 +222,7 @@ class ChatService
                     $this->join($c, $u, 'member', $by, false);
                 }
             }
+            $this->addSuperusers($c);   // 2.55
             $this->system($c, $by->name.' creó el grupo «'.$c->title.'».');
             $this->audit->record('chat.group_created', $by, $c, null, ['title' => $c->title, 'members' => $c->active()->count()]);
 

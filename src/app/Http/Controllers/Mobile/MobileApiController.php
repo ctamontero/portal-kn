@@ -533,6 +533,9 @@ class MobileApiController extends Controller
             'ftth' => $user->hasPermission('ftth.view') || $user->hasPermission('ftth.report'),
             'ftth_report' => $user->hasPermission('ftth.report'),   // 2.38 · reporte FTTH del técnico
             'chat' => $user->hasPermission('chat.use'),   // 2.42 · KN Chat
+            // 2.55 · opciones de gestión (pestaña «Gestión» en la app) según los permisos; superusuarios y administradores con privilegios
+            'manage' => \App\Http\Controllers\Mobile\MobileWebLoginController::manageFor($user),
+            'admin' => $user->isSuperuser() || $user->hasRole('administrador'),
             'chat_unread' => $user->hasPermission('chat.use') ? app(\App\Domain\Chat\ChatService::class)->unreadTotal($user) : 0,
             // 2.13 · técnico de campo (órdenes y rastreo); el resto entra solo al autoservicio
             'field' => $user->isFieldTechnician(),

@@ -654,3 +654,17 @@
   para unir dos elementos con una fibra presionando sobre uno y soltando sobre otro; **clic derecho** sobre un elemento (en el mapa o
   en el esquema) o sobre una fibra para editar sus propiedades; botón **⛶ pantalla completa / normal** en el mapa y en la cabecera.
 - Migración: `chat_conversations.archived_at`.
+
+## 2.55.0 · Superusuarios: KN Chat completo, gestión en la app y códigos de los teléfonos
+- **KN Chat**: los superusuarios entran solos (como «Administra») a toda conversación que se abre: directas, grupos y órdenes.
+  Las que ya existían los agregan al abrir su bandeja. Escriben en cualquier conversación, aun cerrada o en el historial.
+  En las directas, cada persona sigue viendo el nombre de la otra; el superusuario ve «Ana ↔ Juan».
+- **App (menú «Gestión»)**: `GET /me` trae `manage` con las opciones que cada usuario puede abrir según sus permisos
+  (Tablero en vivo, Personal, Asistencia de hoy, Permisos y vacaciones, Flotilla y, solo superusuarios, Códigos de los teléfonos),
+  y `admin` (superusuario o rol Administrador). Se abren dentro de la app con el enlace de un solo uso.
+- **Códigos de los teléfonos** (Flotilla → Códigos de los teléfonos, solo superusuarios): ID y flota de cada teléfono con
+  Kamsys MDM, quién lo usa y sus códigos de emergencia de la hora (salir del kiosco por 30 minutos y liberar el teléfono),
+  calculados igual que el MDM. Kamsys Agents 1.30 reporta el ID y el secreto (cifrado en la base) que le pasa Kamsys MDM 1.26.
+  Cada consulta queda en la auditoría.
+- **Tablero en vivo**: cada técnico muestra la flota que usa y el enlace «Recorrido de hoy en vivo»; el recorrido de hoy
+  se actualiza cada minuto (casilla «En vivo»).

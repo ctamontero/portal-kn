@@ -68,7 +68,7 @@
         });
         d.technicians.forEach(t => {
             const icon = L.divIcon({ className: '', html: `<span class="tech-pin" style="background:${t.overdue ? '#e30613' : (t.state === 'en_route' ? '#d69e2e' : (t.state === 'in_progress' ? '#173d91' : '#4a5568'))}">👷 ${esc(t.name.split(' ')[0])}</span>`, iconAnchor: [20, 12] });
-            const m = L.marker([t.lat, t.lng], { icon }).bindPopup(`<b>${esc(t.name)}</b><br>Ubicación de las ${esc(t.at)} (hace ${t.ago} min)${t.acc ? ' · ±' + t.acc + ' m' : ''}<br>${t.order_code ? 'Orden ' + esc(t.order_code) : 'Sin orden en curso'}`);
+            const m = L.marker([t.lat, t.lng], { icon }).bindPopup(`<b>${esc(t.name)}</b><br>Ubicación de las ${esc(t.at)} (hace ${t.ago} min)${t.acc ? ' · ±' + t.acc + ' m' : ''}<br>${t.order_code ? 'Orden ' + esc(t.order_code) : 'Sin orden en curso'}${t.fleet ? '<br>📱 Flota ' + esc(t.fleet) : ''}${t.route_url ? '<br><a href="' + esc(t.route_url) + '">Recorrido de hoy en vivo</a>' : ''}`);
             m.addTo(layer); markers['t' + t.id] = m;
             if (t.order_id && orderPos[t.order_id]) L.polyline([[t.lat, t.lng], orderPos[t.order_id]], { color: t.overdue ? '#e30613' : '#173d91', weight: 2, dashArray: '6 6' }).addTo(layer);
         });
