@@ -531,6 +531,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/empleados/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
             Route::put('/empleados/{employee}/estado', [EmployeeController::class, 'status'])->name('employees.status');
             Route::post('/empleados/enlazar-sicf', [EmployeeController::class, 'linkSicf'])->name('employees.sicf-link');
+            // 2.56 · importar empleados del SICF (y crear sus usuarios)
+            Route::get('/empleados/importar-sicf', [\App\Http\Controllers\People\SicfImportController::class, 'index'])->name('employees.sicf-import');
+            Route::post('/empleados/importar-sicf', [\App\Http\Controllers\People\SicfImportController::class, 'store'])->name('employees.sicf-import.store');
             Route::post('/empleados/{employee}/enlazar-sicf', [EmployeeController::class, 'linkSicfOne'])->name('employees.sicf-link-one');
             Route::delete('/empleados/{employee}/pin', [EmployeeController::class, 'clearPin'])->name('employees.pin.clear');
             Route::put('/empleados/{employee}/usuario', [EmployeeController::class, 'linkUser'])->middleware('permission:users.manage')->name('employees.user');
@@ -642,6 +645,9 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::put('/usuarios/{user}/cuenta', [UserController::class, 'account'])->name('users.account');
             Route::put('/usuarios/{user}/clave', [UserController::class, 'setPassword'])->name('users.set-password');
             Route::delete('/usuarios/{user}', [UserController::class, 'destroy'])->name('users.destroy');
+            // 2.56 · eliminar desde la raíz (solo superusuario, doble confirmación)
+            Route::get('/usuarios/{user}/eliminar-raiz', [\App\Http\Controllers\Admin\UserPurgeController::class, 'show'])->middleware('superuser')->name('users.purge');
+            Route::delete('/usuarios/{user}/eliminar-raiz', [\App\Http\Controllers\Admin\UserPurgeController::class, 'destroy'])->middleware('superuser')->name('users.purge.destroy');
         });
         Route::put('/usuarios/{user}/contrasena', [UserController::class, 'resetPassword'])->middleware('permission:users.reset_password')->name('users.password');
         Route::middleware('permission:users.access')->group(function () {

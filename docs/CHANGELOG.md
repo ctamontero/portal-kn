@@ -655,6 +655,21 @@
   en el esquema) o sobre una fibra para editar sus propiedades; botón **⛶ pantalla completa / normal** en el mapa y en la cabecera.
 - Migración: `chat_conversations.archived_at`.
 
+## 2.56.0 · Importar empleados del SICF y eliminar usuarios desde la raíz (01/01/2027)
+
+- **Personal → Empleados → «Importar del SICF»**: consulta el SICF (solo lectura, la misma API firmada de los volantes) y lista a sus
+  empleados con su estado frente al portal (nuevo, ya hay ficha con esa cédula, ya enlazado, cédula repetida, sin cédula). Los marcados
+  quedan con su ficha enlazada y el código del SICF; si ya había ficha con la misma cédula se enlaza en vez de duplicarla. Opcionalmente
+  crea su usuario (nombre sugerido nombre.apellido, rol a elegir, contraseña temporal que debe cambiar al entrar). Las contraseñas se
+  muestran una sola vez y no van a la auditoría. Requiere `employees.manage` (y `users.manage` para crear usuarios); solo un superusuario
+  puede dar el rol de superusuario. El SICF no cambia en nada.
+- **Usuarios → «Eliminar desde la raíz…»** (solo superusuarios): borra para siempre la cuenta, la ficha de empleado (opcional) y todo lo que
+  depende de ellas según las llaves de la base (asistencia, ubicaciones, permisos, documentos, rostro, dispositivos, mensajes…), y sus
+  archivos del disco. Lo que es de la empresa y solo la menciona (órdenes, auditoría…) se conserva sin su nombre. Muestra antes qué tablas y
+  cuántos registros se tocan. Doble confirmación: escribir el nombre de usuario **y** la contraseña del superusuario (más la casilla y un
+  aviso final). Si tiene cierres de caja, aperturas de turno o brigadas a su nombre, no se permite (se usa «Eliminar usuario», que lo retira).
+  Sirve también para usuarios ya retirados. Queda una nota `users.purged` en la auditoría.
+
 ## 2.55.0 · Superusuarios: KN Chat completo, gestión en la app y códigos de los teléfonos
 - **KN Chat**: los superusuarios entran solos (como «Administra») a toda conversación que se abre: directas, grupos y órdenes.
   Las que ya existían los agregan al abrir su bandeja. Escriben en cualquier conversación, aun cerrada o en el historial.

@@ -7,7 +7,7 @@
     <div style="display:flex;gap:8px;flex-wrap:wrap">
     @can('payroll.payslips')<a class="btn ghost" href="{{ route('people.payslips.index') }}">Comprobantes de pago</a>@endcan
     @can('employees.manage')<div style="display:flex;gap:8px">
-        <form method="post" action="{{ route('people.employees.sicf-link') }}">@csrf<button class="btn ghost" type="submit">Enlazar con el SICF</button></form>
+        <form method="post" action="{{ route('people.employees.sicf-link') }}">@csrf<button class="btn ghost" type="submit">Enlazar con el SICF</button></form><a class="btn ghost" href="{{ route('people.employees.sicf-import') }}">Importar del SICF</a>
         <a class="btn" href="{{ route('people.employees.create') }}">Nuevo empleado</a></div>@endcan
     </div>
 </div>
