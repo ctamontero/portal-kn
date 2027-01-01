@@ -114,7 +114,7 @@ class MobileApiController extends Controller
         $data = $request->validate([
             'username' => ['required', 'string', 'max:190'],
             'challenge' => ['required', 'string', 'size:40'],
-            'frames' => ['required', 'array', 'size:3'],
+            'frames' => ['required', 'array', 'min:1', 'max:3'], // 2.54 · modo rápido: 1 foto; con poses: 3
             'frames.*' => ['required', 'file', 'image', 'max:4096'],
             'device_name' => ['required', 'string', 'max:120'],
             'app_version' => ['nullable', 'string', 'max:30'],

@@ -12,8 +12,8 @@ use Illuminate\Support\Str;
 /**
  * 2.49 · Acceso facial (acceso rápido; la contraseña sigue existiendo).
  *  - Registro: la oficina toma de 3 a 6 fotos de frente con el consentimiento firmado del empleado.
- *  - Entrada: desafío con 3 poses en orden al azar (de frente y girando a cada lado) = prueba de vida;
- *    cada foto debe parecerse al rostro registrado.
+ *  - Entrada (2.54, modo rápido por defecto): una sola foto de frente, con un parecido mayor al registrado.
+ *    Modo «poses» (PORTALKN_FACE_MODE=poses): 3 poses en orden al azar (de frente y girando a cada lado) = prueba de vida.
  *  - Se pide la contraseña: la primera vez, cada 30 días y tras 3 intentos fallidos (queda bloqueado hasta entrar con contraseña).
  */
 class FaceAuth
@@ -110,16 +110,25 @@ class FaceAuth
         return null;
     }
 
-    /** Desafío de un solo uso: 3 poses (de frente y los dos giros en orden al azar), vence en 2 minutos. */
+    public static function quick(): bool
+    {
+        return config('portalkn.face.mode', 'rapido') !== 'poses';
+    }
+
+    /**
+     * Desafío de un solo uso, vence en 2 minutos. 2.54 · Modo rápido: una sola foto de frente.
+     * Modo «poses»: 3 poses (de frente y los dos giros en orden al azar).
+     */
     public function challenge(User $user): array
     {
         $turns = ['izquierda', 'derecha'];
         shuffle($turns);
-        $poses = array_merge(['frente'], $turns);
+        $poses = self::quick() ? ['frente'] : array_merge(['frente'], $turns);
         $id = Str::random(40);
         Cache::put('face-ch:'.$id, ['user' => $user->id, 'poses' => $poses], now()->addMinutes(2));
 
-        return ['challenge' => $id, 'poses' => array_map(fn ($p) => ['pose' => $p, 'text' => self::POSES[$p]], $poses), 'expires_in' => 120];
+        return ['challenge' => $id, 'mode' => self::quick() ? 'rapido' : 'poses',
+            'poses' => array_map(fn ($p) => ['pose' => $p, 'text' => self::POSES[$p]], $poses), 'expires_in' => 120];
     }
 
     /**
@@ -145,6 +154,21 @@ class FaceAuth
         }
         $profile = $user->faceProfile;
         $yaw = array_map(fn ($fr) => (float) $fr['yaw'], $res);
+        if (count($ch['poses']) === 1) {
+            // 2.54 · Modo rápido: una foto de frente que se parezca más al rostro registrado.
+            $score = round($this->best($res[0]['embedding'], $profile->embeddings), 3);
+            $detail = ['yaw' => $yaw, 'scores' => [$score], 'mode' => 'rapido'];
+            if (abs($yaw[0]) > self::ENROLL_MAX_YAW) {
+                throw new FaceException('Mire de frente a la cámara.', false, $detail);
+            }
+            if ($score < (float) config('portalkn.face.quick_threshold', 0.48)) {
+                $this->fail($profile);
+                throw new FaceException('El rostro no coincide con el registrado.', true, $detail);
+            }
+            $profile->forceFill(['failures' => 0, 'last_used_at' => now()])->save();
+
+            return $detail;
+        }
         $front = array_search('frente', $ch['poses'], true);
         $turnIdx = array_values(array_diff(array_keys($ch['poses']), [$front]));
         // prueba de vida: de frente, y dos giros claros hacia lados opuestos (una foto impresa no puede girar)

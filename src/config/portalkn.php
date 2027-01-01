@@ -20,7 +20,7 @@ return [
         'phone' => env('PORTALKN_COMPANY_PHONE'),
     ],
 
-    'version' => '2.53.0',
+    'version' => '2.54.0',
 
     // 2.51 · Salida automática de los técnicos que no marcaron su salida (HH:MM; PORTALKN_AUTO_OUT=false la apaga)
     'attendance' => ['auto_checkout' => [
@@ -124,6 +124,10 @@ return [
     'face' => [
         'python' => env('PORTALKN_FACE_PYTHON', '/opt/portal-kn-face/venv/bin/python'),
         'script' => env('PORTALKN_FACE_SCRIPT', '/opt/portal-kn-face/kn_face.py'),
+        // 2.54 · «rapido»: una sola foto de frente (más rápido, sin giros de cabeza); «poses»: 3 poses al azar (prueba de vida).
+        'mode' => env('PORTALKN_FACE_MODE', 'rapido'),
+        // En modo rápido se exige más parecido, porque no hay giros que prueben que es una persona presente.
+        'quick_threshold' => (float) env('PORTALKN_FACE_QUICK_THRESHOLD', 0.48),
         'threshold' => (float) env('PORTALKN_FACE_THRESHOLD', 0.42),
         'turn_threshold' => (float) env('PORTALKN_FACE_TURN_THRESHOLD', 0.34),
         'password_days' => (int) env('PORTALKN_FACE_PASSWORD_DAYS', 30),

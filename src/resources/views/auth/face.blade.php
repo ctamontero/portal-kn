@@ -79,7 +79,9 @@
             $('step1').style.display = 'none'; $('step2').style.display = 'block'; $('retry').style.display = 'none';
             document.querySelectorAll('.face-steps span').forEach(s => s.classList.remove('done'));
             stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 960}, height: {ideal: 1280}}, audio: false});
-            $('video').srcObject = stream; await $('video').play(); await sleep(700);
+            $('video').srcObject = stream; await $('video').play(); await sleep(ch.poses.length === 1 ? 500 : 700);
+            // 2.54 · modo rápido (una foto): sin cuenta regresiva ni barra de pasos
+            document.querySelectorAll('.face-steps span').forEach((s, i) => { s.style.display = i < ch.poses.length && ch.poses.length > 1 ? '' : 'none'; });
             const frames = [];
             for (let i = 0; i < ch.poses.length; i++) {
                 const p = ch.poses[i];
@@ -87,8 +89,8 @@
                 // la vista es un espejo: «su izquierda» se ve hacia la izquierda de la pantalla
                 $('arrow').textContent = p.pose === 'izquierda' ? '⬅' : (p.pose === 'derecha' ? '➡' : '');
                 $('arrow').style.left = p.pose === 'izquierda' ? '6%' : ''; $('arrow').style.right = p.pose === 'derecha' ? '6%' : '';
-                for (let n = 3; n > 0; n--) { $('count').textContent = n; await sleep(800); }
-                $('count').textContent = '📸'; frames.push(await grab()); await sleep(250);
+                if (ch.poses.length > 1) { for (let n = 2; n > 0; n--) { $('count').textContent = n; await sleep(500); } }
+                $('count').textContent = '📸'; frames.push(await grab());
                 document.querySelectorAll('.face-steps span')[i].classList.add('done');
             }
             $('count').textContent = ''; $('arrow').textContent = ''; $('pose').textContent = 'Verificando…';
