@@ -79,7 +79,7 @@ class SicfImportPurgeTest extends TestCase
         $victim = $this->userWithRoles('tecnico');
         $victim->forceFill(['employee_id' => $e->id, 'last_login_at' => now()])->save();
         DB::table('employee_locations')->insert(['employee_id' => $e->id, 'user_id' => $victim->id, 'source' => 'periodic',
-            'latitude' => 18.45, 'longitude' => -69.6, 'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            'latitude' => 18.45, 'longitude' => -69.6, 'recorded_at' => now()]);
         $logId = DB::table('audit_logs')->insertGetId(['action' => 'x.test', 'actor_id' => $victim->id, 'created_at' => now()]);
 
         // solo superusuario
