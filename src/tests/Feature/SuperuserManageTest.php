@@ -82,6 +82,7 @@ class SuperuserManageTest extends TestCase
         $this->assertEqualsCanonicalizing(['orders.board', 'people.employees', 'attendance', 'leave', 'fleet', 'fleet.phones'], $menu);
 
         $sec = $this->userWithRoles('secretaria');
+        $sec->forceFill(['employee_id' => Employee::factory()->create(['status' => 'active'])->id])->save();   // la app pide ficha enlazada
         $menu = collect($this->getJson('/api/mobile/v1/me', $this->app($sec))->json('manage'))->pluck('to')->all();
         $this->assertContains('orders.board', $menu);
         $this->assertNotContains('fleet.phones', $menu);
@@ -132,5 +133,17 @@ class SuperuserManageTest extends TestCase
         $this->actingAs($su)->put(route('orders.assign', $order), ['assignee' => 'e:'.$juan->employee_id])->assertSessionHasNoErrors();
         $this->actingAs($su)->getJson(route('orders.board.data'))->assertOk()->assertJsonFragment(['fleet' => 'Flota 07']);
         $this->actingAs($su)->get(route('people.employees.route', [$juan->employee_id, 'vivo' => 1]))->assertOk()->assertSee('En vivo');
+    }
+
+    public function test_map_tiles_are_served_and_cached_by_the_portal(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Http::fake(['server.arcgisonline.com/*' => \Illuminate\Support\Facades\Http::response("\xFF\xD8\xFFjpeg", 200)]);
+        $this->get('/mapa/mosaico/calles/12/1180/1790')->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get('/mapa/mosaico/calles/12/1180/1790')->assertOk();
+        \Illuminate\Support\Facades\Http::assertSentCount(1);   // la segunda sale de la caché
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_ends_with($r->url(), 'World_Street_Map/MapServer/tile/12/1790/1180'));
+        $this->get('/mapa/mosaico/calles/3/99/1')->assertNotFound();
+        $this->get('/mapa/mosaico/otra/3/1/1')->assertNotFound();
     }
 }

@@ -13,6 +13,10 @@ use App\Http\Controllers\People\MyProfileController;
 use App\Http\Controllers\Tracking\LocationController;
 use Illuminate\Support\Facades\Route;
 
+// 2.55 · mosaicos del mapa por el portal (teléfonos sin salida directa a Internet)
+Route::get('/mapa/mosaico/{layer}/{z}/{x}/{y}', \App\Http\Controllers\MapTileController::class)
+    ->whereIn('layer', ['calles', 'satelite'])->whereNumber(['z', 'x', 'y'])->middleware('throttle:900,1,map-tiles')->name('map.tile');
+
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');

@@ -666,5 +666,7 @@
   Kamsys MDM, quién lo usa y sus códigos de emergencia de la hora (salir del kiosco por 30 minutos y liberar el teléfono),
   calculados igual que el MDM. Kamsys Agents 1.30 reporta el ID y el secreto (cifrado en la base) que le pasa Kamsys MDM 1.26.
   Cada consulta queda en la auditoría.
+- **Mosaicos del mapa por el portal** (`/portal/mapa/mosaico/…`, con caché de 30 días) para los teléfonos sin salida directa
+  a Internet; los usa el mapa de Kamsys MDM Admin 1.3 cuando no cargan las calles de Esri.
 - **Tablero en vivo**: cada técnico muestra la flota que usa y el enlace «Recorrido de hoy en vivo»; el recorrido de hoy
   se actualiza cada minuto (casilla «En vivo»).
